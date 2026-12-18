@@ -196,3 +196,53 @@ class FleetTest(TestCase):
         Expense.objects.create(vehicle=self.v,amount=30,review="Approved",category="Fuel")
         self.assertContains(self.client.get("/performance/?csv=1"),"2500.00")
         self.assertContains(self.client.get("/performance/"),"AP01")
+
+    def test_owner_report(self):
+        from django.contrib.auth.models import Group
+        from .models import Overhead, Receipt
+        t=self.complete_trip()
+        Receipt.objects.create(trip=t,amount=1300,method="Cash",reference="R-123")
+        Expense.objects.create(vehicle=self.v,category="Fuel",amount=500,review="Approved")
+        Expense.objects.create(vehicle=self.v,category="Toll",amount=100)
+        Expense.objects.create(vehicle=self.v,category="Toll",amount=300,review="Rejected")
+        Overhead.objects.create(category="Rent",description="Office",amount=200,recorded_by="clerk")
+        owner=User.objects.create_user("owner")
+        owner.groups.add(Group.objects.get(name="Eagle Owner"))
+        self.client.force_login(owner)
+        self.assertRedirects(self.client.get("/"),"/owner/")
+        for period in ("day","month"):
+            result=self.client.get("/owner/",{"period":period})
+            self.assertContains(result,"Test")
+            self.assertEqual(result.context["net"],1830)
+            self.assertEqual(result.context["after_pending"],1730)
+            self.assertEqual(result.context["collected"],1300)
+            self.assertEqual(result.context["outstanding"],1230)
+        self.assertContains(self.client.get("/owner/?csv=1"),"TRP-")
+        self.assertEqual(self.client.get("/trips/new/").status_code,403)
+        self.assertEqual(self.client.get("/owner/?date=wrong").status_code,400)
+        staff=User.objects.create_user("dispatch")
+        staff.groups.add(Group.objects.get(name="Eagle Dispatch"))
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get("/owner/").status_code,403)
+        self.assertEqual(self.client.get("/trips/new/").status_code,200)
+
+    def test_completion_month_and_demo(self):
+        from datetime import date
+        from .demo import seed
+        t=self.complete_trip()
+        t.date=date(2024,1,31)
+        t.completed_on=date(2024,2,29)
+        t.save()
+        self.assertEqual(self.client.get("/owner/?date=2024-01-31").context["net"],0)
+        self.assertEqual(self.client.get("/owner/?period=month&date=2024-02-01").context["net"],2530)
+        self.assertEqual(self.client.get("/manifest.webmanifest").json()["display"],"standalone")
+
+    def test_delegation(self):
+        from django.contrib.auth.models import Group
+        clerk=User.objects.create_user("accounts")
+        clerk.groups.add(Group.objects.get(name="Eagle Bookkeeper"))
+        self.client.force_login(clerk)
+        data=dict(date=localdate(),category="Salaries",amount="500",description="Payroll")
+        self.assertRedirects(self.client.post("/overheads/new/",data),"/overheads/")
+        self.assertContains(self.client.get("/overheads/"),"accounts")
+        self.assertEqual(self.client.get("/owner/").status_code,403)

@@ -6,7 +6,7 @@ def navigation(request):
         "Operations":[("trips","Trips","trip"),("vehicles","Vehicles","vehicle"),
                       ("drivers","Drivers","driver"),("maintenance","Maintenance","maintenance"),
                       ("documents","Documents","document"),("rates","Rate cards","rate")],
-        "Finance":[("expenses","Expenses","expense"),("invoices","Invoices","invoice"),
+        "Finance":[("overheads","Overheads","overhead"),("expenses","Expenses","expense"),("invoices","Invoices","invoice"),
                    ("receipts","Receipts","receipt"),("cashbook","Cashbook","receipt","expense"),
                    ("performance","Fleet performance","trip","expense"),("ledger","General ledger","posting","receipt","expense")],
         "People":[("attendance","Attendance","attendance"),("sites","Sites","site"),

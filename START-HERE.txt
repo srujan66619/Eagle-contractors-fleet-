@@ -1,0 +1,43 @@
+EAGLE FLEET | START HERE
+
+1. Windows 10/11 laptop lo Python 3.12 install cheyyi.
+   https://www.python.org/downloads/windows/
+   Installer lo Add Python to PATH select cheyyi.
+2. Eagle-Fleet-v5.zip meeda right click > Extract All. Extract chesina folder open cheyyi.
+   ZIP lopala nunchi launch cheyyaku. client-base.zip ni extract cheyyalsina avasaram ledu.
+3. Try-Demo.cmd double click cheyyi. Username, email (optional), strong password create
+   cheyyi. Password type chesthe characters kanapadavu. Repeat cheyyi.
+   App open kakapothe ade PC lo http://127.0.0.1:8766/owner/ open cheyyi.
+   PRACTICE ONLY ani kanipinchali. Command window open ga unchali.
+4. Today report lo Ravi trip Rs 10,000. Fuel Rs 2,500. Rent Rs 1,000.
+   Gross Rs 7,500. Estimated net Rs 6,500. Bank receipt Rs 7,000. Due Rs 3,000.
+   Pending toll Rs 500. Approvals lo approve chesi Owner report reload cheyyi.
+   Net Rs 6,000 ravali. This month, Export CSV, Print/PDF kuda try cheyyi.
+   Demo first launch date ki records create avuthayi. Reopen chesina data untundi.
+5. Demo close cheyyadaniki sign out chesi terminal lo Ctrl+C nokku.
+   Start-Eagle.cmd real office mode. http://127.0.0.1:8765/ . First use lo separate
+   admin create cheyyi. Existing V3/V4 users backup teesukoni same Windows account use cheyyali.
+   Backup-Eagle.cmd real database kosam. Demo and real accounts separate.
+
+TEAM SETUP
+Administration > Users > Add user. Username/password save chesi user settings lo
+Groups select cheyyi. Staff status, Superuser status normal accounts ki ivvaku.
+Daddy ki Eagle Owner group okkate ivvu. Login avvagane read-only Owner report open avuthundi.
+Eagle Dispatch vehicles, drivers, trips and expenses enter chestharu.
+Eagle Supervisor trip expenses approve/reject chestharu.
+Eagle Accounts receipts, posting handle chestharu. Same person overheads enter
+cheyyalante Eagle Bookkeeper kuda select cheyyi. Eagle Attendance shifts kosam.
+Salaries, rent, interest, depreciation, tax lanti entries Overheads lo enter cheyyi.
+Same amount ni vehicle expense lo malli enter cheyyaku.
+Trip date or completion date revenue ni decide chesthundi. Receipts separate.
+Invoice totals add cheyyamu, same income twice count avvakunda.
+Monthly rent okasari enter chesthe aa date ki full amount count avuthundi.
+Daily reporting kosam daily allocation enter chesthe monthly amount malli enter cheyyaku.
+
+PHONE AND WEB
+Office mode ee computer ki matrame. Phone lo 127.0.0.1 vaadaku.
+Shared access ki HTTPS server deploy chesaka phone lo same website open cheyyi.
+Android Chrome menu > Install app / Add to Home screen.
+iPhone Safari > Share > Add to Home Screen. Server connection required.
+Server and office PC databases do not sync. Choose one system for business records.
+Owner ZIP lo Seller mode undi. Customers ki share cheyyaku. See SELLER.txt.

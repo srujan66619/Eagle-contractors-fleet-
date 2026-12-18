@@ -15,7 +15,7 @@ for name in tracked:
     path=root/name
     if name in ("manage.py","office.py","requirements-office.txt","Start-Eagle.cmd","Backup-Eagle.cmd") or (
         name.startswith(("fleet/","eagle/","templates/","static/")) and
-        path.suffix in (".py",".html",".css",".js") and name!="fleet/tests.py"):
+        path.suffix in (".py",".html",".css",".js",".png") and name!="fleet/tests.py"):
         files[name]=path.read_bytes()
 for line in files["requirements-office.txt"].decode().splitlines():
     package,expected=line.split(" --hash=sha256:")
@@ -39,7 +39,7 @@ for action in ("Start","Backup"):
     client[f"{action}-Fleet.cmd"]=client.pop(f"{action}-Eagle.cmd").replace(b"Eagle",b"Fleet")
 client["GETTING-STARTED.txt"]=(root/"CLIENT.txt").read_bytes()
 files["client-base.zip"]=bundle(client)
-for name in ("READ-ME-FIRST.txt","SELLER.txt","CLIENT.txt","README.md","scripts/package.py","fleet/tests.py"):
+for name in ("Try-Demo.cmd","START-HERE.txt","READ-ME-FIRST.txt","SELLER.txt","CLIENT.txt","README.md","scripts/package.py","fleet/tests.py"):
     files[name]=(root/name).read_bytes()
 target.write_bytes(bundle(files))
 print(target,target.stat().st_size)

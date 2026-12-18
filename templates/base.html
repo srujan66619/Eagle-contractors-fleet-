@@ -1,4 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#102540"><link rel="apple-touch-icon" href="/static/fleet-192.png"><script src="/static/mobile.js" defer></script>
 <title>{{brand.name}} · {{brand.product}}</title><link rel="stylesheet" href="/static/app.css">
 {% if brand.favicon %}<link rel="icon" href="/brand/1/favicon/">{% elif brand.logo %}<link rel="icon" href="/brand/1/logo/">{% endif %}
 </head>
@@ -6,7 +7,8 @@
 <aside><a class="identity" href="/">{% if brand.logo %}<img src="/brand/1/logo/" alt="{{brand.name}} logo">{% else %}<span class="monogram">{{brand.name|slice:":1"|upper}}</span>{% endif %}<span>{{brand.name}}<em>{{brand.product}}</em></span></a>
 {% if user.is_authenticated %}
 <button id="toggleMenu" aria-controls="sidebar" aria-expanded="false" onclick="const n=document.getElementById('sidebar');this.setAttribute('aria-expanded',n.classList.toggle('open'))">☰ Menu</button>
-<nav id="sidebar"><a href="/" {% if not key %}class="here"{% endif %}>Overview</a>
+<nav id="sidebar"><a href="/?overview=1" {% if not key %}class="here"{% endif %}>Overview</a>
+{% if brand.finance and perms.fleet.owner_report %}<a href="/owner/" {% if key == "owner" %}class="here"{% endif %}>Owner report</a>{% endif %}
 {% if brand.finance and perms.fleet.review_expense and perms.fleet.view_expense %}<a href="/manager/" {% if key == "manager" %}class="here"{% endif %}>Approvals</a>{% endif %}
 {% for title,links in menu.items %}<div class="group">{{title}}</div>
 {% for path,label in links %}<a href="/{{path}}/" {% if key == path %}class="here"{% endif %}>{{label}}</a>{% endfor %}{% endfor %}
@@ -16,5 +18,6 @@
 {% if user.is_staff %}<a href="/admin/">Administration</a>{% endif %}</nav>
 <form method="post" action="/logout/">{% csrf_token %}<button>Sign out · {{user}}</button></form>{% endif %}</aside>
 <main>
+{% if practice %}<p class="success">PRACTICE ONLY · Sample records · Separate database</p>{% endif %}
 {% if user.is_authenticated %}<div class="topline"><span>{{brand.product}} &nbsp; / &nbsp; {{brand.name}}</span><span>{{user.get_full_name|default:user.username}}</span></div>{% endif %}
 {% block content %}{% endblock %}</main></body></html>

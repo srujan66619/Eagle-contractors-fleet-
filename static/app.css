@@ -64,3 +64,14 @@ aside a.identity{color:white}nav a{color:#dce7f0}nav a:hover,.here{background:#f
 .modules span{background:var(--accent);color:white;border-radius:10px;width:34px;height:34px;display:grid;place-items:center;font-size:20px}
 .modules small{letter-spacing:0;margin-left:auto;font-weight:500}
 @media(max-width:900px){.modules small{display:none}.modules a{font-size:12px;padding:7px;gap:5px}.modules span{width:23px;height:23px;font-size:14px}}
+.owner>div{border-radius:14px;color:var(--muted);background:var(--paper);border:1px solid var(--line);padding:18px;font-size:14px}
+.owner .result{background:var(--accent);color:white}.result b{color:white}
+.owner b{font-size:clamp(18px,2vw,28px);margin-top:6px}.period{margin-top:15px;justify-content:start}.period span{margin-right:auto}
+@media(max-width:600px){.owner>div{padding:12px;font-size:12px}.owner{gap:8px}.row{overflow-wrap:anywhere}}
+@media print{.owner .result,.result b{background:white;color:black}.search,.modules{display:none}}
+@media(max-width:650px){
+ .report-filter{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end}
+ .report-filter p,.report-filter select,.report-filter input{min-width:0;width:100%}
+ .report-filter p:first-of-type{grid-column:1/-1}
+ .report-filter button:last-child{grid-column:1/-1}
+}

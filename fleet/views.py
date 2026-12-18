@@ -10,9 +10,9 @@ from django.shortcuts import render,redirect,get_object_or_404
 from django.utils.timezone import localdate
 from .models import Vehicle,Driver,Trip,Expense,Document,Invoice,Receipt,Attendance
 
-from .models import Maintenance, Rate, Ticket, Site, Checkin
+from .models import Maintenance, Rate, Ticket, Site, Checkin, Overhead
 
-modules={"vehicles":Vehicle,"drivers":Driver,"trips":Trip,"expenses":Expense,"documents":Document,"invoices":Invoice,"receipts":Receipt,"attendance":Attendance,"maintenance":Maintenance,"rates":Rate,"tickets":Ticket,"sites":Site}
+modules={"vehicles":Vehicle,"drivers":Driver,"trips":Trip,"expenses":Expense,"documents":Document,"invoices":Invoice,"receipts":Receipt,"attendance":Attendance,"maintenance":Maintenance,"rates":Rate,"tickets":Ticket,"sites":Site,"overheads":Overhead}
 
 def access(request,key,action="view"):
     if key not in modules: raise Http404
@@ -22,6 +22,8 @@ def access(request,key,action="view"):
 
 @login_required
 def home(request):
+    if "overview" not in request.GET and request.brand.finance and request.user.has_perm("fleet.owner_report") and not request.user.is_superuser:
+        return redirect("/owner/")
     today=localdate()
     due=today+timedelta(days=30)
     alerts=[]
@@ -139,7 +141,7 @@ def editor(request,key,pk=None):
         return HttpResponse("Posted expense locked. Reverse it from Ledger before entering a replacement.",status=409)
     if model is Attendance and obj and hasattr(obj,"checkin"):
         return HttpResponse("Location check-ins cannot be edited.",status=409)
-    Form=forms.modelform_factory(model,fields="__all__",widgets={k:forms.DateInput(format="%Y-%m-%d",attrs={"type":"date"}) for k in ("date","expiry","due")})
+    Form=forms.modelform_factory(model,fields="__all__",widgets={k:forms.DateInput(format="%Y-%m-%d",attrs={"type":"date"}) for k in ("date","expiry","due","completed_on")})
     form=Form(request.POST if request.method=="POST" else None,instance=obj)
     if model in (Receipt,Expense) and not pk and request.GET.get("trip","").isdigit() and request.user.has_perm("fleet.view_trip"):
         trip=get_object_or_404(Trip,pk=request.GET["trip"])
@@ -155,6 +157,8 @@ def editor(request,key,pk=None):
                 if model is Expense:
                     form.instance.review="Pending"
                     form.instance.reviewer=""
+                if model is Overhead:
+                    form.instance.recorded_by=request.user.username
                 if model is Ticket and not pk:
                     form.instance.raised_by=request.user.username
                 form.save()

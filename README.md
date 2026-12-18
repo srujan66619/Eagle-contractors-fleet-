@@ -89,3 +89,9 @@ Run `python office.py` or `python office.py backup`. The default database lives 
 See SELLER.txt for the client handoff and CLIENT.txt for local operation. Build from a clean, trusted checkout with verified wheels using
 `python scripts/package.py office-wheels Fleet-Seller-v4.zip`.
 The Office launcher recognizes client-base.zip and exposes Clients & plans only to superusers. Customer archives contain bundled source, dependencies and client.json. No seller database, passwords or business records are packaged. The generated ID selects a separate local database and backup folder. Keep clients on separate OS accounts or machines. The same operating system user can access all their local files. An offline install provides no tamper-resistant subscription enforcement. This is a separate installation per customer, with no shared online tenant service.
+
+## Owner release
+
+See START-HERE.txt for practice mode, user groups and the test scenario. The Owner report counts completed trip fares on completed_on or the trip date, deducts non-reversed approved vehicle costs on expense date and overheads on accounting date, and shows pending costs separately. Receipts are collections by receipt date. Outstanding is the current remaining balance on trips in the period. This management estimate excludes separate invoice revenue and any missing costs. It is not a statutory P&L. Existing Fleet performance groups by the original trip date.
+
+For shared web access use the separate web deployment bundle on a private, managed host. It includes the wheels. Skip the pip download step when using that bundle. After DNS and TLS are ready, use Add to Home Screen from the same HTTPS URL. No private records are cached by the service worker. Office and web mode are separate installations. Do not run both as sources of live records.

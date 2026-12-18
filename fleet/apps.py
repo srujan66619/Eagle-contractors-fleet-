@@ -18,6 +18,10 @@ def create_roles(sender, using, **kwargs):
         return [f"{action}_{model}" for model in models for action in ("view","add","change")]
 
     roles = {
+        "Eagle Owner": ["owner_report"] + ["view_"+model for model in (
+            "trip","vehicle","driver","document","maintenance","expense","invoice",
+            "posting","receipt","attendance","ticket","overhead","rate")],
+        "Eagle Bookkeeper": edit("overhead"),
         "Eagle Dispatch": edit("trip","vehicle","driver","document","maintenance","ticket")
             + ["view_rate","view_expense","add_expense"],
         "Eagle Accounts": edit("invoice","rate") + [

@@ -21,7 +21,7 @@ IMAGES = ("logo", "favicon", "letterhead")
 IDENTITY = ("name","product","contact","address","gstin","theme","light_sidebar","dark_mode")
 TERMS = ("plan","fee","billing","renewal","finance","hr","support")
 MODULES = {
-    "finance": {"invoices","ledger","cashbook","receipts","expenses","manager","invoice","performance"},
+    "finance": {"invoices","ledger","cashbook","receipts","expenses","manager","invoice","performance","owner","overheads"},
     "hr": {"attendance","checkins","sites"},
     "support": {"tickets"},
 }
@@ -91,7 +91,7 @@ class BrandForm(forms.ModelForm):
 
 
 def company_context(request):
-    return {"brand":request.brand,"seller":settings.SELLER_MODE}
+    return {"practice":settings.FLEET_DEMO,"brand":request.brand,"seller":settings.SELLER_MODE}
 
 
 def company_middleware(get_response):

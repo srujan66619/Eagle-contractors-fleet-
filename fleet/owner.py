@@ -1,0 +1,96 @@
+import csv
+from calendar import monthrange
+from collections import defaultdict
+from decimal import Decimal
+
+from django import forms
+from django.contrib.auth.decorators import login_required, permission_required
+from django.db.models import Prefetch, Sum
+from django.db.models.functions import Coalesce
+from django.http import HttpResponse
+from django.shortcuts import render
+from django.utils.timezone import localdate
+
+from .models import Expense, Overhead, Receipt, Trip
+
+ZERO = Decimal("0.00")
+
+
+class Window(forms.Form):
+    date = forms.DateField(widget=forms.DateInput(attrs={"type":"date"}))
+    period = forms.ChoiceField(choices=[("day","Day"),("month","Month")])
+
+
+def amount(query):
+    return query.aggregate(total=Sum("amount"))["total"] or ZERO
+
+
+def csv_row(values):
+    for value in values:
+        if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+            value = "'" + value
+        yield value
+
+
+@login_required
+@permission_required(["fleet.owner_report","fleet.view_trip","fleet.view_expense",
+                      "fleet.view_receipt","fleet.view_overhead"], raise_exception=True)
+def report(request):
+    today=localdate()
+    form=Window({"period":request.GET.get("period","day"),"date":request.GET.get("date",today)})
+    if not form.is_valid():
+        return render(request,"owner.html",{"form":form,"key":"owner"},status=400)
+    anchor=form.cleaned_data["date"]
+    start=end=anchor
+    if form.cleaned_data["period"]=="month":
+        start=anchor.replace(day=1)
+        end=anchor.replace(day=monthrange(anchor.year,anchor.month)[1])
+    dates=(start,end)
+    receipts=Receipt.objects.filter(posting__reversal__isnull=True)
+    completed=(Trip.objects.filter(status="Completed")
+               .annotate(earned=Coalesce("completed_on","date"))
+               .filter(earned__range=dates).select_related("driver","vehicle")
+               .prefetch_related(Prefetch("receipt_set",queryset=receipts,to_attr="payments"))
+               .order_by("-earned","-pk"))
+    drivers=defaultdict(lambda: [0, ZERO, ZERO])
+    revenue=outstanding=ZERO
+    for trip in completed:
+        trip.due_now=trip.fare-sum((r.amount for r in trip.payments),ZERO)
+        revenue+=trip.fare
+        outstanding+=trip.due_now
+        summary=drivers[trip.driver]
+        summary[0]+=1
+        summary[1]+=trip.distance or ZERO
+        summary[2]+=trip.fare
+    entries=Expense.objects.filter(date__range=dates,posting__reversal__isnull=True)
+    approved=entries.filter(review="Approved")
+    direct=amount(approved)
+    pending=amount(entries.filter(review="Pending"))
+    overheads=Overhead.objects.filter(date__range=dates)
+    overhead=amount(overheads)
+    gross=revenue-direct
+    net=gross-overhead
+    collected=amount(receipts.filter(date__range=dates))
+    metrics={"Completed fares":revenue,"Approved vehicle costs":direct,"Gross margin":gross,
+             "Overheads":overhead,"Estimated net":net,"Pending expenses":pending,
+             "Received in period":collected,"Still due on these trips":outstanding}
+    if "csv" in request.GET:
+        response=HttpResponse(content_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition":f'attachment; filename="owner-{start}-{end}.csv"'})
+        writer=csv.writer(response)
+        writer.writerow(["From",start,"To",end])
+        writer.writerows(metrics.items())
+        writer.writerow(["Date","Trip","Driver","Vehicle","From","To","Km","Fare","Due now"])
+        for t in completed:
+            writer.writerow(csv_row([t.earned,str(t),t.driver.name,t.vehicle.registration,t.origin,
+                                     t.destination,t.distance,t.fare,t.due_now]))
+        return response
+    def grouped(items):
+        return items.values("category").annotate(total=Sum("amount")).order_by("-total")
+    return render(request,"owner.html",dict(
+        key="owner",form=form,start=start,end=end,today=today,completed=completed,
+        drivers=drivers.items(),revenue=revenue,gross=gross,net=net,pending=pending,
+        collected=collected,outstanding=outstanding,direct=direct,overhead=overhead,
+        breakdown=grouped(approved),other=grouped(overheads),after_pending=net-pending,
+        open_trips=Trip.objects.filter(status__in=["Scheduled","On road"])
+            .select_related("vehicle","driver").order_by("status","date","scheduled_time")))

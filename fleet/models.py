@@ -35,6 +35,7 @@ class Trip(m.Model):
     destination=m.CharField(max_length=80)
     date=m.DateField(default=localdate)
     status=m.CharField(max_length=20,choices=choices("Scheduled","On road","Completed","Cancelled"))
+    completed_on = m.DateField(blank=True, null=True, help_text="For completed trips. Defaults to the trip date.")
     client = m.CharField(max_length=100, blank=True)
     scheduled_time = m.TimeField(null=True, blank=True)
     emergency = m.BooleanField(default=False)
@@ -71,6 +72,10 @@ class Trip(m.Model):
         return self.receipt_set.filter(posting__reversal__isnull=True).aggregate(total=m.Sum("amount"))["total"] or Decimal("0.00")
 
     def clean(self):
+        if self.status != "Completed":
+            self.completed_on = None
+        elif self.completed_on and self.date and self.completed_on < self.date:
+            raise ValidationError({"completed_on":"Completion cannot be before dispatch."})
         if self.status in ("On road","Scheduled"):
             if self.vehicle_id and (not self.vehicle.active or Maintenance.objects.filter(
                 vehicle_id=self.vehicle_id, status="In service").exists()):
@@ -265,3 +270,17 @@ class Company(m.Model):
     @property
     def overdue(self):
         return bool(self.renewal and self.renewal < localdate())
+
+
+class Overhead(m.Model):
+    date = m.DateField(default=localdate)
+    category = m.CharField(max_length=32, choices=choices(
+        "Salaries", "Rent", "Utilities", "Interest", "Depreciation", "Tax", "Other"
+    ))
+    description = m.CharField(max_length=150)
+    amount = m.DecimalField(max_digits=12, decimal_places=2,
+                            validators=[MinValueValidator(Decimal("0.01"))])
+    recorded_by = m.CharField(max_length=150, editable=False)
+
+    class Meta:
+        permissions = [("owner_report", "View owner profit and dispatch reports")]

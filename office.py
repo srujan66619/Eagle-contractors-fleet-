@@ -24,6 +24,13 @@ elif (ROOT / "client-base.zip").is_file():
     os.environ["FLEET_SELLER"] = "1"
 elif (ROOT / "Start-Fleet.cmd").exists():
     raise SystemExit("Missing client.json. Extract the full customer package again.")
+DEMO = sys.argv[1:] == ["demo"]
+if DEMO:
+    if profile:
+        raise SystemExit("Demo requires the owner package.")
+    DATA = Path.home() / "EagleFleetPractice"
+    os.environ["FLEET_DEMO"] = "1"
+    os.environ["FLEET_SELLER"] = "0"
 DB = DATA / "fleet.sqlite3"
 BACKUPS = DATA / "backups"
 
@@ -77,13 +84,17 @@ def start():
         from fleet.provision import provision
         provision(profile)
     call_command("collectstatic", interactive=False, verbosity=0)
+    if DEMO:
+        from fleet.demo import seed
+        seed()
+        print("Demo database only. These are sample records.")
     if not get_user_model().objects.filter(is_superuser=True, is_active=True).exists():
         print("Create your private office administrator account.")
         call_command("createsuperuser")
     from django.core.wsgi import get_wsgi_application
-    server = create_server(get_wsgi_application(), host="127.0.0.1", port=8765)
+    server = create_server(get_wsgi_application(), host="127.0.0.1", port=8766 if DEMO else 8765)
     threading.Thread(target=scheduled_backup, daemon=True).start()
-    url = "http://127.0.0.1:8765/"
+    url = "http://127.0.0.1:8766/owner/" if DEMO else "http://127.0.0.1:8765/"
     print("Fleet office:", url, "Keep this window open. Ctrl+C to stop.", flush=True)
     if not os.getenv("EAGLE_NO_BROWSER"):
         webbrowser.open(url)

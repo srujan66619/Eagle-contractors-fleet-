@@ -1,3 +1,5 @@
+from fleet.mobile import manifest, worker
+from fleet.owner import report
 from fleet import branding
 from fleet.checkins import checkins, photo
 from fleet.finance import ledger
@@ -6,6 +8,9 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 from fleet.views import home, records, editor, manager, sheet, cashbook, invoice, performance
 urlpatterns=[
+    path("manifest.webmanifest",manifest),
+    path("sw.js",worker),
+    path("owner/",report),
     path("invoice/<int:pk>/",invoice),
     path("performance/",performance),
     path("branding/", branding.configure),

@@ -145,3 +145,7 @@ TEMPLATES[0]["OPTIONS"]["context_processors"].append("fleet.branding.company_con
 if os.getenv("FLEET_CLIENT"):
     SESSION_COOKIE_NAME = "fleet_" + os.environ["FLEET_CLIENT"]
     CSRF_COOKIE_NAME = "csrftoken_" + os.environ["FLEET_CLIENT"]
+FLEET_DEMO = os.getenv("FLEET_DEMO") == "1"
+if FLEET_DEMO:
+    SESSION_COOKIE_NAME = "practice_session"
+    CSRF_COOKIE_NAME = "practice_csrf"
