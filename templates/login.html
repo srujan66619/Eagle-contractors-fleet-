@@ -1,0 +1,2 @@
+{% extends 'base.html' %}
+{% block content %}<h1>Fleet sign in</h1><article class="editor"><form method="post">{% csrf_token %}{{form.as_p}}<button>Sign in</button></form></article>{% endblock %}

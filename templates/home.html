@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block content %}
+<header><div><small>OPERATIONS &nbsp; / &nbsp; {{today|date:"D, d M Y"|upper}}</small><h1>Fleet overview</h1></div>{% if perms.fleet.add_trip %}<a class="btn" href="/trips/new/">＋ New trip</a>{% endif %}</header>
+<section>
+{% if perms.fleet.view_vehicle %}<a href="/vehicles/">Vehicles<b>{{vehicles}}</b></a>{% endif %}
+{% if perms.fleet.view_trip %}<a href="/trips/?q=On+road">On road<b>{{active|length}}</b></a>{% endif %}
+{% if perms.fleet.view_expense %}<a href="/expenses/">Month costs incl. pending<b>₹{{total|floatformat:"2g"}}</b></a>{% endif %}
+<a href="#due">Renewals due<b class="warn">{{alerts|length}}</b></a></section>
+<article><header><h2>On the road</h2><a href="/trips/">All trips →</a></header>
+{% for t in active %}<div class="row"><strong>{{t.vehicle}}</strong><span>{{t.origin}} → {{t.destination}}</span>{{t.driver}}</div>{% empty %}<p>No active trips. Add vehicles and drivers before dispatch.</p>{% endfor %}</article>
+<article id="due"><h2>Renewals · next 30 days & overdue</h2>
+{% for date,label,url in alerts %}<div class="row">{{label}}<span class="{% if date < today %}warn{% endif %}">{{date|date:"d M Y"}} {% if date < today %} · Overdue{% endif %}</span></div>{% empty %}<p>No upcoming renewals recorded.</p>{% endfor %}</article>
+<script>setTimeout(()=>location.reload(),30000)</script>
+{% endblock %}

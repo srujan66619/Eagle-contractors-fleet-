@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eagle Contractors · Fleet</title><link rel="stylesheet" href="/static/app.css">
+<body><aside><strong><svg width="37" height="30" viewBox="0 0 40 32" fill="#42d8c5"><path d="M0 1h40L29 12h-9l5-5H7zm10 10h9l-4 5h12L14 31l3-10z"/></svg>EAGLE</strong><small>CONTRACTORS</small>
+{% if user.is_authenticated %}
+<nav><a href="/" {% if not key %}class="here"{% endif %}>Overview</a>
+{% for name in nav %}<a href="/{{name}}/" {% if key == name %}class="here"{% endif %}>{% if name == "invoices" %}Finance{% else %}{{name|title}}{% endif %}</a>{% endfor %}
+{% if perms.fleet.review_expense %}<a href="/manager/">Manager</a>{% endif %}
+{% if user.is_staff %}<a href="/admin/">Administration</a>{% endif %}</nav>
+<form method="post" action="/logout/">{% csrf_token %}<button>Sign out · {{user}}</button></form>{% endif %}</aside>
+<main>{% block content %}{% endblock %}</main></body></html>

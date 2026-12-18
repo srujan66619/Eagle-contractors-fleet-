@@ -1,0 +1,3 @@
+{% extends 'base.html' %}
+{% block content %}<a href="/{{key}}/">← {{key|title}}</a><h1>{% if pk %}Edit{% else %}Add{% endif %} {{kind|lower}}</h1>
+<article class="editor"><form method="post">{% csrf_token %}{{form.as_p}}<button>Save {{kind|lower}}</button></form></article>{% endblock %}

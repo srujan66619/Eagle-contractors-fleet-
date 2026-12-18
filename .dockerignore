@@ -1,0 +1,9 @@
+*
+!requirements.txt
+!manage.py
+!fleet/**
+!eagle/**
+!templates/**
+!static/**
+**/__pycache__
+!wheelhouse/**
