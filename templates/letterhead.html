@@ -1,0 +1,5 @@
+<div class="paper">
+{% if brand.letterhead %}<img class="banner" src="/brand/1/letterhead/" alt="{{brand.name}}">
+{% else %}{% if brand.logo %}<img src="/brand/1/logo/" alt="">{% endif %}
+<div><h2>{{brand.name}}</h2>{{brand.address}} {{brand.contact}}{% if brand.gstin %} · GSTIN {{brand.gstin}}{% endif %}</div>{% endif %}
+</div>

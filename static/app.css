@@ -27,3 +27,40 @@ nav.open a{padding:10px}
 }
 .search select{flex:1;min-width:150px}
 @media(min-width:801px){aside{padding:20px 18px}nav a{padding:5px 10px}.group{margin-top:6px}}
+body{--accent:#087f78;--rail:#102540;--link:var(--accent);--paper:#fff;--ink:#102540;--muted:#536881;--line:#dce6ec;--canvas:#f3f7fa;background:var(--canvas);color:var(--ink)}
+.Indigo{--accent:#5542bf;--rail:#221d49;--canvas:#f6f5fc}
+.Forest{--accent:#23724e;--rail:#12382e;--canvas:#f3f8f5}
+.Amber{--accent:#a74c0d;--rail:#32261e;--canvas:#fcf7ef}
+.dark{--canvas:#0b1422;--paper:#162437;--ink:#edf4fb;--muted:#bccadd;--link:#72dacd;--line:#30435a;color-scheme:dark}
+.dark.Indigo{--link:#c3baff}.dark.Forest{--link:#93e3b6}.dark.Amber{--link:#ffc580}
+article,section a,.trip,input,select,textarea{color:var(--ink);background:var(--paper);border-color:var(--line)}
+p,th,section a{color:var(--muted)}.trip h2,b{color:var(--ink)}
+a,small,output,summary,section a:nth-child(2) b{color:var(--link)}
+td,.row,.trip-form h2{border-color:var(--line)}.dark .warn,.dark .errorlist{color:#ffa78a}
+button,.btn{background:var(--accent)}button:hover,.btn:hover{background:var(--accent);filter:brightness(.9)}
+aside{background:var(--rail);padding:20px 15px}
+.identity{display:flex;align-items:center;gap:11px;font-size:16px;font-weight:750;line-height:1.25;overflow-wrap:anywhere}
+.identity em{display:block;font:600 11px system-ui;letter-spacing:1px;text-transform:uppercase;margin-top:4px;opacity:.8}
+.identity img,.monogram{width:44px;height:44px;flex-shrink:0;border-radius:11px;background:white;object-fit:contain;padding:3px}
+.monogram{display:grid;place-items:center;background:var(--accent);color:white;font-size:24px}
+aside a.identity{color:white}nav a{color:#dce7f0}nav a:hover,.here{background:#ffffff20;color:white}
+.lightbar aside{background:#fff;border-right:1px solid #dce6ec}.lightbar aside a{color:var(--rail)}
+.lightbar aside .group{color:#52657a}.lightbar nav a:hover,.lightbar .here{box-shadow:inset 3px 0 var(--accent);background:#edf3f7}
+.topline{display:flex;justify-content:space-between;gap:20px;border-bottom:1px solid var(--line);padding-bottom:15px;margin-bottom:26px;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.login aside{display:none}.login main{margin:auto;min-height:100vh;display:grid;place-items:center;padding:18px;background:radial-gradient(ellipse at top left,var(--rail),transparent 65%),var(--accent)}
+.login .editor{width:min(420px,100%);margin:0;padding:36px;box-shadow:0 28px 80px #0003;overflow-wrap:anywhere}
+.login button{width:100%}.loginmark{display:block;max-width:180px;max-height:74px;margin-bottom:20px}
+.assets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:18px}
+.preview{height:120px;background:var(--canvas);border-radius:10px;border:1px dashed var(--line);display:grid;place-items:center;margin:10px 0}
+.preview img{max-height:108px;max-width:100%;object-fit:contain}.assets input[type=file]{font-size:12px}
+.paper{display:flex;align-items:center;gap:15px;padding:12px 0;border-bottom:2px solid var(--link);margin-bottom:20px;overflow-wrap:anywhere}
+.paper img{max-width:125px;max-height:70px}.paper .banner{max-width:100%;max-height:165px;margin:auto}
+.paper h2{margin:0}.save{background:var(--canvas);padding:18px 0;display:flex;align-items:center;justify-content:space-between}
+.success{border-left:4px solid var(--accent);padding:12px;background:var(--paper)}
+.printonly{display:none}
+@media(max-width:800px){aside .identity{margin-right:115px}.topline{font-size:12px}.login .editor{padding:25px}.login main{grid-template-columns:minmax(0,1fr)}}
+@media print{body.dark,body{--ink:black;--paper:white;--canvas:white;--muted:#222;--link:black;color-scheme:light}.printonly{display:block}.topline{display:none}article{animation:none}}
+.modules{display:flex;gap:12px;flex-wrap:wrap}.modules a{flex:1;display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--paper);padding:12px;border-radius:12px;color:var(--ink)}
+.modules span{background:var(--accent);color:white;border-radius:10px;width:34px;height:34px;display:grid;place-items:center;font-size:20px}
+.modules small{letter-spacing:0;margin-left:auto;font-weight:500}
+@media(max-width:900px){.modules small{display:none}.modules a{font-size:12px;padding:7px;gap:5px}.modules span{width:23px;height:23px;font-size:14px}}

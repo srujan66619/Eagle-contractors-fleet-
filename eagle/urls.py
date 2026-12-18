@@ -1,10 +1,19 @@
+from fleet import branding
 from fleet.checkins import checkins, photo
 from fleet.finance import ledger
 from django.contrib import admin
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
-from fleet.views import home, records, editor, manager, sheet, cashbook
+from fleet.views import home, records, editor, manager, sheet, cashbook, invoice, performance
 urlpatterns=[
+    path("invoice/<int:pk>/",invoice),
+    path("performance/",performance),
+    path("branding/", branding.configure),
+    path("clients/", branding.clients),
+    path("clients/new/", branding.configure, {"pk":0}),
+    path("clients/<int:pk>/", branding.configure),
+    path("clients/<int:pk>/export/", branding.export),
+    path("brand/<int:pk>/<slug:field>/", branding.image),
     path('admin/',admin.site.urls),
     path("trips/<int:pk>/sheet/",sheet),
     path("checkins/",checkins),

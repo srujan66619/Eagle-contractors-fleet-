@@ -139,3 +139,9 @@ if PROD:
 TEMPLATES[0]["OPTIONS"]["context_processors"].append("fleet.navigation.navigation")
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 SESSION_COOKIE_AGE = 28800
+SELLER_MODE = os.getenv("FLEET_SELLER") == "1" and not (BASE_DIR / "client.json").exists()
+MIDDLEWARE.append("fleet.branding.company_middleware")
+TEMPLATES[0]["OPTIONS"]["context_processors"].append("fleet.branding.company_context")
+if os.getenv("FLEET_CLIENT"):
+    SESSION_COOKIE_NAME = "fleet_" + os.environ["FLEET_CLIENT"]
+    CSRF_COOKIE_NAME = "csrftoken_" + os.environ["FLEET_CLIENT"]

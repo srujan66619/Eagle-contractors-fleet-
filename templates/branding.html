@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block content %}
+<header><div><small>{% if customer %}CLIENT SETUP{% else %}WORKSPACE{% endif %}</small>
+<h1>{% if customer %}{{company.name|default:"New client"}}{% else %}Brand settings{% endif %}</h1></div>
+{% if customer %}<a href="/clients/">All clients →</a>{% endif %}</header>
+{% if request.GET.saved %}<p class="success" role="status">Saved successfully.</p>{% endif %}
+{% if customer and company.pk %}<form method="post" action="/clients/{{company.pk}}/export/">{% csrf_token %}<button>Download saved client ZIP</button></form>{% endif %}
+<form id="studio" method="post" enctype="multipart/form-data">{% csrf_token %}{{form.errors}}
+<article><h2>Company identity</h2>
+<div class="trip-form">
+{% for field in form %}{% if field.name in identity %}<div>{{field.label_tag}}{{field}}</div>{% endif %}{% endfor %}
+</div></article>
+<article><h2>Brand assets</h2><p>Choose PNG or JPEG. Files are resized locally before saving. Without a letterhead, printed reports use your logo and company details.</p>
+<div class="assets">
+{% for field in images %}
+<div><strong>{{field|title}}</strong>
+<div class="preview"><img alt="" {% if company.pk %}{% if field == "logo" and company.logo or field == "favicon" and company.favicon or field == "letterhead" and company.letterhead %}src="/brand/{{company.pk}}/{{field}}/"{% endif %}{% endif %}></div>
+<input type="file" aria-label="{{field}}" name="{{field}}" accept="image/jpeg,image/png"><label><input type="checkbox" name="remove_{{field}}"> Remove</label></div>
+{% endfor %}
+</div></article>
+{% if customer %}<article><h2>Plan & modules</h2>
+<div class="trip-form">{% for field in form %}{% if field.name in terms %}<div>{{field.label_tag}}{{field}}</div>{% endif %}{% endfor %}</div>
+<p>Fleet is included. Renewal is a reminder only. Distribute a fresh ZIP after changing the plan. Existing client branding stays local.</p></article>
+{% else %}
+<article><h2>Print preview</h2>{% include "letterhead.html" %}</article>
+{% if not seller %}<article><h2>{{brand.plan}}</h2>Fleet {% if brand.finance %} · Finance{% endif %}{% if brand.hr %} · HR{% endif %}{% if brand.support %} · Support{% endif %}<p>Renewal · {{brand.renewal|default:"Lifetime"}}</p></article>{% endif %}
+{% endif %}
+<div class="save"><span role="alert" id="error"></span><button>Save changes</button></div></form>
+<script src="/static/studio.js"></script>
+{% endblock %}

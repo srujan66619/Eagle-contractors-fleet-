@@ -1,0 +1,23 @@
+Fleet Office | Local installation
+
+Install Python 3.12 for Windows with Add Python to PATH. Extract the full ZIP
+into a private, writable folder. Run Start-Fleet.cmd, create the administrator
+account and sign in on this computer. Keep the terminal open. Use Ctrl+C to stop.
+No default password is included. Do not share your password or data directory.
+
+Brand settings controls the name, support contact, address, GSTIN, theme,
+logo, favicon and letterhead. Use PNG or JPEG images you have rights to use.
+Use Administration to create non-staff user accounts and assign groups.
+Fleet Dispatch handles trips, Fleet Accounts handles receipts and posting,
+Fleet Attendance handles shifts and Fleet Supervisor reviews expenses.
+Available modules depend on the supplied plan. Billing terms are informational.
+Photos are optional and backups can contain photos. Get permission before capture.
+
+Close the app before starting another copy. Use Backup-Fleet.cmd to create a
+verified backup. Data and backups live in %USERPROFILE%\FleetClients\ followed
+by the identifier from your package filename. Keep encrypted copies off the PC.
+To restore, stop the app, preserve the entire current data folder elsewhere,
+then copy a verified backup into that folder as fleet.sqlite3. Check records.
+A new ZIP for the same ID reuses local records and local branding, and applies
+the supplied plan. Always back up before upgrading. Never edit client.json.
+This edition runs locally on one computer. It does not sync with the seller.

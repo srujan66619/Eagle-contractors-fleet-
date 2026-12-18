@@ -1,3 +1,4 @@
+import uuid
 from decimal import Decimal, ROUND_HALF_UP
 from django.core.exceptions import ValidationError
 from django.db import models as m
@@ -236,3 +237,31 @@ class Checkin(m.Model):
 
     class Meta:
         permissions = [("view_photo","View private check-in photos")]
+
+
+class Company(m.Model):
+    """Row 1 is the local business. Other rows are independent customer presets."""
+    code = m.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    name = m.CharField(max_length=80, default="Eagle Contractors")
+    product = m.CharField(max_length=40, default="Fleet")
+    address = m.CharField(max_length=200, blank=True)
+    contact = m.CharField(max_length=80, blank=True)
+    gstin = m.CharField("GSTIN", max_length=15, blank=True)
+    theme = m.CharField(max_length=20, choices=choices("Ocean","Indigo","Forest","Amber"), default="Ocean")
+    light_sidebar = m.BooleanField(default=False)
+    dark_mode = m.BooleanField(default=False)
+    logo = m.BinaryField(null=True)
+    favicon = m.BinaryField(null=True)
+    letterhead = m.BinaryField(null=True)
+    plan = m.CharField(max_length=40, default="Office")
+    renewal = m.DateField(null=True, blank=True, help_text="Leave empty for a lifetime plan.")
+    fee = m.DecimalField(max_digits=10, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    billing = m.CharField(max_length=20, choices=choices("One-time","Monthly","Yearly"), default="One-time")
+    finance = m.BooleanField(default=True)
+    hr = m.BooleanField("HR & attendance", default=True)
+    support = m.BooleanField(default=True)
+    updated = m.DateTimeField(auto_now=True)
+
+    @property
+    def overdue(self):
+        return bool(self.renewal and self.renewal < localdate())

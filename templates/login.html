@@ -1,2 +1,9 @@
 {% extends 'base.html' %}
-{% block content %}<h1>Fleet sign in</h1><article class="editor"><form method="post">{% csrf_token %}{{form.as_p}}<button>Sign in</button></form></article>{% endblock %}
+{% block content %}
+<article class="editor">
+{% if brand.logo %}<img class="loginmark" src="/brand/1/logo/" alt="">{% endif %}
+<small>{{brand.name}}</small>
+<h1>{{brand.product}} sign in</h1>
+<form method="post">{% csrf_token %}{{form.as_p}}<button>Sign in</button></form>
+{% if brand.contact %}<p>Need help? {{brand.contact}}</p>{% endif %}</article>
+{% endblock %}

@@ -29,6 +29,9 @@ def create_roles(sender, using, **kwargs):
         "Eagle Attendance": edit("attendance","checkin") + ["view_site","view_driver"],
     }
     for name,codes in roles.items():
+        from django.conf import settings
+        if (settings.BASE_DIR / "client.json").is_file():
+            name=name.replace("Eagle ","Fleet ")
         group,created=Group.objects.using(using).get_or_create(name=name)
         if created:
             group.permissions.set(Permission.objects.using(using).filter(

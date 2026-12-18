@@ -1,5 +1,7 @@
 """Single-computer launcher for the Eagle Fleet office edition."""
 import os
+import json
+import uuid
 import secrets
 import sqlite3
 import sys
@@ -11,6 +13,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("EAGLE_HOME") or Path.home() / "EagleFleetData").resolve()
+profile_path = ROOT / "client.json"
+profile = None
+if profile_path.is_file():
+    profile = json.loads(profile_path.read_text(encoding="utf8"))
+    code = str(uuid.UUID(profile["code"]))
+    DATA = Path.home() / "FleetClients" / code
+    os.environ["FLEET_CLIENT"] = code
+elif (ROOT / "client-base.zip").is_file():
+    os.environ["FLEET_SELLER"] = "1"
+elif (ROOT / "Start-Fleet.cmd").exists():
+    raise SystemExit("Missing client.json. Extract the full customer package again.")
 DB = DATA / "fleet.sqlite3"
 BACKUPS = DATA / "backups"
 
@@ -60,6 +73,9 @@ def start():
     if DB.exists():
         backup()
     call_command("migrate", interactive=False, verbosity=0)
+    if profile:
+        from fleet.provision import provision
+        provision(profile)
     call_command("collectstatic", interactive=False, verbosity=0)
     if not get_user_model().objects.filter(is_superuser=True, is_active=True).exists():
         print("Create your private office administrator account.")
@@ -68,7 +84,7 @@ def start():
     server = create_server(get_wsgi_application(), host="127.0.0.1", port=8765)
     threading.Thread(target=scheduled_backup, daemon=True).start()
     url = "http://127.0.0.1:8765/"
-    print("Eagle Fleet:", url, "Keep this window open. Ctrl+C to stop.", flush=True)
+    print("Fleet office:", url, "Keep this window open. Ctrl+C to stop.", flush=True)
     if not os.getenv("EAGLE_NO_BROWSER"):
         webbrowser.open(url)
     server.run()

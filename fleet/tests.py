@@ -160,3 +160,39 @@ class FleetTest(TestCase):
         self.assertEqual(self.client.get("/manager/").status_code,403)
         self.assertEqual(self.client.post("/ledger/",{"kind":"reverse","id":"1"}).status_code,403)
         self.assertEqual(self.client.get("/checkins/").status_code,403)
+
+    def test_brand_settings(self):
+        from .models import Company
+        self.assertContains(self.client.get("/branding/"),"Brand assets")
+        self.assertContains(self.client.get("/branding/"),'value="Eagle Contractors"')
+        form=dict(name="North Transport",product="Dispatch",theme="Indigo",dark_mode="on")
+        self.assertRedirects(self.client.post("/branding/",form),"/branding/?saved=1")
+        self.assertContains(self.client.get("/"),"North Transport")
+        self.assertTrue(Company.objects.get(pk=1).dark_mode)
+        self.client.force_login(User.objects.create_user("limited"))
+        self.assertEqual(self.client.post("/branding/",form).status_code,403)
+        self.assertEqual(self.client.get("/clients/").status_code,403)
+
+    def test_client_plan(self):
+        from .models import Company
+        from .branding import customer_config
+        from .provision import provision
+        import json
+        preset=Company(name="Coastal",hr=False,finance=False)
+        profile=json.loads(customer_config(preset))
+        provision(profile)
+        self.assertContains(self.client.get("/"),"Coastal")
+        for page in ("clients","attendance","invoices","expenses","performance","ledger","checkins"):
+            self.assertEqual(self.client.get("/"+page+"/").status_code,403)
+        profile.update(name="New",hr=True)
+        provision(profile)
+        self.assertEqual(Company.objects.get(pk=1).name,"Coastal")
+        self.assertEqual(self.client.get("/attendance/").status_code,200)
+        with self.assertRaises(RuntimeError):
+            provision(json.loads(customer_config(Company())))
+
+    def test_performance(self):
+        self.complete_trip()
+        Expense.objects.create(vehicle=self.v,amount=30,review="Approved",category="Fuel")
+        self.assertContains(self.client.get("/performance/?csv=1"),"2500.00")
+        self.assertContains(self.client.get("/performance/"),"AP01")

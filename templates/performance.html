@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="printonly">{% include "letterhead.html" %}</div>
+<header><h1>Fleet performance</h1><button onclick="window.print()">Print</button></header>
+<form class="search">{{period.as_p}}<button>Apply dates</button><button name="csv">Export CSV</button></form>
+<section>
+<a href="/trips/?state=Completed">Completed trips<b>{{totals.0}}</b></a>
+<a>Fares<b>₹{{totals.1|floatformat:"2g"}}</b></a>
+<a>Approved costs<b>₹{{totals.2|floatformat:"2g"}}</b></a>
+<a>Margin<b>₹{{totals.3|floatformat:"2g"}}</b></a>
+</section>
+<article><h2>By vehicle</h2>
+<p>Completed fares by trip date less approved vehicle costs by expense date. Missing distances count as zero. Collections are tracked separately.</p>
+<table><tr><th>Vehicle</th><th>Trips</th><th>Distance (km)</th><th>Fares</th><th>Costs</th><th>Margin</th></tr>
+{% for row in rows %}<tr>{% for field in row %}<td>{{field}}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="6">No records for this period.</td></tr>{% endfor %}
+</table></article>{% endblock %}

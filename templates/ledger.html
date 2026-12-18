@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% block content %}
+<div class="printonly">{% include "letterhead.html" %}</div>
 <header><h1>General ledger</h1><button onclick="window.print()">Print</button></header>
 <form class="search">{{period.as_p}}<button>Apply dates</button></form>
 <article><h2>Drafts · {{drafts|length}}</h2>

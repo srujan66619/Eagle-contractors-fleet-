@@ -214,3 +214,37 @@ def cashbook(request):
     pending=costs.filter(review="Pending").aggregate(total=Sum("amount"))["total"] or 0
     return render(request,"cashbook.html",dict(nav=modules,key="cashbook",period=period,
         entries=entries,income=income,expense=expense,net=income-expense,pending=pending))
+
+
+@login_required
+def invoice(request,pk):
+    item=get_object_or_404(access(request,"invoices"),pk=pk)
+    return render(request,"invoice.html",{"invoice":item,"key":"invoices"})
+
+
+@login_required
+def performance(request):
+    from decimal import Decimal
+    from collections import defaultdict
+    period=Period(request.GET)
+    trips=period.restrict(access(request,"trips").objects.filter(status="Completed")).select_related()
+    costs=period.restrict(access(request,"expenses").objects.filter(
+        review="Approved",posting__reversal__isnull=True)).select_related("vehicle")
+    rows=defaultdict(lambda: [0,Decimal(0),Decimal(0),Decimal(0)])
+    for t in trips:
+        row=rows[t.vehicle.registration]
+        row[0]+=1
+        row[1]+=t.distance or 0
+        row[2]+=t.fare
+    for expense in costs:
+        rows[expense.vehicle.registration][3]+=expense.amount
+    report=[(name,*values,values[2]-values[3]) for name,values in sorted(rows.items())]
+    if "csv" in request.GET and period.is_valid():
+        response=HttpResponse(content_type="text/csv",headers={"Content-Disposition":'attachment; filename="performance.csv"'})
+        writer=csv.writer(response)
+        writer.writerow(["Registration","Completed trips","Distance (km)","Fare","Approved costs","Margin"])
+        for name,*values in report:
+            writer.writerow([("'"+name if name.startswith(("=","+","-","@")) else name),*values])
+        return response
+    totals=[sum(row[n] for row in report) for n in (1,3,4,5)]
+    return render(request,"performance.html",dict(period=period,rows=report,totals=totals,key="performance"))
