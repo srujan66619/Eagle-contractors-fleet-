@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<header><h1>Daily balances</h1><a href="/ledger/">General ledger →</a></header>
+<form class="search">{{period.as_p}}<button>Apply dates</button></form>
+<article><h2>Account activity · INR</h2><p>Only days with postings appear. Negative balances are credits.</p>
+<table><tr><th>Date</th><th>Account</th><th>Opening</th><th>Debit</th><th>Credit</th><th>Closing</th></tr>
+{% for date,account,opening,debit,credit,closing in rows %}<tr><td>{{date}}</td><td>{{account}}</td><td>{{opening}}</td><td>{{debit}}</td><td>{{credit}}</td><td>{{closing}}</td></tr>{% empty %}<tr><td colspan="6">No posted entries.</td></tr>{% endfor %}</table></article>
+{% endblock %}

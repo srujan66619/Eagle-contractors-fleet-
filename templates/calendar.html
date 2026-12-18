@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<header><h1>Attendance calendar</h1><a href="/timesheets/">Timesheets →</a></header>
+<form class="search"><input aria-label="Month" type="month" name="month" value="{{month|date:'Y-m'}}"><button>Show month</button></form>
+<article><h2>{{month|date:"F Y"}}</h2><p>P · Present &nbsp; A · Absent &nbsp; H · Half day &nbsp; L · Leave. Recorded hours take priority over approved leave.</p>
+<table><tr><th>Employee</th>{% for day in days %}<th>{{day}}</th>{% endfor %}</tr>
+{% for employee,marks in rows %}<tr><td>{{employee}}</td>{% for mark in marks %}<td>{{mark}}</td>{% endfor %}</tr>{% endfor %}</table></article>
+{% endblock %}

@@ -3,21 +3,33 @@ def navigation(request):
     if not user.is_authenticated:
         return {}
     groups = {
-        "Operations":[("trips","Trips","trip"),("vehicles","Vehicles","vehicle"),
+        "Fleet":[("tickets","Support","ticket"),("trips","Trips","trip"),("vehicles","Vehicles","vehicle"),
                       ("drivers","Drivers","driver"),("maintenance","Maintenance","maintenance"),
                       ("documents","Documents","document"),("rates","Rate cards","rate")],
-        "Finance":[("overheads","Overheads","overhead"),("expenses","Expenses","expense"),("invoices","Invoices","invoice"),
+        "HRM":[("departments","Departments","department"),("employees","Employees","employee"),
+               ("timesheets","Timesheets","timesheet"),("calendar","Monthly calendar","employee","timesheet","leave"),("leaves","Leave requests","leave"),
+               ("payroll","Payroll","payroll"),("attendance","Driver attendance","attendance"),
+               ("sites","Sites","site"),("checkins","Site check-in","checkin")],
+        "Inventory Management":[("warehouses","Warehouses","warehouse"),("suppliers","Suppliers","supplier"),
+               ("items","Stock levels","item"),("movements","Receive & issue","movement")],
+        "Simple Finance Operations":[("transactions","Manual entries","transaction"),("overheads","Overheads","overhead"),("expenses","Expenses","expense"),("invoices","Invoices","invoice"),
                    ("receipts","Receipts","receipt"),("cashbook","Cashbook","receipt","expense"),
-                   ("performance","Fleet performance","trip","expense"),("ledger","General ledger","posting","receipt","expense")],
-        "People":[("attendance","Attendance","attendance"),("sites","Sites","site"),
-                  ("checkins","Site check-in","checkin"),("tickets","Support","ticket")],
+                   ("performance","Fleet performance","trip","expense"),("daybook","Daily balances","posting","receipt","expense"),("ledger","General ledger","posting","receipt","expense")],
     }
-    menu={}
     from .branding import MODULES
     disabled={page for flag,pages in MODULES.items() if not getattr(request.brand,flag) for page in pages}
-    for group,links in groups.items():
+    panels=[]
+    for (title,links),slug,caption,icon in zip(groups.items(),
+        ("fleet","hrm","inventory","finance"),
+        ("Trips, drivers & service","Employees, leave & payroll","Stores, receipts & issues","Transactions & reports"),
+        ("M2 17V5h13v12H9 M15 9h4l3 5v3h-1 M15 17h1 M8 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0 M21 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0",
+         "M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 21v-2q0-5 7-5t7 5v2 M16 4q7 4 0 8 M18 15q4 1 4 6",
+         "M12 2 2 7v10l10 5 10-5V7L12 2 M2 7l10 5 10-5 M12 12v10 M7 4.5l10 5",
+         "M21 9V6H5a2 2 0 0 1 0-4h13v4 M3 4v15q0 2 2 2h16v-6 M22 10h-5a3 3 0 0 0 0 6h5z")):
         visible=[(key,label) for key,label,*models in links
                  if key not in disabled and user.has_perms(["fleet.view_"+model for model in models])]
-        if visible:
-            menu[group]=visible
-    return {"menu":menu}
+        if visible and slug not in disabled:
+            current=request.path.strip("/").split("/")[0]
+            panels.append(dict(slug=slug,title=title,caption=caption,icon=icon,links=visible,
+                               active=current in [slug]+[key for key,_ in visible]))
+    return {"panels":panels}

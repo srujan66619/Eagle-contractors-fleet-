@@ -23,7 +23,7 @@
 <p>Fleet is included. Renewal is a reminder only. Distribute a fresh ZIP after changing the plan. Existing client branding stays local.</p></article>
 {% else %}
 <article><h2>Print preview</h2>{% include "letterhead.html" %}</article>
-{% if not seller %}<article><h2>{{brand.plan}}</h2>Fleet {% if brand.finance %} · Finance{% endif %}{% if brand.hr %} · HR{% endif %}{% if brand.support %} · Support{% endif %}<p>Renewal · {{brand.renewal|default:"Lifetime"}}</p></article>{% endif %}
+{% if not seller %}<article><h2>{{brand.plan}}</h2>Fleet {% if brand.finance %} · Finance{% endif %}{% if brand.hr %} · HRM{% endif %}{% if brand.inventory %} · Inventory{% endif %}{% if brand.support %} · Support{% endif %}<p>Renewal · {{brand.renewal|default:"Lifetime"}}</p></article>{% endif %}
 {% endif %}
 <div class="save"><span role="alert" id="error"></span><button>Save changes</button></div></form>
 <script src="/static/studio.js"></script>
