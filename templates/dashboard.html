@@ -6,7 +6,7 @@
 {% elif key == "inventory" and perms.fleet.add_movement %}<a class="btn" href="/movements/new/">＋ Receive or issue</a>
 {% elif key == "hrm" and perms.fleet.add_employee %}<a class="btn" href="/employees/new/">＋ Employee</a>{% endif %}</header>
 {% include "links.html" %}
-{% if key == "finance" %}<p>This month’s posted entries only. Owner report uses completed trips and operating costs. Payroll and stock are separate registers.</p>{% endif %}
+{% if key == "finance" %}<p>This month’s posted entries only. Owner report uses completed trips and operating costs. New paid payroll and valued stock issues post automatically. Record each cost once.</p>{% endif %}
 <section>{% for path,title,value in stats %}<a href="/{{path}}/">{{title}}<b>{{value}}</b></a>{% endfor %}</section>
 <div class="boards">{% for path,title,rows in tables %}<article><header><h2>{{title}}</h2><a href="/{{path}}/">View all →</a></header>
 {% for first,second,third in rows %}<div class="row"><strong>{{first}}</strong><span>{{second}}</span>{{third}}</div>{% empty %}<p>No records yet.</p>{% endfor %}</article>{% endfor %}</div>

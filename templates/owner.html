@@ -10,12 +10,16 @@
 <div class="result">Estimated net profit<b>₹{{net|floatformat:"2g"}}</b></div>
 <div>Completed fares<b>₹{{revenue|floatformat:"2g"}}</b></div>
 <div>Gross margin<b>₹{{gross|floatformat:"2g"}}</b></div>
-<div>Cash, bank & UPI received<b>₹{{collected|floatformat:"2g"}}</b></div>
+<div>Trip payments received<b>₹{{collected|floatformat:"2g"}}</b></div>
 </section>
 <div class="boards">
 <article><h2>How profit was calculated</h2>
 <div class="row">Trip revenue <strong>₹{{revenue}}</strong></div>
 <div class="row">Approved vehicle costs <strong>− ₹{{direct}}</strong></div>
+<div class="row">Stock issued <strong>− ₹{{stock}}</strong></div>
+<div class="row">Net payroll paid <strong>− ₹{{wages}}</strong></div>
+<div class="row">Manual revenue <strong>+ ₹{{extra}}</strong></div>
+<div class="row">Manual expenses <strong>− ₹{{costs}}</strong></div>
 <div class="row">Overheads <strong>− ₹{{overhead}}</strong></div>
 <div class="row">Estimated net <strong>₹{{net}}</strong></div>
 <p>Fares count on completion date, or trip date if blank. Receipts count on payment date. Invoices are separate and excluded.</p>

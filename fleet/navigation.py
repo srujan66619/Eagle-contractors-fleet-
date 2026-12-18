@@ -3,18 +3,18 @@ def navigation(request):
     if not user.is_authenticated:
         return {}
     groups = {
-        "Fleet":[("tickets","Support","ticket"),("trips","Trips","trip"),("vehicles","Vehicles","vehicle"),
+        "Fleet":[("parties","Party masters","party"),("routes","Live routes","trackpoint","trip"),("tickets","Support","ticket"),("trips","Trips","trip"),("vehicles","Vehicles","vehicle"),
                       ("drivers","Drivers","driver"),("maintenance","Maintenance","maintenance"),
                       ("documents","Documents","document"),("rates","Rate cards","rate")],
-        "HRM":[("departments","Departments","department"),("employees","Employees","employee"),
+        "HRM":[("salaries","Salary structures","salaryplan"),("policies","Leave policies","leavepolicy"),("holidays","Holidays","holiday"),("payslips","Payslips","payroll"),("departments","Departments","department"),("employees","Employees","employee"),
                ("timesheets","Timesheets","timesheet"),("calendar","Monthly calendar","employee","timesheet","leave"),("leaves","Leave requests","leave"),
                ("payroll","Payroll","payroll"),("attendance","Driver attendance","attendance"),
                ("sites","Sites","site"),("checkins","Site check-in","checkin")],
         "Inventory Management":[("warehouses","Warehouses","warehouse"),("suppliers","Suppliers","supplier"),
                ("items","Stock levels","item"),("movements","Receive & issue","movement")],
-        "Simple Finance Operations":[("transactions","Manual entries","transaction"),("overheads","Overheads","overhead"),("expenses","Expenses","expense"),("invoices","Invoices","invoice"),
+        "Simple Finance Operations":[("accounts","Chart of accounts","account"),("analysis","Profit & party reports","posting","trip","expense","receipt"),("transactions","Manual entries","transaction"),("overheads","Overheads","overhead"),("expenses","Expenses","expense"),("invoices","Invoices","invoice"),
                    ("receipts","Receipts","receipt"),("cashbook","Cashbook","receipt","expense"),
-                   ("performance","Fleet performance","trip","expense"),("daybook","Daily balances","posting","receipt","expense"),("ledger","General ledger","posting","receipt","expense")],
+                   ("performance","Fleet performance","trip","expense"),("statement","Balance sheet","posting","receipt","expense"),("daybook","Daily balances","posting","receipt","expense"),("ledger","General ledger","posting","receipt","expense")],
     }
     from .branding import MODULES
     disabled={page for flag,pages in MODULES.items() if not getattr(request.brand,flag) for page in pages}
@@ -32,4 +32,5 @@ def navigation(request):
             current=request.path.strip("/").split("/")[0]
             panels.append(dict(slug=slug,title=title,caption=caption,icon=icon,links=visible,
                                active=current in [slug]+[key for key,_ in visible]))
-    return {"panels":panels}
+    from .models import Trip
+    return {"panels":panels,"sharing":Trip.objects.filter(status="On road",tracker=user).exists()}

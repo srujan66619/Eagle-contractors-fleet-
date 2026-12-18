@@ -2,7 +2,7 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt .
 COPY wheelhouse /wheels
-RUN pip install --no-index --find-links=/wheels --no-cache-dir -r requirements.txt && useradd -m eagle && mkdir /data && chown eagle /data /app
+RUN pip install --no-index --find-links=/wheels --no-cache-dir -r requirements.txt && useradd -m eagle && mkdir /data /backups && chown eagle /data /backups /app
 COPY --chown=eagle:eagle . .
 USER eagle
 RUN python manage.py collectstatic --noinput

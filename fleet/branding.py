@@ -21,9 +21,9 @@ IMAGES = ("logo", "favicon", "letterhead")
 IDENTITY = ("name","product","contact","address","gstin","theme","light_sidebar","dark_mode")
 TERMS = ("plan","fee","billing","renewal","finance","hr","inventory","support")
 MODULES = {
-    "finance": {"daybook","finance","transactions","invoices","ledger","cashbook","receipts","expenses","manager","invoice","performance","owner","overheads"},
+    "finance": {"accounts","analysis","statement","daybook","finance","transactions","invoices","ledger","cashbook","receipts","expenses","manager","invoice","performance","owner","overheads"},
     "inventory": {"inventory","warehouses","suppliers","items","movements"},
-    "hr": {"calendar","hrm","departments","employees","timesheets","leaves","payroll","attendance","checkins","sites"},
+    "hr": {"payslips","holidays","policies","salaries","calendar","hrm","departments","employees","timesheets","leaves","payroll","attendance","checkins","sites"},
     "support": {"tickets"},
 }
 

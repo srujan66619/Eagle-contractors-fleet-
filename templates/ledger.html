@@ -15,6 +15,6 @@
 <tr><th>Total</th><th>{{total}}</th><th>{{total}}</th><th>0.00</th></tr></table></article>
 <article><h2>Posted entries</h2>
 {% for e in entries %}<div class="row"><div><strong>#{{e.pk}} · {{e.reference}} · ₹{{e.amount}}</strong><br>{{e.date}} · Dr {{e.debit}} / Cr {{e.credit}}<br>{{e.operator}} · {{e.recorded}}</div>
-{% if e.reversal %}Reversed by #{{e.reversal.pk}}{% elif not e.reversal_of and perms.fleet.reverse_posting %}
+{% if e.reversal %}Reversed by #{{e.reversal.pk}}{% elif not e.reversal_of and perms.fleet.reverse_posting and not e.movement and not e.payroll %}
 <details class="action"><summary>Reverse</summary><form method="post">{% csrf_token %}<input type="hidden" name="kind" value="reverse"><input type="hidden" name="id" value="{{e.pk}}"><input required name="reason" maxlength="100" placeholder="Reason"><button>Confirm reversal</button></form></details>{% endif %}</div>{% empty %}No posted transactions.{% endfor %}</article>
 {% endblock %}

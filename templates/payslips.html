@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block content %}
+<h1>Payslips</h1><form class="search">{{period.as_p}}<input name="employee" placeholder="Employee code" value="{{request.GET.employee}}"><button>Filter</button></form>
+<article><form method="post">{% csrf_token %}<header><h2>Select up to 200 records</h2><button>Download PDF</button></header>
+{% for row in rows %}<label class="row"><input type="checkbox" style="width:auto" name="selected" value="{{row.pk}}">{{row.employee}} · {{row.date|date:"M Y"}} · {{row.status}} <strong>₹{{row.net}}</strong></label>{% empty %}No matching payroll records.{% endfor %}</form></article>{% endblock %}

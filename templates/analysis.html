@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block content %}
+<header><h1>Profit &amp; party reports</h1><button onclick="window.print()">Print / PDF</button></header>
+<p><a href="?start={{quarter|date:'Y-m-d'}}&end={{today|date:'Y-m-d'}}">This quarter</a> · <a href="?start={{year|date:'Y-m-d'}}&end={{today|date:'Y-m-d'}}">Financial year to date</a></p>
+<form class="search">{{period.as_p}}<button>Apply dates</button><button name="csv">Export parties</button></form>
+<article><h2>Posted profit &amp; loss</h2>{% for name,total in totals %}<div class="row">{{name}}<strong>₹{{total}}</strong></div>{% endfor %}<div class="row">Net<b>₹{{net}}</b></div></article>
+<article><h2>Completed trips by client</h2><p>Fares less approved trip expenses. Includes all associated expense dates. Excludes stock and overheads.</p><table><tr><th>Party</th><th>Trips</th><th>Fares</th><th>Expenses</th><th>Margin</th></tr>{% for row in rows %}<tr>{% for v in row %}<td>{{v}}</td>{% endfor %}</tr>{% endfor %}</table></article>
+{% endblock %}

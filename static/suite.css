@@ -27,3 +27,4 @@ aside{padding:26px 14px}
 @media(max-width:1160px){.launch{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:800px){main{padding:20px 14px}aside{padding:12px}.launch{gap:9px}.launch a{padding:12px;font-size:12px}.launch h2{font-size:15px}.welcome h1{font-size:24px}.launch span{font-size:11px}}
 @media(max-width:350px){.launch{grid-template-columns:1fr}}
+.editor [hidden]{display:none!important}

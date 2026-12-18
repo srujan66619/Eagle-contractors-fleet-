@@ -29,6 +29,8 @@ def ledger(request):
                 if not user.has_perm("fleet.reverse_posting"):
                     raise PermissionDenied
                 original = get_object_or_404(Posting,pk=pk,reversal__isnull=True,reversal_of__isnull=True)
+                if hasattr(original,"movement") or hasattr(original,"payroll"):
+                    return HttpResponse("Linked stock and payroll entries are locked.",status=409)
                 reason = request.POST.get("reason","").strip()
                 if not 1 <= len(reason) <= 100:
                     return HttpResponse("Provide a reversal reason",status=400)
@@ -41,9 +43,13 @@ def ledger(request):
                 obj = get_object_or_404(sources[kind],pk=pk)
                 if review_token(obj)!=request.POST.get("token"):
                     return HttpResponse("Record changed. Refresh before posting.",status=409)
+                if obj.date > localdate():
+                    return HttpResponse("Future entries cannot be posted.",status=409)
                 if kind=="receipt":
                     debit,credit,ref=obj.method,"Trip revenue",obj.reference
                 else:
+                    if obj.payment_account not in ("","Cash","Bank","UPI"):
+                        return HttpResponse("Review the payment account before posting.",status=409)
                     debit,credit,ref="Expense · "+obj.category,obj.payment_account or "Cash",f"Expense #{pk}"
                 Posting.objects.create(**{kind:obj},date=obj.date,reference=ref,
                     debit=debit,credit=credit,amount=obj.amount,operator=user.username)

@@ -8,6 +8,14 @@ services:
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
     volumes:
       - fleet:/data
+  backup:
+    build: .
+    restart: unless-stopped
+    command: ["python","-u","manage.py","snapshot","--daily"]
+    depends_on: [web]
+    volumes:
+      - fleet:/data:ro
+      - snapshots:/backups
   proxy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -19,3 +27,4 @@ services:
 volumes:
   fleet:
   certificates:
+  snapshots:

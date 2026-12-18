@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<header><h1>Balance sheet</h1><button onclick="window.print()">Print / PDF</button></header>
+<form class="search">{{form.as_p}}<button>Compare balance</button></form>
+{% if form.is_valid %}
+<p>Cumulative posted entries through {{form.cleaned_data.date}}. Opening balances assumed zero. Negative account balances appear as credit balances. Trip receipts count when posted. Unposted overheads and unpaid invoices are excluded.</p>
+{% if legacy or old_pay %}<p class="warn">Historical entries excluded · {{legacy}} stock movements with no valuation and {{old_pay}} payroll records without journals. Verify opening values before relying on totals.</p>{% endif %}
+{% if drafts %}<a href="/ledger/">{{drafts}} entries awaiting posting →</a>{% endif %}
+<div class="boards">
+<article><h2>Assets</h2>{% for name,value in assets.items %}<div class="row">{{name}} <strong>₹{{value}}</strong></div>{% endfor %}<div class="row">Total <strong>₹{{total}}</strong></div></article>
+<article><h2>Credit balances &amp; earnings</h2>{% for name,value in debt.items %}<div class="row">{{name}} <strong>₹{{value}}</strong></div>{% endfor %}<div class="row">Retained earnings <strong>₹{{net}}</strong></div><div class="row">Total <strong>₹{{right}}</strong></div></article>
+<article><h2>Posted profit &amp; loss</h2><div class="row">Income <strong>₹{{income}}</strong></div><div class="row">Expenses <strong>₹{{expenses}}</strong></div><div class="row">Net <strong>₹{{net}}</strong></div></article>
+<article><h2>{{form.cleaned_data.account}} reconciliation</h2><div class="row">Book closing <strong>₹{{book}}</strong></div>{% if variance != None %}<div class="row">Statement less book <strong class="{% if variance %}warn{% endif %}">₹{{variance}}</strong></div>{% else %}<p>Enter statement closing balance above to check the difference.</p>{% endif %}<a href="/daybook/">Review daily balances →</a></article>
+</div>{% endif %}{% endblock %}

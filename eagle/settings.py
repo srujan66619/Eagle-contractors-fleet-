@@ -149,3 +149,13 @@ FLEET_DEMO = os.getenv("FLEET_DEMO") == "1"
 if FLEET_DEMO:
     SESSION_COOKIE_NAME = "practice_session"
     CSRF_COOKIE_NAME = "practice_csrf"
+MIDDLEWARE.append("fleet.security.limit_login")
+MIDDLEWARE.append("fleet.audit.capture")
+if PROD:
+    from django.core.exceptions import ImproperlyConfigured
+    if len(SECRET_KEY) < 50 or len(set(SECRET_KEY)) < 10 or SECRET_KEY.startswith("django-insecure-"):
+        raise ImproperlyConfigured("Use a fresh random production secret of at least 50 characters.")
+    if FLEET_DEMO:
+        raise ImproperlyConfigured("Practice mode cannot run in production.")
+    AUTH_PASSWORD_VALIDATORS[1]["OPTIONS"] = {"min_length":12}
+MIDDLEWARE.append("fleet.security.private_pages")

@@ -29,6 +29,9 @@ def optional_number():
 
 
 class Trip(m.Model):
+    tracker = m.ForeignKey("auth.User",null=True,blank=True,on_delete=m.SET_NULL,
+        related_name="tracked_trips",help_text="Only this user may share phone GPS on this trip.")
+
     vehicle=m.ForeignKey(Vehicle,on_delete=m.PROTECT)
     driver=m.ForeignKey(Driver,on_delete=m.PROTECT)
     origin=m.CharField(max_length=80)
@@ -100,7 +103,7 @@ class Trip(m.Model):
 class Expense(m.Model):
     trip = m.ForeignKey(Trip, null=True, blank=True, on_delete=m.PROTECT)
     vendor = m.CharField(max_length=100, blank=True)
-    payment_account = m.CharField(max_length=80, blank=True)
+    payment_account = m.CharField(max_length=80, blank=True, choices=choices("Cash","Bank","UPI"))
 
     def clean(self):
         if self.trip_id and self.vehicle_id and self.trip.vehicle_id != self.vehicle_id:
@@ -301,6 +304,15 @@ class Department(NamedRecord):
 
 
 class Employee(m.Model):
+    phone = m.CharField(max_length=25,blank=True)
+    email = m.EmailField(blank=True)
+    emergency_contact = m.CharField(max_length=80,blank=True)
+    location = m.CharField(max_length=80,blank=True)
+    grade = m.CharField(max_length=30,blank=True)
+    previous_employment = m.CharField(max_length=180,blank=True)
+    salary_plan = m.ForeignKey("SalaryPlan",blank=True,null=True,on_delete=m.PROTECT)
+    leave_policy = m.ForeignKey("LeavePolicy",blank=True,null=True,on_delete=m.PROTECT)
+
     code = m.CharField(max_length=30, unique=True)
     name = m.CharField(max_length=90)
     department = m.ForeignKey(Department, on_delete=m.PROTECT)
@@ -343,6 +355,14 @@ class Leave(m.Model):
         if self.date and self.until and self.employee_id:
             if self.until < self.date:
                 raise ValidationError("End date precedes start.")
+            if self.status == "Approved" and self.employee.leave_policy_id:
+                policy = self.employee.leave_policy
+                if self.date.year != self.until.year:
+                    raise ValidationError("Split leave requests by calendar year.")
+                prior = Leave.objects.filter(employee_id=self.employee_id,status="Approved",date__year=self.date.year).exclude(pk=self.pk)
+                used = sum(policy.days(row.date,row.until) for row in prior)
+                if used+policy.days(self.date,self.until)>policy.days_per_year:
+                    raise ValidationError("Annual leave allowance exceeded.")
             if self.status != "Rejected" and Leave.objects.exclude(pk=self.pk).exclude(
                     status="Rejected").filter(employee_id=self.employee_id,
                     date__lte=self.until,until__gte=self.date).exists():
@@ -354,6 +374,9 @@ def money():
 
 
 class Payroll(m.Model):
+    paid_on = m.DateField(null=True, editable=False)
+    journal = m.OneToOneField(Posting, null=True, editable=False, on_delete=m.PROTECT)
+
     employee = m.ForeignKey(Employee, on_delete=m.PROTECT)
     date = m.DateField("Month (select the first day)")
     basic = money()
@@ -405,6 +428,11 @@ class Item(m.Model):
 
 
 class Movement(m.Model):
+    unit_cost = m.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True,
+        validators=[MinValueValidator(Decimal("0.01"))],
+        help_text="Receive: unit price paid from Bank. Issue: leave blank for weighted average.")
+    journal = m.OneToOneField(Posting, null=True, editable=False, on_delete=m.PROTECT)
+
     reference = m.CharField(max_length=60, unique=True)
     date = m.DateField(default=localdate)
     item = m.ForeignKey(Item, on_delete=m.PROTECT)
@@ -415,6 +443,14 @@ class Movement(m.Model):
     operator = m.CharField(max_length=150, editable=False)
 
     def clean(self):
+        if self.kind=="Receive" and not self.unit_cost:
+            raise ValidationError("Enter purchase cost per unit.")
+        if self.kind=="Issue" and self.item_id and Movement.objects.filter(item_id=self.item_id,journal=None).exists():
+            raise ValidationError("Unvalued stock history. Reconcile opening stock before issuing.")
+        if self.kind=="Issue" and self.unit_cost is not None:
+            raise ValidationError("Leave cost blank for an issue.")
+        if self.quantity and self.unit_cost and self.quantity*self.unit_cost >= 10**10:
+            raise ValidationError("Movement value exceeds journal limit.")
         if self.date and self.date > localdate():
             raise ValidationError("Future movements are unavailable.")
         if self.item_id and Item.objects.filter(pk=self.item_id).exists():
@@ -438,3 +474,77 @@ class Transaction(m.Model):
     party = m.CharField(max_length=80, blank=True)
     amount = m.DecimalField(max_digits=12,decimal_places=2,validators=[MinValueValidator(Decimal("0.01"))])
     posting = m.OneToOneField(Posting, on_delete=m.PROTECT, editable=False)
+
+
+class LoginWindow(m.Model):
+    address_hash = m.CharField(max_length=64, primary_key=True)
+    expires = m.DateTimeField()
+    attempts = m.PositiveIntegerField(default=0)
+
+
+class AuditEvent(m.Model):
+    recorded = m.DateTimeField(auto_now_add=True)
+    actor = m.CharField(max_length=150)
+    entity = m.CharField(max_length=60)
+    object_id = m.PositiveBigIntegerField()
+    action = m.CharField(max_length=10)
+
+    class Meta:
+        default_permissions = ("view",)
+
+
+class Party(NamedRecord):
+    kind = m.CharField(max_length=30, default="Customer")
+    phone = m.CharField(max_length=25,blank=True)
+    address = m.CharField(max_length=180,blank=True)
+    gstin = m.CharField(max_length=15,blank=True)
+    active = m.BooleanField(default=True)
+
+
+class SalaryPlan(NamedRecord):
+    basic = money()
+    allowance = money()
+    deductions = money()
+
+    def clean(self):
+        if None not in (self.basic,self.allowance,self.deductions) and self.basic+self.allowance < self.deductions:
+            raise ValidationError("Deductions exceed salary.")
+
+
+class Holiday(NamedRecord):
+    date = m.DateField(unique=True)
+
+
+class LeavePolicy(NamedRecord):
+    days_per_year = m.PositiveSmallIntegerField(default=12)
+    exclude_sundays = m.BooleanField(default=True)
+    exclude_holidays = m.BooleanField(default=True)
+
+    def days(self,start,end):
+        from datetime import timedelta
+        holidays = set(Holiday.objects.filter(date__range=(start,end)).values_list("date",flat=True)) if self.exclude_holidays else set()
+        return sum(day not in holidays and not (self.exclude_sundays and day.weekday()==6)
+                   for day in (start+timedelta(days=i) for i in range((end-start).days+1)))
+
+
+class Account(NamedRecord):
+    code = m.CharField(max_length=20, unique=True)
+    kind = m.CharField(max_length=10, choices=options("Revenue","Expense"))
+    active = m.BooleanField(default=True)
+
+    def clean(self):
+        if len(self.name or "")>60:
+            raise ValidationError("Use up to 60 characters for the account name.")
+        if self.pk and Account.objects.filter(pk=self.pk).exclude(name=self.name,kind=self.kind,code=self.code).exists():
+            raise ValidationError("Deactivate this account and create a new code.")
+
+
+class TrackPoint(m.Model):
+    trip = m.ForeignKey(Trip,on_delete=m.CASCADE)
+    recorded = m.DateTimeField(auto_now_add=True)
+    latitude = m.DecimalField(max_digits=9,decimal_places=6)
+    longitude = m.DecimalField(max_digits=9,decimal_places=6)
+    accuracy = m.PositiveIntegerField()
+
+    class Meta:
+        default_permissions = ("view",)

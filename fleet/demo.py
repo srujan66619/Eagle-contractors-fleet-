@@ -25,18 +25,28 @@ def seed():
     from .models import (Company, Employee, Department, Timesheet, Leave, Payroll,
                          Supplier, Warehouse, Item, Movement, Posting, Transaction)
     Company.objects.update_or_create(pk=1,defaults={"light_sidebar":True,"product":"Business Suite"})
+    from .models import Party, SalaryPlan, LeavePolicy
+    party=Party.objects.create(name="Demo Logistics")
+    Trip.objects.update(client=party.name)
+    plan=SalaryPlan.objects.create(name="Day shift",basic=19000,allowance=1500)
+    policy=LeavePolicy.objects.create(name="Annual leave")
     for n,(name,department,role) in enumerate([
         ("Ravi","Transport","Driver"),("Meena","Accounts","Accountant"),("Kiran","Stores","Storekeeper")],1):
-        person=Employee.objects.create(code=f"E00{n}",name=name,designation=role,
+        person=Employee.objects.create(salary_plan=plan,leave_policy=policy,code=f"E00{n}",name=name,designation=role,
             department=Department.objects.get_or_create(name=department)[0])
         Timesheet.objects.create(employee=person,status="Present")
         Payroll.objects.create(employee=person,date=today.replace(day=1),basic=18000+n*1000,allowance=1500)
     Leave.objects.create(employee=person,date=today+timedelta(days=2),until=today+timedelta(days=3),reason="Personal")
     store=Warehouse.objects.create(name="Central depot",location="Hyderabad")
     supplier=Supplier.objects.create(name="Demo Auto Parts",phone="0000000000")
+    from .accounting import integrate
+    def move(**values):
+        movement=Movement(**values)
+        integrate(movement,"Demo")
+        movement.save()
     for n,name in enumerate(["Oil filter","Brake pad","Tyre"]):
         item=Item.objects.create(sku=f"P0{n}",name=name,warehouse=store,reorder=4)
-        Movement.objects.create(reference=f"GR-{n}",item=item,kind="Receive",quantity=10-3*n,supplier=supplier,operator="Demo")
-    Movement.objects.create(reference="OUT-1",item=item,kind="Issue",quantity=2,vehicle=van,operator="Demo")
+        move(unit_cost=[100,200,750][n],reference=f"GR-{n}",item=item,kind="Receive",quantity=10-3*n,supplier=supplier,operator="Demo")
+    move(reference="OUT-1",item=item,kind="Issue",quantity=2,vehicle=van,operator="Demo")
     posting=Posting.objects.create(date=today,reference="DEMO-J1",debit="Bank",credit="Revenue · Rental",amount=1500,operator="Demo")
     Transaction.objects.create(reference=posting.reference,kind="Revenue",head="Rental",account="Bank",amount=1500,posting=posting)
