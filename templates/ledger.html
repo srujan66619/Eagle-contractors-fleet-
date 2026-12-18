@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block content %}
+<header><h1>General ledger</h1><button onclick="window.print()">Print</button></header>
+<form class="search">{{period.as_p}}<button>Apply dates</button></form>
+<article><h2>Drafts · {{drafts|length}}</h2>
+<p>Post verified trip receipts and paid, approved expenses. Blank expense accounts default to Cash.</p>
+{% for kind,obj,token in drafts %}
+<div class="row">{{obj.date}} · {{kind|title}} #{{obj.pk}} · {{obj.reference}}{{obj.category}} · {{obj.method}}{{obj.payment_account}} <strong>₹{{obj.amount}}</strong>
+{% if perms.fleet.add_posting %}<form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{obj.pk}}"><input type="hidden" name="kind" value="{{kind}}"><input type="hidden" name="token" value="{{token}}"><button>Post</button></form>{% endif %}</div>
+{% endfor %}</article>
+<article><h2>Account movement · INR</h2>
+<table><tr><th>Account</th><th>Debit</th><th>Credit</th><th>Net debit</th></tr>
+{% for name,d,c,net in accounts %}<tr><td>{{name}}</td><td>{{d}}</td><td>{{c}}</td><td>{{net}}</td></tr>{% endfor %}
+<tr><th>Total</th><th>{{total}}</th><th>{{total}}</th><th>0.00</th></tr></table></article>
+<article><h2>Posted entries</h2>
+{% for e in entries %}<div class="row"><div><strong>#{{e.pk}} · {{e.reference}} · ₹{{e.amount}}</strong><br>{{e.date}} · Dr {{e.debit}} / Cr {{e.credit}}<br>{{e.operator}} · {{e.recorded}}</div>
+{% if e.reversal %}Reversed by #{{e.reversal.pk}}{% elif not e.reversal_of and perms.fleet.reverse_posting %}
+<details class="action"><summary>Reverse</summary><form method="post">{% csrf_token %}<input type="hidden" name="kind" value="reverse"><input type="hidden" name="id" value="{{e.pk}}"><input required name="reason" maxlength="100" placeholder="Reason"><button>Confirm reversal</button></form></details>{% endif %}</div>{% empty %}No posted transactions.{% endfor %}</article>
+{% endblock %}

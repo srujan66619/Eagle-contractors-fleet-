@@ -3,12 +3,22 @@
 <header><div><small>OPERATIONS &nbsp; / &nbsp; {{today|date:"D, d M Y"|upper}}</small><h1>Fleet overview</h1></div>{% if perms.fleet.add_trip %}<a class="btn" href="/trips/new/">＋ New trip</a>{% endif %}</header>
 <section>
 {% if perms.fleet.view_vehicle %}<a href="/vehicles/">Vehicles<b>{{vehicles}}</b></a>{% endif %}
-{% if perms.fleet.view_trip %}<a href="/trips/?q=On+road">On road<b>{{active|length}}</b></a>{% endif %}
+{% if perms.fleet.view_trip %}<a href="/trips/?state=On+road">On road<b>{{active|length}}</b></a>{% endif %}
 {% if perms.fleet.view_expense %}<a href="/expenses/">Month costs incl. pending<b>₹{{total|floatformat:"2g"}}</b></a>{% endif %}
-<a href="#due">Renewals due<b class="warn">{{alerts|length}}</b></a></section>
-<article><header><h2>On the road</h2><a href="/trips/">All trips →</a></header>
-{% for t in active %}<div class="row"><a href="/trips/{{t.pk}}/sheet/">{{t.vehicle}}</a><span>{{t.origin}} → {{t.destination}}</span>{{t.driver}}</div>{% empty %}<p>No active trips. Add vehicles and drivers before dispatch.</p>{% endfor %}</article>
-<article id="due"><h2>Renewals · next 30 days & overdue</h2>
-{% for date,label,url in alerts %}<div class="row">{{label}}<span class="{% if date < today %}warn{% endif %}">{{date|date:"d M Y"}} {% if date < today %} · Overdue{% endif %}</span></div>{% empty %}<p>No upcoming renewals recorded.</p>{% endfor %}</article>
-<script>setTimeout(()=>location.reload(),30000)</script>
+{% if perms.fleet.view_invoice %}<a href="/invoices/">Invoices outstanding<b>₹{{outstanding|floatformat:"2g"}}</b></a>{% endif %}
+</section>
+{% if perms.fleet.view_trip %}
+<article><header><h2>Dispatch board</h2><a href="/trips/">All trips →</a></header>
+{% for t in active %}<div class="row"><a href="/trips/{{t.pk}}/sheet/">{{t.vehicle}}</a><span>{{t.origin}} → {{t.destination}}</span>{{t.driver}} <small>ON ROAD</small></div>{% empty %}<p>No active trips. Add vehicles and drivers before dispatch.</p>{% endfor %}
+{% for t in upcoming %}<div class="row"><a href="/trips/{{t.pk}}/sheet/">{{t.vehicle}}</a>{{t.origin}} → {{t.destination}} <span>{{t.date}} {{t.scheduled_time|default:""}}</span><small>SCHEDULED</small></div>{% endfor %}</article>
+{% endif %}
+<div class="boards">
+<article><h2>Due in 30 days & overdue · {{alerts|length}}</h2>
+{% for date,label,url in alerts %}<div class="row">{{label}}<span class="{% if date < today %}warn{% endif %}">{{date|date:"d M Y"}} {% if date < today %} · Overdue{% endif %}</span></div>{% empty %}<p>No upcoming renewals or service dates recorded.</p>{% endfor %}</article>
+{% if perms.fleet.view_attendance %}<article><header><h2>Today's shifts</h2><a href="/attendance/">Attendance →</a></header>
+{% for shift in shifts %}<div class="row">{{shift.status}}<strong>{{shift.count}}</strong></div>{% empty %}<p>No shifts recorded today.</p>{% endfor %}
+{% if perms.fleet.view_checkin %}<a href="/checkins/">Site check-in →</a>{% endif %}</article>{% endif %}
+</div>
+{% if perms.fleet.view_expense and perms.fleet.review_expense %}<article><header><h2>Expenses awaiting review · {{pending}}</h2><a href="/manager/">Review →</a></header></article>{% endif %}
+<script>setTimeout(()=>{if(!document.querySelector('nav.open')&&!document.hidden)location.reload()},30000)</script>
 {% endblock %}

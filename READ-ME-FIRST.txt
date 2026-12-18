@@ -33,3 +33,21 @@ aa backup tharvatha chesina entries kanapadavu.
 App ee PC lo matrame panichesthundi. Internet ki port expose cheyyaku.
 Online GPS, payment verification, cloud sync indulo levu.
 More details in README.md. Hostinger steps local use ki avasaram ledu.
+
+OFFICE UPDATE
+Paatha Office version unte mundu Backup-Eagle.cmd run cheyyi. App close chesi
+kotha ZIP vere folder lo extract cheyyi. Ade Windows user tho Start-Eagle.cmd
+open chesthe existing EagleFleetData records upgrade avuthayi.
+
+Administration > Users lo staff account create chesi appropriate group select cheyyi.
+Eagle Dispatch - vehicles, drivers, trips, maintenance, tickets
+Eagle Accounts - bills, receipts, rate cards, ledger posting
+Eagle Supervisor - approvals, ledger corrections
+Eagle Attendance - shift entry, site check-in, check-out
+
+Maintenance lo In service pedithe trip assign avvadu. Pani ayyaka Completed select cheyyi.
+Rates mundu save chesi trip create chesetappudu rate card select cheyyi.
+Ledger lo Post chese mundu payment verify cheyyi. Wrong entry ni reverse chesi
+correct entry kotha reference tho record cheyyi. Invoice received separate ga update cheyyali.
+Selfie optional. Driver permission tho matrame use cheyyi. Photo backups lo kuda untundi.
+GPS accurate ga lekapothe Attendance lo manual entry cheyyi.

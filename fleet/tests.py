@@ -89,3 +89,74 @@ class FleetTest(TestCase):
         self.client.force_login(User.objects.create_user("visitor"))
         for page in ("attendance","receipts","cashbook","trips/1/sheet"):
             self.assertEqual(self.client.get("/"+page+"/").status_code,403)
+
+    def test_service_and_eligibility(self):
+        from datetime import timedelta
+        from .models import Maintenance
+        job=Maintenance.objects.create(vehicle=self.v,work="Oil change",due=localdate(),status="In service")
+        data=dict(driver=self.d.pk,vehicle=self.v.pk,origin="A",destination="B",date=localdate(),status="On road")
+        self.assertContains(self.client.get("/"),"Oil change")
+        self.assertContains(self.client.post("/trips/new/",data),"inactive or in service")
+        job.status="Completed"
+        job.save()
+        self.d.expiry=localdate()-timedelta(days=1)
+        self.d.save()
+        self.assertContains(self.client.post("/trips/new/",data),"licence expired")
+        self.assertFalse(Trip.objects.exists())
+
+    def test_post_and_reverse(self):
+        from .models import Posting,Receipt
+        from .views import review_token
+        t=self.complete_trip()
+        r=Receipt.objects.create(trip=t,amount=300,method="Cash",reference="R1")
+        e=Expense.objects.create(vehicle=self.v,category="Fuel",amount=100,review="Approved")
+        for kind,obj in [("receipt",r),("expense",e)]:
+            obj.refresh_from_db()
+            data=dict(kind=kind,id=obj.pk,token=review_token(obj))
+            self.assertRedirects(self.client.post("/ledger/",data),"/ledger/")
+            self.assertEqual(self.client.post("/ledger/",data).status_code,404)
+        self.assertEqual(self.client.get("/expenses/1/").status_code,409)
+        ledger=self.client.get("/ledger/").context
+        self.assertEqual(ledger["total"],400)
+        self.assertIn(("Cash",300,100,200),ledger["accounts"])
+        for item in list(Posting.objects.all()):
+            self.assertRedirects(self.client.post("/ledger/",dict(kind="reverse",id=item.pk,reason="Correction")),"/ledger/")
+        self.assertEqual(t.paid,0)
+        self.assertEqual(self.client.get("/cashbook/").context["net"],0)
+        self.assertTrue(all(net==0 for _,d,c,net in self.client.get("/ledger/").context["accounts"]))
+
+    def test_site(self):
+        from .models import Site,Checkin
+        site=Site.objects.create(name="Yard",latitude=17,longitude=78)
+        data=dict(site=site.pk,driver=self.d.pk,shift="Day",latitude=17,longitude=79,accuracy=5)
+        self.assertContains(self.client.post("/checkins/",data),"Outside the site")
+        data.update(longitude=78)
+        self.assertRedirects(self.client.post("/checkins/",data),"/checkins/")
+        entry=Checkin.objects.get()
+        self.assertEqual(entry.distance,0)
+        self.assertContains(self.client.post("/checkins/",data),"Already marked")
+        self.assertRedirects(self.client.post("/checkins/",{"close":entry.pk}),"/checkins/")
+        entry.refresh_from_db()
+        self.assertIsNotNone(entry.departed)
+
+    def test_ticket(self):
+        data=dict(subject="Brake noise",priority="Urgent",status="Closed",details="Inspect")
+        self.assertContains(self.client.post("/tickets/new/",data),"Explain how")
+        self.assertRedirects(self.client.post("/tickets/new/",dict(data,resolution="Repaired")),"/tickets/")
+        self.assertContains(self.client.get("/tickets/"),"Repaired")
+
+    def test_staff_boundary(self):
+        self.client.force_login(User.objects.create_user("restricted"))
+        for page in ("ledger","checkins","sites","maintenance","tickets","rates"):
+            self.assertEqual(self.client.get("/"+page+"/").status_code,403)
+        self.assertNotContains(self.client.get("/"),"General ledger")
+
+    def test_default_groups(self):
+        from django.contrib.auth.models import Group
+        user=User.objects.create_user("clerk")
+        user.groups.add(Group.objects.get(name="Eagle Accounts"))
+        self.client.force_login(user)
+        self.assertEqual(self.client.get("/ledger/").status_code,200)
+        self.assertEqual(self.client.get("/manager/").status_code,403)
+        self.assertEqual(self.client.post("/ledger/",{"kind":"reverse","id":"1"}).status_code,403)
+        self.assertEqual(self.client.get("/checkins/").status_code,403)

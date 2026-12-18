@@ -1,0 +1,70 @@
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+import os, django,sys
+sys.path.insert(0,os.getcwd())
+os.environ.setdefault('DJANGO_SETTINGS_MODULE','eagle.settings')
+django.setup()
+from fleet.models import *
+from django.contrib.auth.models import User
+from datetime import timedelta
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+import secrets
+class UI(StaticLiveServerTestCase):
+    def test_ui(self):
+        pword=secrets.token_hex(20)
+        User.objects.create_superuser("owner",password=pword)
+        v=Vehicle.objects.create(registration="DEMO 01",model="Tipper")
+        d=Driver.objects.create(name="Demo driver",phone="1234",licence="D01",expiry=localdate()+timedelta(days=5))
+        Trip.objects.create(vehicle=v,driver=d,origin="Hyderabad",destination="Vijayawada",status="On road")
+        Maintenance.objects.create(vehicle=v,work="Oil change",due=localdate(),status="Scheduled")
+        Rate.objects.create(name="Local",base_fare=500,per_km=10)
+        site=Site.objects.create(name="Office",latitude=17,longitude=78)
+        Expense.objects.create(vehicle=v,category="Toll",review="Approved",amount=300)
+        with sync_playwright() as p:
+            browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
+            page=browser.new_page(permissions=['geolocation','camera'],geolocation={'latitude':17,'longitude':78,'accuracy':5})
+            page.set_default_timeout(5000)
+            base=self.live_server_url
+            page.goto(base)
+            page.fill('#id_username','owner')
+            page.fill('#id_password',pword)
+            page.click('button')
+            page.wait_for_selector('h1:text("Fleet overview")')
+            page.goto(base+'/trips/new/')
+            page.select_option('#rate','0')
+            assert page.input_value('#id_per_km')=='10.00'
+            page.goto(base+'/checkins/')
+            for field,obj in [('driver',d),('site',site)]:
+                page.select_option('#id_'+field,str(obj.pk))
+            page.select_option('#id_shift','Day')
+            page.click('#locate')
+            page.click('#snap')
+            page.get_by_text("Capture",exact=True).click()
+            page.click('#submitArrival')
+            page.wait_for_selector('a:text("View photo")')
+            page.get_by_text('Check out',exact=True).click()
+            page.goto(base+'/ledger/')
+            page.get_by_text('Post',exact=True).click()
+            page.wait_for_selector('summary:text("Reverse")')
+            for width in (390,1366):
+                page.set_viewport_size({'width':width,'height':900})
+                for route in ['vehicles','drivers','ledger','sites','checkins','tickets','maintenance','trips','cashbook','rates','attendance','expenses','invoices','manager','receipts','documents','']:
+                    assert page.goto(base+'/'+(route+'/' if route else '')).ok,route
+                    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),route
+                page.screenshot(animations="disabled",path=f"{os.getenv('EAGLE_SCREENSHOTS', '/workspace')}/Eagle-{width}.png",full_page=True)
+                if width==390:
+                    page.click('#toggleMenu')
+                    page.click('nav a:text("General ledger")')
+                    assert 'ledger' in page.url
+            browser.close()
+from django.test.runner import DiscoverRunner
+import unittest
+if __name__=='__main__':
+    runner=DiscoverRunner()
+    runner.setup_test_environment()
+    db=runner.setup_databases()
+    try:
+        result=unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromTestCase(UI))
+        sys.exit(not result.wasSuccessful())
+    finally:
+        runner.teardown_databases(db)

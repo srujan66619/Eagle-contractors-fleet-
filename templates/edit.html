@@ -3,6 +3,7 @@
 <article class="editor {% if key == 'trips' %}wide{% endif %}"><form method="post">{% csrf_token %}
 {% if key == "trips" %}
 {{form.non_field_errors}}
+{% if rates %}{{rates|json_script:"cards"}}<label>Copy prices from rate card<select id="rate"><option value="">Manual prices</option>{% for rate in rates %}<option value="{{forloop.counter0}}">{{rate.name}}</option>{% endfor %}</select></label>{% endif %}
 <div class="trip-form">
 {% for field in form %}
 {% if field.name == "vehicle" %}<h2>Dispatch</h2>{% elif field.name == "start_km" %}<h2>Distance & waiting</h2><small>Manual distance takes priority over odometer readings.</small>{% elif field.name == "base_fare" %}<h2>Pricing · INR</h2><small>Fare override replaces the calculated total.</small>{% endif %}
@@ -19,6 +20,7 @@ function estimate(){
  const fare=filled('fare_override')?value('fare_override'):value('base_fare')+km*value('per_km')+value('waiting_minutes')*value('per_minute_waiting');
  document.querySelector('#preview').textContent=km<0?'Check odometer readings':(km===null?'Distance pending':km.toFixed(2)+' km')+' · Estimated fare ₹'+fare.toFixed(2);
 }
+document.querySelector('#rate')?.addEventListener('change',event=>{if(event.target.value==='')return;const rate=JSON.parse(document.querySelector('#cards').textContent)[event.target.value];for(const field of ['base_fare','per_km','per_minute_waiting'])form.elements[field].value=rate[field]??'';form.elements.fare_override.value='';estimate()});
 form.addEventListener('input',estimate);estimate();
 </script>
 {% else %}{{form.as_p}}{% endif %}

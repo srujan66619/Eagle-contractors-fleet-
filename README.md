@@ -58,14 +58,14 @@ Keep the fleet volume and .env. Never use compose down -v on the deployed system
 
 - Trips → Add record. Select vehicle, driver and date. Enter the scheduled time, customer and any additional services. Edit status to On road and enter the starting odometer. At completion enter the end reading and waiting minutes. A manual distance takes priority over readings. The initial pricing rule is base + km × rate + waiting minutes × waiting rate. An explicit override replaces the entire charge. This rule is configurable per trip and has no automatic taxes or minimums.
 - Open the trip card to edit status, print or save as PDF, or add expenses. Select the matching vehicle. Expenses can also be recorded without trips.
-- Give cashiers view trip, view receipt and add receipt permissions. On completed trips record each verified collection with a unique receipt reference. Cash, Bank and UPI are manual labels. No bank or QR verification occurs. Receipt edits are disabled and there is no reversal workflow yet. Use test data until reconciliation and correction procedures are in place.
+- Give cashiers view trip, view receipt and add receipt permissions. On completed trips record each verified collection with a unique receipt reference. Cash, Bank and UPI are manual labels. No bank or QR verification occurs. Receipt edits are disabled. See ledger corrections below.
 - Cashbook requires view expense and view receipt. It totals receipts minus approved expenses by entry date. Pending expenses are separate. Invoice received amounts are independent and do not sync. This report assumes approved expenses are paid and is not a double-entry ledger.
-- Attendance requires view and add attendance. Record driver attendance once per shift per day. No selfie, GPS or background tracking is collected.
+- Attendance requires view and add attendance. Record driver attendance once per shift per day. Manual attendance collects no image or location. See site check-in below.
 - Search and export by date range. The date is expiry for documents and drivers, due date for invoices and record date elsewhere.
 
 ## Reference coverage
 
-Visual samples of NovaFLEET.mp4 showed HR attendance and geofences around 00:45–02:00, support around 02:05, fleet dispatch around 02:15–03:25, costs and completion around 03:25–03:55, payment and print around 04:00–04:35 and finance through 05:31. Dedicated Nova Manager workflows were not verified. Additional gaps include rate-card management, maintenance scheduling, driver eligibility, support tickets, transaction posting and account ledgers. The deployed host and production data have not been changed.
+Visual samples of NovaFLEET.mp4 showed HR attendance and geofences around 00:45–02:00, support around 02:05, fleet dispatch around 02:15–03:25, costs and completion around 03:25–03:55, payment and print around 04:00–04:35 and finance through 05:31. Dedicated Nova Manager workflows were not verified. Live vehicle tracking, automated payment verification, biometric device login and external support delivery are outside this office build. The deployed host and production data have not been changed.
 
 ## Office edition
 
@@ -74,3 +74,12 @@ See READ-ME-FIRST.txt in the Windows bundle. To rebuild the offline dependency d
 On Linux or macOS install these packages inside a virtual environment with
 `python -m pip install --no-index --find-links=office-wheels --require-hashes -r requirements-office.txt`.
 Run `python office.py` or `python office.py backup`. The default database lives under ~/EagleFleetData. Keep the same OS user for each launch. Set EAGLE_HOME to an absolute path to isolate a test instance.
+
+## Office workflows
+
+- Administration → Users. Create non-staff users, then choose groups. Eagle Dispatch manages operations and raises expenses. Eagle Accounts manages invoices, rates, receipts and posting. Eagle Supervisor reviews expenses and can reverse entries. Eagle Attendance records shifts. Groups are seeded on migration and existing group customizations are preserved. Grant only the permissions required for each employee.
+- Mark vehicles and drivers Active when available. Schedule maintenance and change to In service to block dispatch. Complete the service to release the vehicle. Log its cost separately under Expenses. Rate cards copy prices into the trip, so future rate changes do not change saved fares.
+- Ledger corrections. Verify draft receipts and approved paid expenses. Posting records both debit and credit. Empty expense accounts default to Cash. To correct an entry, post it if necessary, reverse with a reason, then record the correct replacement with a new reference. Reversals are dated today. Cashbook shows corrected source transactions on their original dates. Ledger shows movements by posting entry date. Invoice collections remain independent. Check all figures before relying on them for statutory accounts.
+- Site check-in. The administrator creates a site with decimal coordinates and radius in metres. A staff member on site selects driver and shift with permission. Browser accuracy plus calculated distance must fit inside the circle. Device readings are unverified. The optional camera snapshot is stored locally in SQLite, including backups. Grant view_photo separately to authorized reviewers. Administrators can remove a snapshot from the active database using Remove photo. Previous backups may still contain it. Follow an agreed retention policy. No continuous tracking or face matching. Use manual attendance if permission is declined or accuracy is inadequate.
+- Support tickets are internal. Search by subject or priority, update status and add a resolution before closing.
+- Browser integration test for developers with Linux Chromium installed and Playwright available in the test Python environment. Run from the repository root with EAGLE_SCREENSHOTS set to a writable output directory and run python scripts/browser_check.py. This uses a test database, simulated location and a synthetic camera.

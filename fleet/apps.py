@@ -4,3 +4,32 @@ from django.apps import AppConfig
 class FleetConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
     name = 'fleet'
+
+    def ready(self):
+        from django.db.models.signals import post_migrate
+        post_migrate.connect(create_roles, sender=self, dispatch_uid="fleet.default_roles")
+
+
+def create_roles(sender, using, **kwargs):
+    from django.contrib.auth.management import create_permissions
+    from django.contrib.auth.models import Group, Permission
+    create_permissions(sender, using=using, verbosity=0)
+    def edit(*models):
+        return [f"{action}_{model}" for model in models for action in ("view","add","change")]
+
+    roles = {
+        "Eagle Dispatch": edit("trip","vehicle","driver","document","maintenance","ticket")
+            + ["view_rate","view_expense","add_expense"],
+        "Eagle Accounts": edit("invoice","rate") + [
+            "view_expense","add_expense","view_receipt","add_receipt","view_trip",
+            "view_posting","add_posting","view_vehicle"],
+        "Eagle Supervisor": ["review_expense","view_expense","view_posting",
+            "reverse_posting","view_receipt","view_trip","view_vehicle","view_driver",
+            "view_invoice","view_checkin","view_attendance","view_maintenance"] + edit("ticket"),
+        "Eagle Attendance": edit("attendance","checkin") + ["view_site","view_driver"],
+    }
+    for name,codes in roles.items():
+        group,created=Group.objects.using(using).get_or_create(name=name)
+        if created:
+            group.permissions.set(Permission.objects.using(using).filter(
+                content_type__app_label="fleet",codename__in=codes))
