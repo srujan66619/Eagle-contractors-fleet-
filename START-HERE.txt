@@ -3,7 +3,7 @@ EAGLE FLEET | START HERE
 1. Windows 10/11 laptop lo Python 3.12 install cheyyi.
    https://www.python.org/downloads/windows/
    Installer lo Add Python to PATH select cheyyi.
-2. Eagle-Suite-v7.zip meeda right click > Extract All. Extract chesina folder open cheyyi.
+2. Eagle-Suite-audit.zip meeda right click > Extract All. Extract chesina folder open cheyyi.
    ZIP lopala nunchi launch cheyyaku. client-base.zip ni extract cheyyalsina avasaram ledu.
 3. Try-Demo.cmd double click cheyyi. Username, email (optional), strong password create
    cheyyi. Password type chesthe characters kanapadavu. Repeat cheyyi.

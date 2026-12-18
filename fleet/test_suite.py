@@ -87,3 +87,47 @@ class SuiteTest(TestCase):
         for _ in range(12):
             self.assertEqual(self.client.post("/login/",{}).status_code,200)
         self.assertEqual(self.client.post("/admin/login/",{}).status_code,429)
+
+    def test_audit_private_pages_and_permissions(self):
+        from django.test import Client
+        from .models import AuditEvent
+        csrf=Client(enforce_csrf_checks=True)
+        csrf.force_login(User.objects.get(username="demo"))
+        self.assertEqual(csrf.post("/departments/new/",{"name":"Finance"}).status_code,403)
+        self.assertEqual(self.client.post("/departments/new/",{"name":"Finance"}).status_code,302)
+        event=AuditEvent.objects.get(entity="Department")
+        self.assertEqual((event.actor,event.action),("demo","Create"))
+        response=self.client.get("/history/",{"actor":"demo","start":localdate()})
+        self.assertContains(response,"Department")
+        self.assertIn("no-store",response["Cache-Control"])
+        self.client.force_login(User.objects.create_user("ordinary"))
+        for path in ["history","statement","ledger","payroll","clients","branding","owner"]:
+            self.assertEqual(self.client.get(f"/{path}/").status_code,403)
+
+    def test_unpriced_history_and_invalid_account(self):
+        from .models import Expense
+        item=Item.objects.get(name="Tyre")
+        Movement.objects.filter(item=item,kind="Receive").update(journal=None)
+        data=dict(reference="test",item=item.pk,date=localdate(),kind="Issue",
+                  quantity=1,vehicle=Vehicle.objects.first().pk)
+        self.assertContains(self.client.post("/movements/new/",data),"Unvalued stock")
+        self.assertEqual(item.available,2)
+        self.assertNotIn("Inventory",dict(Expense._meta.get_field("payment_account").choices))
+
+    def test_internal_reconciliation(self):
+        from io import StringIO
+        from django.core.management import call_command, CommandError
+        call_command("checkbooks",stdout=StringIO())
+        Posting.objects.filter(reference="OUT-1").update(amount="1499.99")
+        with self.assertRaisesMessage(CommandError,"source mismatch"):
+            call_command("checkbooks",stdout=StringIO())
+
+    def test_production_headers(self):
+        from django.test import override_settings
+        with override_settings(SECURE_SSL_REDIRECT=True,SECURE_HSTS_SECONDS=86400,
+                               SESSION_COOKIE_SECURE=True,CSRF_COOKIE_SECURE=True):
+            self.assertEqual(self.client.get("/owner/").status_code,301)
+            page=self.client.get("/owner/",secure=True)
+            self.assertEqual(page["Strict-Transport-Security"],"max-age=86400")
+            self.assertEqual(page["X-Frame-Options"],"DENY")
+            self.assertEqual(page["X-Content-Type-Options"],"nosniff")

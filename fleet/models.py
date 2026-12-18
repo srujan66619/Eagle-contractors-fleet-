@@ -100,7 +100,7 @@ class Trip(m.Model):
 class Expense(m.Model):
     trip = m.ForeignKey(Trip, null=True, blank=True, on_delete=m.PROTECT)
     vendor = m.CharField(max_length=100, blank=True)
-    payment_account = m.CharField(max_length=80, blank=True)
+    payment_account = m.CharField(max_length=80, blank=True, choices=choices("Cash","Bank","UPI"))
 
     def clean(self):
         if self.trip_id and self.vehicle_id and self.trip.vehicle_id != self.vehicle_id:
@@ -425,6 +425,8 @@ class Movement(m.Model):
     def clean(self):
         if self.kind=="Receive" and not self.unit_cost:
             raise ValidationError("Enter purchase cost per unit.")
+        if self.kind=="Issue" and self.item_id and Movement.objects.filter(item_id=self.item_id,journal=None).exists():
+            raise ValidationError("Unvalued stock history. Reconcile opening stock before issuing.")
         if self.kind=="Issue" and self.unit_cost is not None:
             raise ValidationError("Leave cost blank for an issue.")
         if self.quantity and self.unit_cost and self.quantity*self.unit_cost >= 10**10:
@@ -458,3 +460,14 @@ class LoginWindow(m.Model):
     address_hash = m.CharField(max_length=64, primary_key=True)
     expires = m.DateTimeField()
     attempts = m.PositiveIntegerField(default=0)
+
+
+class AuditEvent(m.Model):
+    recorded = m.DateTimeField(auto_now_add=True)
+    actor = m.CharField(max_length=150)
+    entity = m.CharField(max_length=60)
+    object_id = m.PositiveBigIntegerField()
+    action = m.CharField(max_length=10)
+
+    class Meta:
+        default_permissions = ("view",)

@@ -31,3 +31,15 @@ def limit_login(get_response):
             LoginWindow.objects.filter(pk=key).delete()
         return response
     return handle
+
+
+def private_pages(get_response):
+    from django.utils.cache import add_never_cache_headers
+    def handle(request):
+        response = get_response(request)
+        if request.user.is_authenticated or request.path.startswith(("/admin/","/login/")):
+            add_never_cache_headers(response)
+        response.headers["Permissions-Policy"] = "camera=(self), geolocation=(self), microphone=()"
+        response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'")
+        return response
+    return handle

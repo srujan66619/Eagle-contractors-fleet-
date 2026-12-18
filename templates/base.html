@@ -18,6 +18,7 @@
 {% if user.is_superuser %}<div class="group">Workspace</div>
 <a href="/branding/" {% if key == 'branding' %}class="here"{% endif %}>Brand settings</a>
 {% if seller %}<a href="/clients/" {% if key == 'clients' %}class="here"{% endif %}>Clients & plans</a>{% endif %}{% endif %}
+{% if perms.fleet.view_auditevent %}<a href="/history/">Audit log</a>{% endif %}
 {% if user.is_staff %}<a href="/admin/">Administration</a>{% endif %}</nav>
 <form method="post" action="/logout/">{% csrf_token %}<button>Sign out · {{user}}</button></form>{% endif %}</aside>
 <main>

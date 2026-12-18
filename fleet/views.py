@@ -183,6 +183,8 @@ def editor(request,key,pk=None):
                     if not request.user.has_perm("fleet.add_posting"):
                         raise PermissionDenied
                     entry=form.instance
+                    if entry.date > localdate():
+                        raise forms.ValidationError("Future entries cannot be posted.")
                     account=entry.kind+" · "+entry.head
                     debit,credit=(entry.account,account) if entry.kind=="Revenue" else (account,entry.account)
                     entry.posting=Posting.objects.create(reference=entry.reference,date=entry.date,

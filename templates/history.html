@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Audit log</h1>
+<p>Business records changed through the app since audit logging was enabled. Field values are excluded for privacy.</p>
+<form class="search">{{period.as_p}}
+<input placeholder="Username" name="actor" value="{{request.GET.actor}}">
+<input placeholder="Entity" name="entity" value="{{request.GET.entity}}">
+<input placeholder="Create, Update or Delete" name="action" value="{{request.GET.action}}">
+<button>Filter</button></form>
+<article><table><tr><th>Time (IST)</th><th>User</th><th>Action</th><th>Entity</th><th>ID</th></tr>
+{% for e in page %}<tr><td>{{e.recorded|date:"Y-m-d H:i:s"}}</td><td>{{e.actor}}</td><td>{{e.action}}</td><td>{{e.entity}}</td><td>{{e.object_id}}</td></tr>{% empty %}<tr><td colspan="5">No matching changes</td></tr>{% endfor %}</table>
+{% if page.has_previous %}<a href="?{{query}}&amp;page={{page.previous_page_number}}">Previous</a>{% endif %}
+{% if page.has_next %}<a href="?{{query}}&amp;page={{page.next_page_number}}">Next</a>{% endif %}</article>
+{% endblock %}
