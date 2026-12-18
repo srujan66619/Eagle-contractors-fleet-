@@ -23,5 +23,5 @@ function estimate(){
 document.querySelector('#rate')?.addEventListener('change',event=>{if(event.target.value==='')return;const rate=JSON.parse(document.querySelector('#cards').textContent)[event.target.value];for(const field of ['base_fare','per_km','per_minute_waiting'])form.elements[field].value=rate[field]??'';form.elements.fare_override.value='';estimate()});
 form.addEventListener('input',estimate);estimate();
 </script>
-{% else %}{{form.as_p}}{% endif %}
+{% else %}{% if key == "payroll" %}<p>Paid locks the record and posts net pay to Bank today. Do not repeat as an overhead.</p>{% elif key == "movements" %}<p>Receipts debit inventory and credit Bank. Issues expense weighted cost. Entries lock on save.</p>{% elif key == "transactions" %}<p>Use only for separate income and costs. Do not repeat trips, overheads, payroll or stock here.</p>{% endif %}{{form.as_p}}{% endif %}
 <button>Save {{kind|lower}}</button></form></article>{% endblock %}

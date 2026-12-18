@@ -149,3 +149,4 @@ FLEET_DEMO = os.getenv("FLEET_DEMO") == "1"
 if FLEET_DEMO:
     SESSION_COOKIE_NAME = "practice_session"
     CSRF_COOKIE_NAME = "practice_csrf"
+MIDDLEWARE.append("fleet.security.limit_login")

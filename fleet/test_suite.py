@@ -48,9 +48,9 @@ class SuiteTest(TestCase):
             self.assertEqual(self.client.post("/transactions/new/",data).status_code,status)
         entry=Posting.objects.get(reference="fuel-01")
         self.assertEqual((entry.credit,entry.debit),("Bank","Expense · Fuel"))
-        self.assertContains(self.client.get("/finance/"),"949.50")
+        self.assertContains(self.client.get("/finance/"),"-550.50")
         self.client.post("/ledger/",dict(kind="reverse",id=entry.pk,reason="Correction"))
-        self.assertContains(self.client.get("/finance/"),"1,500.00")
+        self.assertContains(self.client.get("/finance/"),"Posted net<b>₹0.00")
 
     def test_people(self):
         leave=Leave.objects.get()
@@ -63,4 +63,27 @@ class SuiteTest(TestCase):
         self.assertEqual(self.client.post(url,data).status_code,302)
         pay.refresh_from_db()
         self.assertEqual(pay.net,750)
+        self.assertEqual(self.client.get("/owner/").context["net"],5750)
         self.assertEqual(self.client.post(url,data).status_code,409)
+
+    def test_statement_and_weighted_cost(self):
+        item=Item.objects.get(name="Tyre")
+        data=dict(reference="new",item=item.pk,date=localdate(),kind="Receive",
+                  quantity=2,unit_cost=250,supplier=item.movement_set.first().supplier_id)
+        self.assertEqual(self.client.post("/movements/new/",data).status_code,302)
+        issue=dict(reference="out",item=item.pk,date=localdate(),kind="Issue",
+                   quantity=1,vehicle=Vehicle.objects.first().pk)
+        self.assertEqual(self.client.post("/movements/new/",issue).status_code,302)
+        entry=Posting.objects.get(reference="out")
+        self.assertEqual(entry.amount,500)
+        self.assertEqual(self.client.post("/ledger/",dict(kind="reverse",id=entry.pk,reason="test")).status_code,409)
+        self.assertEqual(self.client.get("/owner/").context["net"],6000)
+        report=self.client.get("/statement/",dict(account="Bank",date=localdate(),closing=-4400))
+        self.assertEqual(report.context["total"],report.context["right"])
+        self.assertEqual(report.context["variance"],0)
+
+    def test_login_limit(self):
+        self.client.logout()
+        for _ in range(12):
+            self.assertEqual(self.client.post("/login/",{}).status_code,200)
+        self.assertEqual(self.client.post("/admin/login/",{}).status_code,429)

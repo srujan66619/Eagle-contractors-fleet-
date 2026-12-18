@@ -14,7 +14,7 @@ def navigation(request):
                ("items","Stock levels","item"),("movements","Receive & issue","movement")],
         "Simple Finance Operations":[("transactions","Manual entries","transaction"),("overheads","Overheads","overhead"),("expenses","Expenses","expense"),("invoices","Invoices","invoice"),
                    ("receipts","Receipts","receipt"),("cashbook","Cashbook","receipt","expense"),
-                   ("performance","Fleet performance","trip","expense"),("daybook","Daily balances","posting","receipt","expense"),("ledger","General ledger","posting","receipt","expense")],
+                   ("performance","Fleet performance","trip","expense"),("statement","Balance sheet","posting","receipt","expense"),("daybook","Daily balances","posting","receipt","expense"),("ledger","General ledger","posting","receipt","expense")],
     }
     from .branding import MODULES
     disabled={page for flag,pages in MODULES.items() if not getattr(request.brand,flag) for page in pages}

@@ -68,11 +68,18 @@ def report(request):
     pending=amount(entries.filter(review="Pending"))
     overheads=Overhead.objects.filter(date__range=dates)
     overhead=amount(overheads)
-    gross=revenue-direct
-    net=gross-overhead
+    from .models import Posting, Transaction
+    journals=Posting.objects.filter(date__range=dates)
+    wages=amount(journals.filter(payroll__isnull=False))
+    stock=amount(journals.filter(movement__kind="Issue"))
+    manual=Transaction.objects.filter(date__range=dates,posting__reversal__isnull=True)
+    extra=amount(manual.filter(kind="Revenue"))
+    costs=amount(manual.filter(kind="Expense"))
+    gross=revenue-direct-stock
+    net=gross-overhead-wages+extra-costs
     collected=amount(receipts.filter(date__range=dates))
     metrics={"Completed fares":revenue,"Approved vehicle costs":direct,"Gross margin":gross,
-             "Overheads":overhead,"Estimated net":net,"Pending expenses":pending,
+             "Stock issued":stock,"Net payroll paid":wages,"Manual revenue":extra,"Manual costs":costs,"Overheads":overhead,"Estimated net":net,"Pending expenses":pending,
              "Received in period":collected,"Still due on these trips":outstanding}
     if "csv" in request.GET:
         response=HttpResponse(content_type="text/csv; charset=utf-8",
@@ -89,7 +96,7 @@ def report(request):
         return items.values("category").annotate(total=Sum("amount")).order_by("-total")
     return render(request,"owner.html",dict(
         key="owner",form=form,start=start,end=end,today=today,completed=completed,
-        drivers=drivers.items(),revenue=revenue,gross=gross,net=net,pending=pending,
+        drivers=drivers.items(),wages=wages,stock=stock,extra=extra,costs=costs,revenue=revenue,gross=gross,net=net,pending=pending,
         collected=collected,outstanding=outstanding,direct=direct,overhead=overhead,
         breakdown=grouped(approved),other=grouped(overheads),after_pending=net-pending,
         open_trips=Trip.objects.filter(status__in=["Scheduled","On road"])

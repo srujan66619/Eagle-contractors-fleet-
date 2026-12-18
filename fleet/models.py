@@ -354,6 +354,9 @@ def money():
 
 
 class Payroll(m.Model):
+    paid_on = m.DateField(null=True, editable=False)
+    journal = m.OneToOneField(Posting, null=True, editable=False, on_delete=m.PROTECT)
+
     employee = m.ForeignKey(Employee, on_delete=m.PROTECT)
     date = m.DateField("Month (select the first day)")
     basic = money()
@@ -405,6 +408,11 @@ class Item(m.Model):
 
 
 class Movement(m.Model):
+    unit_cost = m.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True,
+        validators=[MinValueValidator(Decimal("0.01"))],
+        help_text="Receive: unit price paid from Bank. Issue: leave blank for weighted average.")
+    journal = m.OneToOneField(Posting, null=True, editable=False, on_delete=m.PROTECT)
+
     reference = m.CharField(max_length=60, unique=True)
     date = m.DateField(default=localdate)
     item = m.ForeignKey(Item, on_delete=m.PROTECT)
@@ -415,6 +423,12 @@ class Movement(m.Model):
     operator = m.CharField(max_length=150, editable=False)
 
     def clean(self):
+        if self.kind=="Receive" and not self.unit_cost:
+            raise ValidationError("Enter purchase cost per unit.")
+        if self.kind=="Issue" and self.unit_cost is not None:
+            raise ValidationError("Leave cost blank for an issue.")
+        if self.quantity and self.unit_cost and self.quantity*self.unit_cost >= 10**10:
+            raise ValidationError("Movement value exceeds journal limit.")
         if self.date and self.date > localdate():
             raise ValidationError("Future movements are unavailable.")
         if self.item_id and Item.objects.filter(pk=self.item_id).exists():
@@ -438,3 +452,9 @@ class Transaction(m.Model):
     party = m.CharField(max_length=80, blank=True)
     amount = m.DecimalField(max_digits=12,decimal_places=2,validators=[MinValueValidator(Decimal("0.01"))])
     posting = m.OneToOneField(Posting, on_delete=m.PROTECT, editable=False)
+
+
+class LoginWindow(m.Model):
+    address_hash = m.CharField(max_length=64, primary_key=True)
+    expires = m.DateTimeField()
+    attempts = m.PositiveIntegerField(default=0)

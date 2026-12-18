@@ -187,7 +187,12 @@ def editor(request,key,pk=None):
                     debit,credit=(entry.account,account) if entry.kind=="Revenue" else (account,entry.account)
                     entry.posting=Posting.objects.create(reference=entry.reference,date=entry.date,
                         amount=entry.amount,debit=debit,credit=credit,operator=request.user.username)
+                if model in (Payroll,Movement):
+                    from .accounting import integrate
+                    integrate(form.instance,request.user.username)
                 form.save()
+        except forms.ValidationError as error:
+            form.add_error(None,error)
         except IntegrityError:
             form.add_error(None,"Conflicting entry. Refresh and check existing records.")
         else:

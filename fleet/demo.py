@@ -34,9 +34,14 @@ def seed():
     Leave.objects.create(employee=person,date=today+timedelta(days=2),until=today+timedelta(days=3),reason="Personal")
     store=Warehouse.objects.create(name="Central depot",location="Hyderabad")
     supplier=Supplier.objects.create(name="Demo Auto Parts",phone="0000000000")
+    from .accounting import integrate
+    def move(**values):
+        movement=Movement(**values)
+        integrate(movement,"Demo")
+        movement.save()
     for n,name in enumerate(["Oil filter","Brake pad","Tyre"]):
         item=Item.objects.create(sku=f"P0{n}",name=name,warehouse=store,reorder=4)
-        Movement.objects.create(reference=f"GR-{n}",item=item,kind="Receive",quantity=10-3*n,supplier=supplier,operator="Demo")
-    Movement.objects.create(reference="OUT-1",item=item,kind="Issue",quantity=2,vehicle=van,operator="Demo")
+        move(unit_cost=[100,200,750][n],reference=f"GR-{n}",item=item,kind="Receive",quantity=10-3*n,supplier=supplier,operator="Demo")
+    move(reference="OUT-1",item=item,kind="Issue",quantity=2,vehicle=van,operator="Demo")
     posting=Posting.objects.create(date=today,reference="DEMO-J1",debit="Bank",credit="Revenue · Rental",amount=1500,operator="Demo")
     Transaction.objects.create(reference=posting.reference,kind="Revenue",head="Rental",account="Bank",amount=1500,posting=posting)

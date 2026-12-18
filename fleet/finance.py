@@ -29,6 +29,8 @@ def ledger(request):
                 if not user.has_perm("fleet.reverse_posting"):
                     raise PermissionDenied
                 original = get_object_or_404(Posting,pk=pk,reversal__isnull=True,reversal_of__isnull=True)
+                if hasattr(original,"movement") or hasattr(original,"payroll"):
+                    return HttpResponse("Linked stock and payroll entries are locked.",status=409)
                 reason = request.POST.get("reason","").strip()
                 if not 1 <= len(reason) <= 100:
                     return HttpResponse("Provide a reversal reason",status=400)

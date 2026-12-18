@@ -1,3 +1,4 @@
+from fleet.accounting import statement
 from fleet.workspace import dashboard, calendar_view, daybook
 from fleet.mobile import manifest, worker
 from fleet.owner import report
@@ -9,6 +10,7 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 from fleet.views import home, records, editor, manager, sheet, cashbook, invoice, performance
 urlpatterns=[
+    path("statement/",statement),
     path("daybook/",daybook), path("calendar/",calendar_view),
     path("fleet/",home),
     *[path(name+"/",dashboard,{"key":name}) for name in ("hrm","inventory","finance")],
