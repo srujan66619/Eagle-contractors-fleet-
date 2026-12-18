@@ -1,5 +1,16 @@
 # Eagle Contractors Fleet
 
+## Download V5
+
+[Windows demo and office installer ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/fleet-v5/downloads/Eagle-Fleet-v5.zip) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/fleet-v5/downloads/Eagle-Web-v5.zip) · [Checksums](downloads/SHA256SUMS)
+
+Install Python 3.12 on Windows, extract the Windows ZIP and double-click **Try-Demo.cmd**. Create a practice login. The sample owner report starts at ₹6,500 estimated net. Approve the ₹500 toll and refresh the report to see ₹6,000. Use **Start-Eagle.cmd** for the separate office database.
+
+[Installation and test instructions in Roman Telugu](START-HERE.txt)
+
+For the GitHub **Code → Download ZIP** option, extract the outer archive and then extract the Windows ZIP inside **downloads**. The bundled dependencies are in the inner ZIP.
+
+
 Single-company pilot. Django 5.2, Python 3.12, SQLite and Gunicorn. No GPS feed or external sync. Amounts are INR. Dashboard refreshes every 30 seconds.
 
 ## Local setup
