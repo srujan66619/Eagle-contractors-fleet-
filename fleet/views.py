@@ -16,6 +16,8 @@ modules={"vehicles":Vehicle,"drivers":Driver,"trips":Trip,"expenses":Expense,"do
 
 from .models import Department, Employee, Timesheet, Leave, Payroll, Warehouse, Supplier, Item, Movement, Transaction, Posting
 
+from .models import Party, SalaryPlan, Holiday, LeavePolicy, Account
+modules.update(parties=Party, salaries=SalaryPlan, holidays=Holiday, policies=LeavePolicy, accounts=Account)
 modules.update(departments=Department, employees=Employee, timesheets=Timesheet,
                leaves=Leave, payroll=Payroll, warehouses=Warehouse, suppliers=Supplier,
                items=Item, movements=Movement, transactions=Transaction)
@@ -164,6 +166,14 @@ def editor(request,key,pk=None):
         form.initial.update(trip=trip.pk,vehicle=trip.vehicle_id)
         if model is Receipt:
             form.initial["amount"]=trip.fare-trip.paid
+    if model is Trip:
+        from django.contrib.auth.models import User
+        form.fields["tracker"].queryset=User.objects.filter(is_active=True,is_staff=False)
+    if model in (Trip,Invoice,Transaction) and request.user.has_perm("fleet.view_party"):
+        name="party" if model is Transaction else "client"
+        form.fields[name].widget.attrs["list"]="party-list"
+    if model is Transaction:
+        form.fields["head"].widget.attrs["list"]="account-list"
     rates=[]
     if model is Trip and request.user.has_perm("fleet.view_rate"):
         rates=list(Rate.objects.values("name","base_fare","per_km","per_minute_waiting"))
@@ -185,6 +195,8 @@ def editor(request,key,pk=None):
                     entry=form.instance
                     if entry.date > localdate():
                         raise forms.ValidationError("Future entries cannot be posted.")
+                    if Account.objects.exists() and not Account.objects.filter(kind=entry.kind,name=entry.head,active=True).exists():
+                        raise forms.ValidationError("Choose an active account matching the transaction type.")
                     account=entry.kind+" · "+entry.head
                     debit,credit=(entry.account,account) if entry.kind=="Revenue" else (account,entry.account)
                     entry.posting=Posting.objects.create(reference=entry.reference,date=entry.date,
@@ -201,7 +213,10 @@ def editor(request,key,pk=None):
             if model in (Expense,Receipt) and form.instance.trip_id and request.user.has_perm("fleet.view_trip"):
                 return redirect(f"/trips/{form.instance.trip_id}/sheet/")
             return redirect(f"/{key}/")
-    return render(request,"edit.html",dict(nav=modules,key=key,form=form,pk=pk,rates=rates,kind=model.__name__))
+    return render(request,"edit.html",dict(nav=modules,key=key,form=form,pk=pk,rates=rates,kind=model.__name__,
+        parties=Party.objects.filter(active=True) if request.user.has_perm("fleet.view_party") else [],
+        accounts=Account.objects.filter(active=True) if model is Transaction else [],
+        plans=list(Employee.objects.filter(salary_plan__isnull=False).values("id","salary_plan__basic","salary_plan__allowance","salary_plan__deductions")) if model is Payroll else []))
 
 @login_required
 def manager(request):

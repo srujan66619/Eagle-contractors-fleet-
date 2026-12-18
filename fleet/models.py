@@ -29,6 +29,9 @@ def optional_number():
 
 
 class Trip(m.Model):
+    tracker = m.ForeignKey("auth.User",null=True,blank=True,on_delete=m.SET_NULL,
+        related_name="tracked_trips",help_text="Only this user may share phone GPS on this trip.")
+
     vehicle=m.ForeignKey(Vehicle,on_delete=m.PROTECT)
     driver=m.ForeignKey(Driver,on_delete=m.PROTECT)
     origin=m.CharField(max_length=80)
@@ -301,6 +304,15 @@ class Department(NamedRecord):
 
 
 class Employee(m.Model):
+    phone = m.CharField(max_length=25,blank=True)
+    email = m.EmailField(blank=True)
+    emergency_contact = m.CharField(max_length=80,blank=True)
+    location = m.CharField(max_length=80,blank=True)
+    grade = m.CharField(max_length=30,blank=True)
+    previous_employment = m.CharField(max_length=180,blank=True)
+    salary_plan = m.ForeignKey("SalaryPlan",blank=True,null=True,on_delete=m.PROTECT)
+    leave_policy = m.ForeignKey("LeavePolicy",blank=True,null=True,on_delete=m.PROTECT)
+
     code = m.CharField(max_length=30, unique=True)
     name = m.CharField(max_length=90)
     department = m.ForeignKey(Department, on_delete=m.PROTECT)
@@ -343,6 +355,14 @@ class Leave(m.Model):
         if self.date and self.until and self.employee_id:
             if self.until < self.date:
                 raise ValidationError("End date precedes start.")
+            if self.status == "Approved" and self.employee.leave_policy_id:
+                policy = self.employee.leave_policy
+                if self.date.year != self.until.year:
+                    raise ValidationError("Split leave requests by calendar year.")
+                prior = Leave.objects.filter(employee_id=self.employee_id,status="Approved",date__year=self.date.year).exclude(pk=self.pk)
+                used = sum(policy.days(row.date,row.until) for row in prior)
+                if used+policy.days(self.date,self.until)>policy.days_per_year:
+                    raise ValidationError("Annual leave allowance exceeded.")
             if self.status != "Rejected" and Leave.objects.exclude(pk=self.pk).exclude(
                     status="Rejected").filter(employee_id=self.employee_id,
                     date__lte=self.until,until__gte=self.date).exists():
@@ -468,6 +488,63 @@ class AuditEvent(m.Model):
     entity = m.CharField(max_length=60)
     object_id = m.PositiveBigIntegerField()
     action = m.CharField(max_length=10)
+
+    class Meta:
+        default_permissions = ("view",)
+
+
+class Party(NamedRecord):
+    kind = m.CharField(max_length=30, default="Customer")
+    phone = m.CharField(max_length=25,blank=True)
+    address = m.CharField(max_length=180,blank=True)
+    gstin = m.CharField(max_length=15,blank=True)
+    active = m.BooleanField(default=True)
+
+
+class SalaryPlan(NamedRecord):
+    basic = money()
+    allowance = money()
+    deductions = money()
+
+    def clean(self):
+        if None not in (self.basic,self.allowance,self.deductions) and self.basic+self.allowance < self.deductions:
+            raise ValidationError("Deductions exceed salary.")
+
+
+class Holiday(NamedRecord):
+    date = m.DateField(unique=True)
+
+
+class LeavePolicy(NamedRecord):
+    days_per_year = m.PositiveSmallIntegerField(default=12)
+    exclude_sundays = m.BooleanField(default=True)
+    exclude_holidays = m.BooleanField(default=True)
+
+    def days(self,start,end):
+        from datetime import timedelta
+        holidays = set(Holiday.objects.filter(date__range=(start,end)).values_list("date",flat=True)) if self.exclude_holidays else set()
+        return sum(day not in holidays and not (self.exclude_sundays and day.weekday()==6)
+                   for day in (start+timedelta(days=i) for i in range((end-start).days+1)))
+
+
+class Account(NamedRecord):
+    code = m.CharField(max_length=20, unique=True)
+    kind = m.CharField(max_length=10, choices=options("Revenue","Expense"))
+    active = m.BooleanField(default=True)
+
+    def clean(self):
+        if len(self.name or "")>60:
+            raise ValidationError("Use up to 60 characters for the account name.")
+        if self.pk and Account.objects.filter(pk=self.pk).exclude(name=self.name,kind=self.kind,code=self.code).exists():
+            raise ValidationError("Deactivate this account and create a new code.")
+
+
+class TrackPoint(m.Model):
+    trip = m.ForeignKey(Trip,on_delete=m.CASCADE)
+    recorded = m.DateTimeField(auto_now_add=True)
+    latitude = m.DecimalField(max_digits=9,decimal_places=6)
+    longitude = m.DecimalField(max_digits=9,decimal_places=6)
+    accuracy = m.PositiveIntegerField()
 
     class Meta:
         default_permissions = ("view",)

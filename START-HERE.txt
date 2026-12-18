@@ -3,11 +3,11 @@ EAGLE FLEET | START HERE
 1. Windows 10/11 laptop lo Python 3.12 install cheyyi.
    https://www.python.org/downloads/windows/
    Installer lo Add Python to PATH select cheyyi.
-2. Eagle-Suite-audit.zip meeda right click > Extract All. Extract chesina folder open cheyyi.
+2. Eagle-Suite-v8.zip meeda right click > Extract All. Extract chesina folder open cheyyi.
    ZIP lopala nunchi launch cheyyaku. client-base.zip ni extract cheyyalsina avasaram ledu.
 3. Try-Demo.cmd double click cheyyi. Username, email (optional), strong password create
    cheyyi. Password type chesthe characters kanapadavu. Repeat cheyyi.
-   App open kakapothe ade PC lo http://127.0.0.1:8768/ open cheyyi.
+   App open kakapothe ade PC lo http://127.0.0.1:8769/ open cheyyi.
    PRACTICE ONLY ani kanipinchali. Command window open ga unchali.
 4. Global dashboard lo Fleet, HRM, Inventory Management, Simple Finance Operations untayi.
    HRM lo Employees, Leave requests, Payroll open cheyyi.
@@ -49,3 +49,13 @@ Android Chrome menu > Install app / Add to Home screen.
 iPhone Safari > Share > Add to Home Screen. Server connection required.
 Server and office PC databases do not sync. Choose one system for business records.
 Owner ZIP lo Seller mode undi. Customers ki share cheyyaku. See SELLER.txt.
+
+V8 lo employee create chese mundu Departments, Salaries, Policies add cheyyi.
+Payroll lo employee select chesi Apply employee salary structure nokku.
+Payslips lo records tick chesi Download PDF nokku. English names use cheyyi.
+Finance > Chart of accounts lo first revenue and expense heads rendu add cheyyi.
+Fleet > Parties lo customers create chesi Trip client field lo select cheyyi.
+GPS kosam driver ki separate non-staff login create cheyyi. On road trip lo
+Tracker field lo aa user ni select cheyyi. Phone lo HTTPS site open chesi
+Share trip location > Start sharing location nokki browser permission ivvali.
+Page open unchali. Stop sharing nokkithe updates aaguthayi.

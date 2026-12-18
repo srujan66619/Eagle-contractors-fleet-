@@ -25,9 +25,14 @@ def seed():
     from .models import (Company, Employee, Department, Timesheet, Leave, Payroll,
                          Supplier, Warehouse, Item, Movement, Posting, Transaction)
     Company.objects.update_or_create(pk=1,defaults={"light_sidebar":True,"product":"Business Suite"})
+    from .models import Party, SalaryPlan, LeavePolicy
+    party=Party.objects.create(name="Demo Logistics")
+    Trip.objects.update(client=party.name)
+    plan=SalaryPlan.objects.create(name="Day shift",basic=19000,allowance=1500)
+    policy=LeavePolicy.objects.create(name="Annual leave")
     for n,(name,department,role) in enumerate([
         ("Ravi","Transport","Driver"),("Meena","Accounts","Accountant"),("Kiran","Stores","Storekeeper")],1):
-        person=Employee.objects.create(code=f"E00{n}",name=name,designation=role,
+        person=Employee.objects.create(salary_plan=plan,leave_policy=policy,code=f"E00{n}",name=name,designation=role,
             department=Department.objects.get_or_create(name=department)[0])
         Timesheet.objects.create(employee=person,status="Present")
         Payroll.objects.create(employee=person,date=today.replace(day=1),basic=18000+n*1000,allowance=1500)

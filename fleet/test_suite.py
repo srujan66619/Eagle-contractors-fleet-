@@ -131,3 +131,49 @@ class SuiteTest(TestCase):
             self.assertEqual(page["Strict-Transport-Security"],"max-age=86400")
             self.assertEqual(page["X-Frame-Options"],"DENY")
             self.assertEqual(page["X-Content-Type-Options"],"nosniff")
+
+    def test_v8_reports(self):
+        for path in ("routes","employees/new","payslips","accounts","parties","salaries","policies","holidays"):
+            self.assertEqual(self.client.get(f"/{path}/").status_code,200)
+        response=self.client.get("/analysis/?csv=1")
+        self.assertContains(response,"Demo Logistics,1,10000")
+        ids=list(Payroll.objects.values_list("id",flat=True))
+        pdf=self.client.post("/payslips/",{"selected":ids})
+        self.assertTrue(pdf.content.startswith(b"%PDF-"))
+        self.assertIn(b"/Count 3",pdf.content)
+        self.client.force_login(User.objects.create_user("noaccess"))
+        for path in ("analysis","payslips","accounts","parties","salaries","policies","holidays"):
+            self.assertEqual(self.client.get(f"/{path}/").status_code,403)
+
+    def test_limits(self):
+        from .models import Account
+        leave=Leave.objects.first()
+        policy=leave.employee.leave_policy
+        policy.days_per_year=0
+        policy.save()
+        self.assertContains(self.client.post(f"/leaves/{leave.pk}/",dict(employee=leave.employee_id,
+            date="2026-03-02",until="2026-03-02",reason="Travel",status="Approved")),"allowance exceeded")
+        Account.objects.create(code="E1",kind="Expense",name="Repair")
+        data=dict(reference="v8",date=localdate(),kind="Revenue",head="Repair",account="Bank",amount=300)
+        self.assertContains(self.client.post("/transactions/new/",data),"active account")
+        data["kind"]="Expense"
+        self.assertEqual(self.client.post("/transactions/new/",data).status_code,302)
+
+    def test_gps(self):
+        from .models import Trip,TrackPoint
+        user=User.objects.create_user("phone")
+        trip=Trip.objects.get(status="Scheduled")
+        trip.tracker=user
+        trip.status="On road"
+        trip.save()
+        path=f"/routes/{trip.pk}/"
+        point=dict(latitude="17.4",longitude="78.4",accuracy=12)
+        self.assertEqual(self.client.post(path,point).status_code,404)
+        self.client.force_login(user)
+        self.assertEqual(self.client.post(path,{**point,"latitude":120}).status_code,400)
+        self.assertEqual(self.client.post(path,point).status_code,204)
+        self.assertEqual(TrackPoint.objects.count(),1)
+        self.assertEqual(len(self.client.get("/routes/",dict(points=trip.pk)).json()["points"]),1)
+        trip.status="Completed"
+        trip.save()
+        self.assertEqual(self.client.post(path,point).status_code,404)

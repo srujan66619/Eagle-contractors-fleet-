@@ -28,7 +28,7 @@ DEMO = sys.argv[1:] == ["demo"]
 if DEMO:
     if profile:
         raise SystemExit("Demo requires the owner package.")
-    DATA = Path.home() / "EagleFleetPracticeV7"
+    DATA = Path.home() / "EagleFleetPracticeV8"
     os.environ["FLEET_DEMO"] = "1"
     os.environ["FLEET_SELLER"] = "0"
 DB = DATA / "fleet.sqlite3"
@@ -92,9 +92,9 @@ def start():
         print("Create your private office administrator account.")
         call_command("createsuperuser")
     from django.core.wsgi import get_wsgi_application
-    server = create_server(get_wsgi_application(), host="127.0.0.1", port=8768 if DEMO else 8765)
+    server = create_server(get_wsgi_application(), host="127.0.0.1", port=8769 if DEMO else 8765)
     threading.Thread(target=scheduled_backup, daemon=True).start()
-    url = "http://127.0.0.1:8768/" if DEMO else "http://127.0.0.1:8765/"
+    url = "http://127.0.0.1:8769/" if DEMO else "http://127.0.0.1:8765/"
     print("Fleet office:", url, "Keep this window open. Ctrl+C to stop.", flush=True)
     if not os.getenv("EAGLE_NO_BROWSER"):
         webbrowser.open(url)

@@ -24,4 +24,5 @@ document.querySelector('#rate')?.addEventListener('change',event=>{if(event.targ
 form.addEventListener('input',estimate);estimate();
 </script>
 {% else %}{% if key == "payroll" %}<p>Paid locks the record and posts net pay to Bank today. Do not repeat as an overhead.</p>{% elif key == "movements" %}<p>Receipts debit inventory and credit Bank. Issues expense weighted cost. Entries lock on save.</p>{% elif key == "transactions" %}<p>Use only for separate income and costs. Do not repeat trips, overheads, payroll or stock here.</p>{% endif %}{{form.as_p}}{% endif %}
+{% include "formextras.html" %}
 <button>Save {{kind|lower}}</button></form></article>{% endblock %}

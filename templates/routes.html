@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block content %}
+<h1>Live routes</h1><p>Phone GPS · Last 500 updates per active trip. Keep this page open while sharing. Coordinates are stored with the trip. The plot shows relative movement without road tiles.</p>
+{% csrf_token %}
+{% for trip in trips %}<article data-route="{{trip.pk}}"><h2>{{trip.vehicle}} · {{trip.driver}}</h2><p>{{trip.origin}} → {{trip.destination}}</p>
+{% if trip.tracker_id == user.pk %}<button type="button">Start sharing location</button><p role="status"></p>{% endif %}
+<svg viewBox="0 0 600 240" width="100%" style="background:#edf5f6"><polyline fill="none" stroke="#087f78" stroke-width="3"/><circle r="6" fill="#102540" visibility="hidden"/></svg>
+<footer>Waiting for GPS</footer></article>{% empty %}<article>No active trips assigned.</article>{% endfor %}
+<script src="/static/routes.js" defer></script>{% endblock %}

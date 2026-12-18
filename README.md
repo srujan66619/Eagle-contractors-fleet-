@@ -1,8 +1,8 @@
 # Eagle Contractors Fleet
 
-## Download audited pilot build
+## Download V8
 
-[Windows demo and office installer ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/fleet-audit/downloads/Eagle-Suite-audit.zip) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/fleet-audit/downloads/Eagle-Web-audit.zip) · [Checksums](downloads/SHA256SUMS)
+[Windows demo and office installer ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/fleet-v8/downloads/Eagle-Suite-v8.zip) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/fleet-v8/downloads/Eagle-Web-v8.zip) · [Checksums](downloads/SHA256SUMS)
 
 Install Python 3.12 on Windows, extract the Windows ZIP and double-click **Try-Demo.cmd**. Create a practice login. The sample owner report starts at ₹6,500 estimated net. Approve the ₹500 toll and refresh the report to see ₹6,000. Use **Start-Eagle.cmd** for the separate office database.
 
@@ -63,7 +63,7 @@ docker compose exec -T web python -c 'import sqlite3; sqlite3.connect("/data/fle
 docker compose cp web:/data/backup.sqlite3 "./fleet-$(date +%F-%H%M%S).sqlite3"
 ```
 
-Keep the fleet volume and .env. Never use compose down -v on the deployed system. Before broader rollout add login throttling, monitoring, restore drills, audit history and concurrent load tests. Use PostgreSQL for heavier write loads.
+Keep the fleet volume, snapshots volume and .env. Never use compose down -v on the deployed system. Before broader rollout add monitoring, off-site backup, restore drills and concurrent load tests. Use PostgreSQL for heavier write loads.
 
 ## Trip sheets, cashbook and attendance
 
@@ -76,7 +76,7 @@ Keep the fleet volume and .env. Never use compose down -v on the deployed system
 
 ## Reference coverage
 
-Visual samples of NovaFLEET.mp4 showed HR attendance and geofences around 00:45–02:00, support around 02:05, fleet dispatch around 02:15–03:25, costs and completion around 03:25–03:55, payment and print around 04:00–04:35 and finance through 05:31. Dedicated Nova Manager workflows were not verified. Live vehicle tracking, automated payment verification, biometric device login and external support delivery are outside this office build. The deployed host and production data have not been changed.
+Visual samples of NovaFLEET.mp4 showed HR attendance and geofences around 00:45–02:00, support around 02:05, fleet dispatch around 02:15–03:25, costs and completion around 03:25–03:55, payment and print around 04:00–04:35 and finance through 05:31. Dedicated Nova Manager workflows were not verified. Hardware tracker integration, automated payment verification, biometric device login and external support delivery are outside this office build. The deployed host and production data have not been changed.
 
 ## Office edition
 
