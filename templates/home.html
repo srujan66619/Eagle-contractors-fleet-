@@ -7,7 +7,7 @@
 {% if perms.fleet.view_expense %}<a href="/expenses/">Month costs incl. pending<b>₹{{total|floatformat:"2g"}}</b></a>{% endif %}
 <a href="#due">Renewals due<b class="warn">{{alerts|length}}</b></a></section>
 <article><header><h2>On the road</h2><a href="/trips/">All trips →</a></header>
-{% for t in active %}<div class="row"><strong>{{t.vehicle}}</strong><span>{{t.origin}} → {{t.destination}}</span>{{t.driver}}</div>{% empty %}<p>No active trips. Add vehicles and drivers before dispatch.</p>{% endfor %}</article>
+{% for t in active %}<div class="row"><a href="/trips/{{t.pk}}/sheet/">{{t.vehicle}}</a><span>{{t.origin}} → {{t.destination}}</span>{{t.driver}}</div>{% empty %}<p>No active trips. Add vehicles and drivers before dispatch.</p>{% endfor %}</article>
 <article id="due"><h2>Renewals · next 30 days & overdue</h2>
 {% for date,label,url in alerts %}<div class="row">{{label}}<span class="{% if date < today %}warn{% endif %}">{{date|date:"d M Y"}} {% if date < today %} · Overdue{% endif %}</span></div>{% empty %}<p>No upcoming renewals recorded.</p>{% endfor %}</article>
 <script>setTimeout(()=>location.reload(),30000)</script>

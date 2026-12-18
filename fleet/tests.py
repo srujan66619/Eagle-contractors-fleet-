@@ -45,3 +45,47 @@ class FleetTest(TestCase):
         data["received"]=300
         self.assertRedirects(self.client.post("/invoices/new/",data),"/invoices/")
         self.assertContains(self.client.get("/invoices/"),"700.00")
+
+    def complete_trip(self):
+        return Trip.objects.create(vehicle=self.v,driver=self.d,origin="A",destination="B",
+            status="Completed",start_km=2500,end_km=2700,base_fare=500,per_km=10,
+            waiting_minutes=15,per_minute_waiting=2)
+
+    def test_sheet(self):
+        trip=self.complete_trip()
+        response=self.client.get(f"/trips/{trip.pk}/sheet/")
+        self.assertContains(response,"2530.00")
+        self.assertContains(self.client.get("/trips/?q=TRP-000001"),"View trip")
+        self.assertNotContains(self.client.get("/trips/?end=2000-01-01"),"View trip")
+        trip.manual_distance=20
+        self.assertEqual(trip.fare,730)
+        trip.fare_override=600
+        self.assertEqual(trip.fare,600)
+
+    def test_receipts(self):
+        trip=self.complete_trip()
+        data=dict(trip=trip.pk,date=localdate(),method="UPI",amount=2000,reference="TEST1")
+        self.assertRedirects(self.client.post("/receipts/new/",data),f"/trips/{trip.pk}/sheet/")
+        self.assertContains(self.client.post("/receipts/new/",dict(data,reference="TEST2")),"exceeds")
+        self.assertEqual(trip.paid,2000)
+        Expense.objects.create(vehicle=self.v,trip=trip,category="Toll",amount=50,review="Approved")
+        Expense.objects.create(vehicle=self.v,trip=trip,category="Fuel",amount=150)
+        self.assertEqual(self.client.get("/cashbook/").context["net"],1950)
+        self.assertEqual(self.client.get("/cashbook/?end=2000-01-01").context["net"],0)
+
+    def test_bad_entries(self):
+        trip=self.complete_trip()
+        data=dict(vehicle=self.v.pk,driver=self.d.pk,origin="A",destination="B",status="Completed",
+                  date=localdate(),start_km=100,end_km=50)
+        self.assertContains(self.client.post("/trips/new/",data),"valid end reading")
+        other=Vehicle.objects.create(registration="AP02",model="Van")
+        self.assertContains(self.client.post("/expenses/new/",dict(vehicle=other.pk,trip=trip.pk,
+            category="Fuel",amount=100,date=localdate())),"Select a trip for this vehicle")
+
+    def test_attendance(self):
+        data=dict(driver=self.d.pk,date=localdate(),shift="Night",status="Present")
+        self.assertRedirects(self.client.post("/attendance/new/",data),"/attendance/")
+        self.assertTrue(self.client.post("/attendance/new/",data).context["form"].errors)
+        self.client.force_login(User.objects.create_user("visitor"))
+        for page in ("attendance","receipts","cashbook","trips/1/sheet"):
+            self.assertEqual(self.client.get("/"+page+"/").status_code,403)

@@ -1,4 +1,5 @@
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
+from django.core.exceptions import ValidationError
 from django.db import models as m
 from django.core.validators import MinValueValidator
 from django.utils.timezone import localdate
@@ -19,6 +20,11 @@ class Driver(m.Model):
 
 def choices(*values): return [(v,v) for v in values]
 
+def optional_number():
+    return m.DecimalField(max_digits=12, decimal_places=2, blank=True, null=True,
+                          validators=[MinValueValidator(0)])
+
+
 class Trip(m.Model):
     vehicle=m.ForeignKey(Vehicle,on_delete=m.PROTECT)
     driver=m.ForeignKey(Driver,on_delete=m.PROTECT)
@@ -26,10 +32,65 @@ class Trip(m.Model):
     destination=m.CharField(max_length=80)
     date=m.DateField(default=localdate)
     status=m.CharField(max_length=20,choices=choices("Scheduled","On road","Completed","Cancelled"))
+    client = m.CharField(max_length=100, blank=True)
+    scheduled_time = m.TimeField(null=True, blank=True)
+    emergency = m.BooleanField(default=False)
+    services = m.CharField(max_length=200, blank=True)
+    start_km = optional_number()
+    end_km = optional_number()
+    manual_distance = optional_number()
+    waiting_minutes = m.PositiveIntegerField(null=True, blank=True)
+    base_fare = optional_number()
+    per_km = optional_number()
+    per_minute_waiting = optional_number()
+    fare_override = optional_number()
+
+    def __str__(self):
+        return f"TRP-{self.pk:06}" if self.pk else "New trip"
+
+    @property
+    def distance(self):
+        if self.manual_distance is not None:
+            return self.manual_distance
+        if self.end_km is not None and self.start_km is not None:
+            return self.end_km - self.start_km
+
+    @property
+    def fare(self):
+        if self.fare_override is not None:
+            return self.fare_override
+        amount = ((self.base_fare or 0) + (self.distance or 0)*(self.per_km or 0)
+                  + (self.waiting_minutes or 0)*(self.per_minute_waiting or 0))
+        return Decimal(amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    @property
+    def paid(self):
+        return self.receipt_set.aggregate(total=m.Sum("amount"))["total"] or Decimal("0.00")
+
+    def clean(self):
+        if self.end_km is not None and (self.start_km is None or self.end_km < self.start_km):
+            raise ValidationError({"end_km":"Enter a start reading and a valid end reading."})
+        if self.status == "Completed" and self.per_km and self.distance is None and self.fare_override is None:
+            raise ValidationError("Provide distance or override the fare.")
+        if self.pk:
+            if self.expense_set.exclude(vehicle_id=self.vehicle_id).exists():
+                raise ValidationError("Linked expenses require the same vehicle.")
+            paid = self.paid
+            if paid and (self.status != "Completed" or self.fare < paid):
+                raise ValidationError("Keep the trip completed and cover all existing receipts.")
+
     class Meta:
         constraints=[m.UniqueConstraint(fields=[field],condition=m.Q(status="On road"),name="busy_"+field,violation_error_message=field.title()+" already on road.") for field in ("vehicle","driver")]
 
 class Expense(m.Model):
+    trip = m.ForeignKey(Trip, null=True, blank=True, on_delete=m.PROTECT)
+    vendor = m.CharField(max_length=100, blank=True)
+    payment_account = m.CharField(max_length=80, blank=True)
+
+    def clean(self):
+        if self.trip_id and self.vehicle_id and self.trip.vehicle_id != self.vehicle_id:
+            raise ValidationError({"trip":"Select a trip for this vehicle."})
+
     review=m.CharField(max_length=16,choices=choices("Pending","Approved","Rejected"),default="Pending",editable=False)
     reviewer=m.CharField(max_length=150,blank=True,editable=False)
     class Meta:
@@ -58,3 +119,26 @@ class Invoice(m.Model):
         constraints=[m.CheckConstraint(condition=m.Q(received__lte=m.F("amount")),name="within_total",violation_error_message="Received exceeds invoice amount.")]
     @property
     def balance(self): return self.amount-self.received
+
+
+class Receipt(m.Model):
+    trip = m.ForeignKey(Trip, on_delete=m.PROTECT, limit_choices_to={"status":"Completed"})
+    date = m.DateField(default=localdate)
+    method = m.CharField(max_length=8, choices=choices("Cash","Bank","UPI"))
+    reference = m.CharField(max_length=80, unique=True, help_text="Unique receipt or bank transaction number")
+    amount = m.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
+
+    def clean(self):
+        if self.trip_id and self.amount is not None:
+            previous = self.trip.receipt_set.exclude(pk=self.pk).aggregate(total=m.Sum("amount"))["total"] or 0
+            if self.amount + previous > self.trip.fare:
+                raise ValidationError({"amount":"Payment exceeds outstanding fare."})
+
+
+class Attendance(m.Model):
+    driver = m.ForeignKey(Driver, on_delete=m.PROTECT)
+    date = m.DateField(default=localdate)
+    shift = m.CharField(max_length=20, choices=choices("General","Day","Night"))
+    status = m.CharField(max_length=20, choices=choices("Present","Absent","Late","Half day","Leave"))
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["driver","date","shift"], name="unique_driver_shift")]

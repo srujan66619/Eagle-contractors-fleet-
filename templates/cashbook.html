@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block content %}
+<header><h1>Cashbook</h1><button onclick="window.print()">Print</button></header>
+<p>Trip receipts and approved expenses only. Invoice balances are tracked separately.</p>
+<form class="search">{{period.as_p}}<button>Apply dates</button></form>
+<section><a>Received<b>₹{{income}}</b></a><a>Approved costs<b>₹{{expense}}</b></a><a>Net<b>₹{{net}}</b></a><a href="/expenses/?q=pending">Pending costs<b>₹{{pending}}</b></a></section>
+<article><table><tr><th>Date</th><th>Trip</th><th>Account / method</th><th>Reference</th><th>Amount</th></tr>
+{% for date,trip,account,ref,amount in entries %}<tr><td>{{date}}</td><td>{{trip}}</td><td>{{account}}</td><td>{{ref}}</td><td>₹{{amount}}</td></tr>{% empty %}<tr><td colspan="5">No entries</td></tr>{% endfor %}</table></article>
+{% endblock %}

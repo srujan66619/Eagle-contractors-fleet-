@@ -4,6 +4,7 @@
 {% if user.is_authenticated %}
 <nav><a href="/" {% if not key %}class="here"{% endif %}>Overview</a>
 {% for name in nav %}<a href="/{{name}}/" {% if key == name %}class="here"{% endif %}>{% if name == "invoices" %}Finance{% else %}{{name|title}}{% endif %}</a>{% endfor %}
+{% if perms.fleet.view_receipt and perms.fleet.view_expense %}<a href="/cashbook/" {% if key == "cashbook" %}class="here"{% endif %}>Cashbook</a>{% endif %}
 {% if perms.fleet.review_expense %}<a href="/manager/">Manager</a>{% endif %}
 {% if user.is_staff %}<a href="/admin/">Administration</a>{% endif %}</nav>
 <form method="post" action="/logout/">{% csrf_token %}<button>Sign out · {{user}}</button></form>{% endif %}</aside>

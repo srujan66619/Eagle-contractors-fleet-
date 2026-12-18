@@ -53,3 +53,16 @@ docker compose cp web:/data/backup.sqlite3 "./fleet-$(date +%F-%H%M%S).sqlite3"
 ```
 
 Keep the fleet volume and .env. Never use compose down -v on the deployed system. Before broader rollout add login throttling, monitoring, restore drills, audit history and concurrent load tests. Use PostgreSQL for heavier write loads.
+
+## Trip sheets, cashbook and attendance
+
+- Trips → Add record. Select vehicle, driver and date. Enter the scheduled time, customer and any additional services. Edit status to On road and enter the starting odometer. At completion enter the end reading and waiting minutes. A manual distance takes priority over readings. The initial pricing rule is base + km × rate + waiting minutes × waiting rate. An explicit override replaces the entire charge. This rule is configurable per trip and has no automatic taxes or minimums.
+- Open the trip card to edit status, print or save as PDF, or add expenses. Select the matching vehicle. Expenses can also be recorded without trips.
+- Give cashiers view trip, view receipt and add receipt permissions. On completed trips record each verified collection with a unique receipt reference. Cash, Bank and UPI are manual labels. No bank or QR verification occurs. Receipt edits are disabled and there is no reversal workflow yet. Use test data until reconciliation and correction procedures are in place.
+- Cashbook requires view expense and view receipt. It totals receipts minus approved expenses by entry date. Pending expenses are separate. Invoice received amounts are independent and do not sync. This report assumes approved expenses are paid and is not a double-entry ledger.
+- Attendance requires view and add attendance. Record driver attendance once per shift per day. No selfie, GPS or background tracking is collected.
+- Search and export by date range. The date is expiry for documents and drivers, due date for invoices and record date elsewhere.
+
+## Reference coverage
+
+Visual samples of NovaFLEET.mp4 showed HR attendance and geofences around 00:45–02:00, support around 02:05, fleet dispatch around 02:15–03:25, costs and completion around 03:25–03:55, payment and print around 04:00–04:35 and finance through 05:31. Dedicated Nova Manager workflows were not verified. Additional gaps include rate-card management, maintenance scheduling, driver eligibility, support tickets, transaction posting and account ledgers. The deployed host and production data have not been changed.

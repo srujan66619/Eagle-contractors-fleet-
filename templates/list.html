@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block content %}
 <header><h1>{{key|title}}</h1>{% if add %}<a class="btn" href="new/">＋ Add record</a>{% endif %}</header>
-<form class="search"><input name="q" value="{{q}}" placeholder="Search {{key}}"><button>Search</button><button name="csv" value="1">Export CSV</button></form>
-<article><table><thead><tr>{% for f in fields %}<th>{{f|title}}</th>{% endfor %}<th></th></tr></thead>
-{% for id,row in rows %}<tr>{% for v in row %}<td>{{v}}</td>{% endfor %}<td>{% if edit %}<a href="{{id}}/">Edit</a>{% endif %}</td></tr>{% empty %}<tr><td colspan="9">No records found.</td></tr>{% endfor %}</table></article>{% endblock %}
+<form class="search"><input name="q" value="{{q}}" placeholder="Search {{key}}">{{period.as_p}}<button>Search</button><button name="csv" value="1">Export CSV</button></form>
+{% if key == "trips" and not request.GET.csv %}<div class="trips">{% for id,row in rows %}<a href="{{id}}/sheet/" class="trip"><small>{{row.0}} · {{row.1}}</small><h2>{{row.5}} → {{row.6}}</h2>{{row.3}} · {{row.4}}<p>{{row.2}} · ₹{{row.9}}</p>View trip →</a>{% empty %}<p>No matching trips.</p>{% endfor %}</div>{% else %}<article><table><thead><tr>{% for f in fields %}<th>{{f|title}}</th>{% endfor %}<th></th></tr></thead>
+{% for id,row in rows %}<tr>{% for v in row %}<td>{{v}}</td>{% endfor %}<td>{% if edit %}<a href="{{id}}/">Edit</a>{% endif %}</td></tr>{% empty %}<tr><td colspan="9">No records found.</td></tr>{% endfor %}</table></article>{% endif %}{% endblock %}
