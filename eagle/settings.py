@@ -119,7 +119,7 @@ STATIC_URL = 'static/'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 import os
 PROD = os.getenv("PRODUCTION") == "1"
-SECRET_KEY = os.environ["SECRET_KEY"] if PROD else "local-unpublished-development-only"
+SECRET_KEY = os.environ["SECRET_KEY"] if PROD else os.getenv("EAGLE_OFFICE_KEY", "local-unpublished-development-only")
 ALLOWED_HOSTS = [os.environ["DOMAIN"]] if PROD else ["localhost","127.0.0.1","testserver"]
 INSTALLED_APPS.append("fleet")
 TEMPLATES[0]["DIRS"] = [BASE_DIR/"templates"]

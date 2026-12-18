@@ -66,3 +66,11 @@ Keep the fleet volume and .env. Never use compose down -v on the deployed system
 ## Reference coverage
 
 Visual samples of NovaFLEET.mp4 showed HR attendance and geofences around 00:45–02:00, support around 02:05, fleet dispatch around 02:15–03:25, costs and completion around 03:25–03:55, payment and print around 04:00–04:35 and finance through 05:31. Dedicated Nova Manager workflows were not verified. Additional gaps include rate-card management, maintenance scheduling, driver eligibility, support tickets, transaction posting and account ledgers. The deployed host and production data have not been changed.
+
+## Office edition
+
+See READ-ME-FIRST.txt in the Windows bundle. To rebuild the offline dependency directory from a source checkout use Python 3.12 and run
+`python -m pip download --only-binary=:all: --require-hashes -r requirements-office.txt -d office-wheels`.
+On Linux or macOS install these packages inside a virtual environment with
+`python -m pip install --no-index --find-links=office-wheels --require-hashes -r requirements-office.txt`.
+Run `python office.py` or `python office.py backup`. The default database lives under ~/EagleFleetData. Keep the same OS user for each launch. Set EAGLE_HOME to an absolute path to isolate a test instance.
