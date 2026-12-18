@@ -32,6 +32,11 @@ def create_roles(sender, using, **kwargs):
             "view_invoice","view_checkin","view_attendance","view_maintenance"] + edit("ticket"),
         "Eagle Attendance": edit("attendance","checkin") + ["view_site","view_driver"],
     }
+    roles["Eagle HRM"] = edit("department","employee","timesheet","leave","payroll")
+    roles["Eagle Stores"] = edit("warehouse","supplier","item") + ["view_vehicle","view_movement","add_movement"]
+    roles["Eagle Finance"] = roles["Eagle Accounts"] + ["view_transaction","add_transaction"]
+    roles["Eagle Suite Reports"] = ["view_"+name for name in
+        ("department","employee","timesheet","leave","payroll","warehouse","supplier","item","movement","transaction")]
     for name,codes in roles.items():
         from django.conf import settings
         if (settings.BASE_DIR / "client.json").is_file():

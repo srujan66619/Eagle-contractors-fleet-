@@ -22,3 +22,21 @@ def seed():
     Document.objects.create(vehicle=van,kind="Insurance",expiry=today+timedelta(days=12))
     Trip.objects.create(vehicle=van,driver=driver,date=today,status="Scheduled",
                         origin="Vijayawada",destination="Guntur")
+    from .models import (Company, Employee, Department, Timesheet, Leave, Payroll,
+                         Supplier, Warehouse, Item, Movement, Posting, Transaction)
+    Company.objects.update_or_create(pk=1,defaults={"light_sidebar":True,"product":"Business Suite"})
+    for n,(name,department,role) in enumerate([
+        ("Ravi","Transport","Driver"),("Meena","Accounts","Accountant"),("Kiran","Stores","Storekeeper")],1):
+        person=Employee.objects.create(code=f"E00{n}",name=name,designation=role,
+            department=Department.objects.get_or_create(name=department)[0])
+        Timesheet.objects.create(employee=person,status="Present")
+        Payroll.objects.create(employee=person,date=today.replace(day=1),basic=18000+n*1000,allowance=1500)
+    Leave.objects.create(employee=person,date=today+timedelta(days=2),until=today+timedelta(days=3),reason="Personal")
+    store=Warehouse.objects.create(name="Central depot",location="Hyderabad")
+    supplier=Supplier.objects.create(name="Demo Auto Parts",phone="0000000000")
+    for n,name in enumerate(["Oil filter","Brake pad","Tyre"]):
+        item=Item.objects.create(sku=f"P0{n}",name=name,warehouse=store,reorder=4)
+        Movement.objects.create(reference=f"GR-{n}",item=item,kind="Receive",quantity=10-3*n,supplier=supplier,operator="Demo")
+    Movement.objects.create(reference="OUT-1",item=item,kind="Issue",quantity=2,vehicle=van,operator="Demo")
+    posting=Posting.objects.create(date=today,reference="DEMO-J1",debit="Bank",credit="Revenue · Rental",amount=1500,operator="Demo")
+    Transaction.objects.create(reference=posting.reference,kind="Revenue",head="Rental",account="Bank",amount=1500,posting=posting)

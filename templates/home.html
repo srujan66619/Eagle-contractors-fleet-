@@ -1,7 +1,18 @@
 {% extends 'base.html' %}
 {% block content %}
+{% if not key %}
+<div class="welcome"><small>{{brand.name|upper}} &nbsp; / &nbsp; {{today|date:"D, j M Y"|upper}}</small>
+<h1>Welcome, {{user.first_name|default:user.username}}</h1></div>
+<header><h2>Enabled modules</h2><small>{{panels|length}} ACTIVE</small></header>
+<div class="launch">
+{% for panel in panels %}<a href="/{{panel.slug}}/" class="{{panel.slug}}"><i>{% include "icon.html" %}</i><span>Open →</span><h2>{{panel.title}}</h2>{{panel.caption}}</a>{% endfor %}
+</div>
+<article class="actions"><h2>Actions needed</h2>
+{% if brand.finance and pending %}<div class="row">{{pending}} pending expense{{pending|pluralize}} <a href="/expenses/?state=Pending">Review →</a></div>{% endif %}
+{% for date,label,url in alerts|slice:":5" %}<div class="row">{{label}}<span>{{date}}</span><a href="{% if 'drivers' in url %}/drivers/{% elif 'maintenance' in url %}/maintenance/{% else %}/documents/{% endif %}">Review →</a></div>{% endfor %}
+{% if not alerts and not pending %}No pending fleet alerts.{% endif %}</article>
+{% else %}{% for panel in panels %}{% if panel.active %}{% include "links.html" %}{% endif %}{% endfor %}{% endif %}
 <header><div><small>OPERATIONS &nbsp; / &nbsp; {{today|date:"D, d M Y"|upper}}</small><h1>Fleet overview</h1></div>{% if perms.fleet.add_trip %}<a class="btn" href="/trips/new/">＋ New trip</a>{% endif %}</header>
-<div class="modules">{% if perms.fleet.view_trip %}<a href="/trips/"><span><svg width="20" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 15V3h12v12H7m7-9h5l3 5v4h-2m-6 0h2"/><circle cx="5" cy="15" r="2"/><circle cx="18" cy="15" r="2"/></svg></span> Fleet <small>Trips</small></a>{% endif %}{% if brand.hr and perms.fleet.view_attendance %}<a href="/attendance/"><span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg></span> HR <small>Attendance</small></a>{% endif %}{% if brand.finance and perms.fleet.view_expense and perms.fleet.view_trip %}<a href="/performance/"><span>₹</span> Finance <small>Performance</small></a>{% endif %}</div>
 <section>
 {% if perms.fleet.view_vehicle %}<a href="/vehicles/">Vehicles<b>{{vehicles}}</b></a>{% endif %}
 {% if perms.fleet.view_trip %}<a href="/trips/?state=On+road">On road<b>{{active|length}}</b></a>{% endif %}

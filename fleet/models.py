@@ -245,6 +245,7 @@ class Checkin(m.Model):
 
 
 class Company(m.Model):
+    inventory = m.BooleanField(default=True)
     """Row 1 is the local business. Other rows are independent customer presets."""
     code = m.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     name = m.CharField(max_length=80, default="Eagle Contractors")
@@ -284,3 +285,156 @@ class Overhead(m.Model):
 
     class Meta:
         permissions = [("owner_report", "View owner profit and dispatch reports")]
+
+class NamedRecord(m.Model):
+    name = m.CharField(max_length=90, unique=True)
+
+    class Meta:
+        abstract = True
+
+    def __str__(self):
+        return self.name
+
+
+class Department(NamedRecord):
+    pass
+
+
+class Employee(m.Model):
+    code = m.CharField(max_length=30, unique=True)
+    name = m.CharField(max_length=90)
+    department = m.ForeignKey(Department, on_delete=m.PROTECT)
+    designation = m.CharField(max_length=70)
+    shift = m.CharField(max_length=40, default="Day")
+    joined = m.DateField(default=localdate)
+    active = m.BooleanField(default=True)
+
+    def __str__(self):
+        return f"{self.code} · {self.name}"
+
+
+def options(*names):
+    return [(name, name) for name in names]
+
+
+class Timesheet(m.Model):
+    employee = m.ForeignKey(Employee, on_delete=m.PROTECT)
+    date = m.DateField(default=localdate)
+    status = m.CharField(max_length=20, choices=options("Present","Absent","Half day","Leave"))
+    hours = m.DecimalField(max_digits=4, decimal_places=2, default=8)
+
+    class Meta:
+        unique_together = ("employee","date")
+
+    def clean(self):
+        if self.hours is not None and (not 0 <= self.hours <= 24 or
+                self.status in ("Absent","Leave") and self.hours):
+            raise ValidationError("Enter 0–24 hours. Absence and leave require zero hours.")
+
+
+class Leave(m.Model):
+    employee = m.ForeignKey(Employee, on_delete=m.PROTECT)
+    date = m.DateField("First day", default=localdate)
+    until = m.DateField()
+    reason = m.CharField(max_length=150)
+    status = m.CharField(max_length=15, default="Pending", choices=options("Pending","Approved","Rejected"))
+
+    def clean(self):
+        if self.date and self.until and self.employee_id:
+            if self.until < self.date:
+                raise ValidationError("End date precedes start.")
+            if self.status != "Rejected" and Leave.objects.exclude(pk=self.pk).exclude(
+                    status="Rejected").filter(employee_id=self.employee_id,
+                    date__lte=self.until,until__gte=self.date).exists():
+                raise ValidationError("An overlapping leave already exists.")
+
+
+def money():
+    return m.DecimalField(max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+
+
+class Payroll(m.Model):
+    employee = m.ForeignKey(Employee, on_delete=m.PROTECT)
+    date = m.DateField("Month (select the first day)")
+    basic = money()
+    allowance = money()
+    deductions = money()
+    advance_recovery = money()
+    status = m.CharField(max_length=15, choices=options("Draft","Paid"), default="Draft")
+
+    class Meta:
+        unique_together = ("employee","date")
+
+    @property
+    def net(self):
+        return self.basic + self.allowance - self.deductions - self.advance_recovery
+
+    def clean(self):
+        if self.date and self.date.day != 1:
+            raise ValidationError("Choose the first day of the payroll month.")
+        if None not in (self.basic,self.allowance,self.deductions,self.advance_recovery) and self.net < 0:
+            raise ValidationError("Deductions exceed earnings.")
+
+
+class Warehouse(NamedRecord):
+    location = m.CharField(max_length=100)
+
+
+class Supplier(NamedRecord):
+    phone = m.CharField(max_length=24)
+
+
+class Item(m.Model):
+    sku = m.CharField(max_length=40, unique=True)
+    name = m.CharField(max_length=90)
+    warehouse = m.ForeignKey(Warehouse, on_delete=m.PROTECT)
+    unit = m.CharField(max_length=20, default="pcs")
+    reorder = m.PositiveIntegerField(default=0)
+
+    def __str__(self):
+        return f"{self.sku} · {self.name} · {self.warehouse}"
+
+    @property
+    def available(self):
+        return sum(q if kind == "Receive" else -q for kind,q in self.movement_set.values_list("kind","quantity"))
+
+    def clean(self):
+        if self.pk and self.movement_set.exists() and Item.objects.filter(pk=self.pk).exclude(
+                warehouse_id=self.warehouse_id, unit=self.unit, sku=self.sku).exists():
+            raise ValidationError("Stock exists. Create another SKU for a different warehouse or unit.")
+
+
+class Movement(m.Model):
+    reference = m.CharField(max_length=60, unique=True)
+    date = m.DateField(default=localdate)
+    item = m.ForeignKey(Item, on_delete=m.PROTECT)
+    kind = m.CharField(max_length=12,choices=options("Receive","Issue"))
+    quantity = m.PositiveIntegerField(validators=[MinValueValidator(1)])
+    supplier = m.ForeignKey(Supplier, blank=True, null=True, on_delete=m.PROTECT)
+    vehicle = m.ForeignKey(Vehicle, blank=True, null=True, on_delete=m.PROTECT)
+    operator = m.CharField(max_length=150, editable=False)
+
+    def clean(self):
+        if self.date and self.date > localdate():
+            raise ValidationError("Future movements are unavailable.")
+        if self.item_id and Item.objects.filter(pk=self.item_id).exists():
+            latest = self.item.movement_set.order_by("-date").first()
+            if latest and self.date and self.date < latest.date:
+                raise ValidationError("Use a date on or after the last movement.")
+            if self.kind == "Issue" and self.quantity and self.quantity > self.item.available:
+                raise ValidationError("Insufficient stock.")
+        if self.kind == "Issue" and (not self.vehicle_id or self.supplier_id):
+            raise ValidationError("Select a vehicle only for issues.")
+        if self.kind == "Receive" and (not self.supplier_id or self.vehicle_id):
+            raise ValidationError("Select a supplier only for receipts.")
+
+
+class Transaction(m.Model):
+    reference = m.CharField(max_length=60, unique=True)
+    date = m.DateField(default=localdate)
+    kind = m.CharField(max_length=12, choices=options("Revenue","Expense"))
+    head = m.CharField(max_length=60)
+    account = m.CharField(max_length=16, choices=options("Cash","Bank","UPI"))
+    party = m.CharField(max_length=80, blank=True)
+    amount = m.DecimalField(max_digits=12,decimal_places=2,validators=[MinValueValidator(Decimal("0.01"))])
+    posting = m.OneToOneField(Posting, on_delete=m.PROTECT, editable=False)

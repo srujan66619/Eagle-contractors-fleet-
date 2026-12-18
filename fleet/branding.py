@@ -19,10 +19,11 @@ from .models import Company
 
 IMAGES = ("logo", "favicon", "letterhead")
 IDENTITY = ("name","product","contact","address","gstin","theme","light_sidebar","dark_mode")
-TERMS = ("plan","fee","billing","renewal","finance","hr","support")
+TERMS = ("plan","fee","billing","renewal","finance","hr","inventory","support")
 MODULES = {
-    "finance": {"invoices","ledger","cashbook","receipts","expenses","manager","invoice","performance","owner","overheads"},
-    "hr": {"attendance","checkins","sites"},
+    "finance": {"daybook","finance","transactions","invoices","ledger","cashbook","receipts","expenses","manager","invoice","performance","owner","overheads"},
+    "inventory": {"inventory","warehouses","suppliers","items","movements"},
+    "hr": {"calendar","hrm","departments","employees","timesheets","leaves","payroll","attendance","checkins","sites"},
     "support": {"tickets"},
 }
 

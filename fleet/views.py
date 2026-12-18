@@ -14,6 +14,13 @@ from .models import Maintenance, Rate, Ticket, Site, Checkin, Overhead
 
 modules={"vehicles":Vehicle,"drivers":Driver,"trips":Trip,"expenses":Expense,"documents":Document,"invoices":Invoice,"receipts":Receipt,"attendance":Attendance,"maintenance":Maintenance,"rates":Rate,"tickets":Ticket,"sites":Site,"overheads":Overhead}
 
+from .models import Department, Employee, Timesheet, Leave, Payroll, Warehouse, Supplier, Item, Movement, Transaction, Posting
+
+modules.update(departments=Department, employees=Employee, timesheets=Timesheet,
+               leaves=Leave, payroll=Payroll, warehouses=Warehouse, suppliers=Supplier,
+               items=Item, movements=Movement, transactions=Transaction)
+locked = (Receipt, Movement, Transaction)
+
 def access(request,key,action="view"):
     if key not in modules: raise Http404
     if not request.user.has_perm(f"fleet.{action}_{modules[key]._meta.model_name}"):
@@ -22,7 +29,7 @@ def access(request,key,action="view"):
 
 @login_required
 def home(request):
-    if "overview" not in request.GET and request.brand.finance and request.user.has_perm("fleet.owner_report") and not request.user.is_superuser:
+    if request.path=="/" and "overview" not in request.GET and request.brand.finance and request.user.has_perm("fleet.owner_report") and not request.user.is_superuser:
         return redirect("/owner/")
     today=localdate()
     due=today+timedelta(days=30)
@@ -51,7 +58,7 @@ def home(request):
         overview["outstanding"]=sum(i.balance for i in Invoice.objects.all())
     if request.user.has_perm("fleet.view_expense"):
         overview["pending"]=Expense.objects.filter(review="Pending").count()
-    return render(request,"home.html",dict(**overview,nav=modules,today=today,alerts=alerts,active=active,vehicles=vehicles,total=total or 0))
+    return render(request,"home.html",dict(**overview,key="fleet" if request.path=="/fleet/" else "",nav=modules,today=today,alerts=alerts,active=active,vehicles=vehicles,total=total or 0))
 
 class Period(forms.Form):
     start = forms.DateField(required=False, widget=forms.DateInput(attrs={"type":"date"}))
@@ -76,6 +83,11 @@ class Period(forms.Form):
 def records(request,key):
     model=access(request,key)
     fields=[f.name for f in model._meta.fields if not f.primary_key]
+    if model is Item: fields.append("available")
+    if model is Payroll: fields.append("net")
+    if model is Transaction:
+        fields.remove("posting")
+        fields.append("posting_status")
     if model is Invoice: fields.append("balance")
     if model is Driver: fields.append("eligibility")
     if model is Trip:
@@ -111,6 +123,8 @@ def records(request,key):
     query=request.GET.get("q","").lower().strip()
     rows=[]
     for obj in items:
+        if model is Transaction:
+            obj.posting_status="Reversed" if hasattr(obj.posting,"reversal") else "Posted"
         if model is Driver:
             obj.eligibility="Eligible" if obj.active and obj.expiry>=localdate() else "Unavailable"
         if model in (Expense,Receipt):
@@ -129,19 +143,21 @@ def records(request,key):
         return response
     return render(request,"list.html",dict(nav=modules,key=key,fields=fields,rows=rows,q=query,period=period,state=state,options=options,
         add=request.user.has_perm("fleet.add_"+model._meta.model_name),
-        edit=model is not Receipt and request.user.has_perm("fleet.change_"+model._meta.model_name)))
+        edit=model not in locked and request.user.has_perm("fleet.change_"+model._meta.model_name)))
 
 @login_required
 @transaction.atomic
 def editor(request,key,pk=None):
     model=access(request,key,"change" if pk else "add")
-    if model is Receipt and pk: raise PermissionDenied
+    if model in locked and pk: raise PermissionDenied
     obj=get_object_or_404(model,pk=pk) if pk else None
+    if model is Payroll and obj and obj.status == "Paid":
+        return HttpResponse("Paid payroll is locked.",status=409)
     if model is Expense and obj and hasattr(obj,"posting"):
         return HttpResponse("Posted expense locked. Reverse it from Ledger before entering a replacement.",status=409)
     if model is Attendance and obj and hasattr(obj,"checkin"):
         return HttpResponse("Location check-ins cannot be edited.",status=409)
-    Form=forms.modelform_factory(model,fields="__all__",widgets={k:forms.DateInput(format="%Y-%m-%d",attrs={"type":"date"}) for k in ("date","expiry","due","completed_on")})
+    Form=forms.modelform_factory(model,fields="__all__",widgets={k:forms.DateInput(format="%Y-%m-%d",attrs={"type":"date"}) for k in ("date","expiry","due","completed_on","joined","until")})
     form=Form(request.POST if request.method=="POST" else None,instance=obj)
     if model in (Receipt,Expense) and not pk and request.GET.get("trip","").isdigit() and request.user.has_perm("fleet.view_trip"):
         trip=get_object_or_404(Trip,pk=request.GET["trip"])
@@ -161,6 +177,16 @@ def editor(request,key,pk=None):
                     form.instance.recorded_by=request.user.username
                 if model is Ticket and not pk:
                     form.instance.raised_by=request.user.username
+                if model is Movement:
+                    form.instance.operator=request.user.username
+                if model is Transaction:
+                    if not request.user.has_perm("fleet.add_posting"):
+                        raise PermissionDenied
+                    entry=form.instance
+                    account=entry.kind+" · "+entry.head
+                    debit,credit=(entry.account,account) if entry.kind=="Revenue" else (account,entry.account)
+                    entry.posting=Posting.objects.create(reference=entry.reference,date=entry.date,
+                        amount=entry.amount,debit=debit,credit=credit,operator=request.user.username)
                 form.save()
         except IntegrityError:
             form.add_error(None,"Conflicting entry. Refresh and check existing records.")

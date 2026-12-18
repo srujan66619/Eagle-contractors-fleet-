@@ -13,11 +13,11 @@ def provision(profile):
     company=current or Company(pk=1,code=profile["code"])
     if current is None:
         for field in IDENTITY:
-            setattr(company,field,profile[field])
+            setattr(company,field,profile.get(field,True) if field=="inventory" else profile[field])
         for field in IMAGES:
             if profile[field]:
                 setattr(company,field,validate_png(b64decode(profile[field],validate=True)))
     for field in TERMS:
-        setattr(company,field,profile[field])
+        setattr(company,field,profile.get(field,True) if field=="inventory" else profile[field])
     company.full_clean()
     company.save()
