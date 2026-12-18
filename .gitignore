@@ -1,0 +1,11 @@
+.venv/
+*.sqlite3*
+__pycache__/
+.env*
+assets/
+wheelhouse/
+
+.office/
+office-wheels/
+client.json
+client-base.zip

@@ -1,0 +1,53 @@
+EAGLE CONTRACTORS | OFFICE EDITION
+
+Oka Windows PC lo local pilot kosam. Existing web version data automatic ga import avvadu.
+
+1. Python 3.12 install chesuko (https://www.python.org/downloads/windows/).
+   Setup lo Add Python to PATH select cheyyi. Python already unte skip cheyyi.
+2. ZIP meeda right click chesi Extract All select cheyyi. Folder ni
+   Documents lo unchuko. ZIP lopala nunchi direct ga run cheyyaku.
+3. Start-Eagle.cmd double click cheyyi. First time username, email (optional),
+   strong unique password ivvu. Password type chesthe screen meeda kanapadadu.
+4. Browser lo login avvu. Open kakapothe http://127.0.0.1:8765/ ki vellu.
+   App use chesthunnappudu command window open ga undali.
+5. Vehicles, Drivers add chesi Trips lo entry cheyyi. Test entries tho start cheyyi.
+   Staff ki Administration lo separate accounts create chesi avasaramaina
+   permissions matrame ivvu. Admin password share cheyyaku.
+6. Pani ayyaka sign out cheyyi. Backup-Eagle.cmd double click cheyyi.
+   Verified backup message vachaka main command window lo Ctrl+C nokku.
+   Malli open cheyyalante Start-Eagle.cmd double click cheyyi.
+
+DATA AND SAFETY
+Win+R lo %USERPROFILE%\EagleFleetData enter chesthe data folder open avuthundi.
+fleet.sqlite3 lo records untayi. office.key private ga unchu.
+Existing database unte prati startup mundu backup theesthundi.
+App continuous ga run aithe prati 24 hours ki kuda backup theesthundi.
+Backups automatic ga delete avvavu. Disk space check cheyyi.
+PC damage aithe same disk backups kuda pothayi. Latest verified backup ni
+encrypted USB drive lo copy chesi safe ga unchu. Backups lo private data untundi.
+Restore kosam app stop chesi current data folder ni vere safe place ki copy cheyyi.
+Original fleet.sqlite3 ni rename chesi backup copy ni fleet.sqlite3 ani pettu.
+Start-Eagle.cmd run chesi records verify cheyyi. Older backup restore chesthe
+aa backup tharvatha chesina entries kanapadavu.
+
+App ee PC lo matrame panichesthundi. Internet ki port expose cheyyaku.
+Online GPS, payment verification, cloud sync indulo levu.
+More details in README.md. Hostinger steps local use ki avasaram ledu.
+
+OFFICE UPDATE
+Paatha Office version unte mundu Backup-Eagle.cmd run cheyyi. App close chesi
+kotha ZIP vere folder lo extract cheyyi. Ade Windows user tho Start-Eagle.cmd
+open chesthe existing EagleFleetData records upgrade avuthayi.
+
+Administration > Users lo staff account create chesi appropriate group select cheyyi.
+Eagle Dispatch - vehicles, drivers, trips, maintenance, tickets
+Eagle Accounts - bills, receipts, rate cards, ledger posting
+Eagle Supervisor - approvals, ledger corrections
+Eagle Attendance - shift entry, site check-in, check-out
+
+Maintenance lo In service pedithe trip assign avvadu. Pani ayyaka Completed select cheyyi.
+Rates mundu save chesi trip create chesetappudu rate card select cheyyi.
+Ledger lo Post chese mundu payment verify cheyyi. Wrong entry ni reverse chesi
+correct entry kotha reference tho record cheyyi. Invoice received separate ga update cheyyali.
+Selfie optional. Driver permission tho matrame use cheyyi. Photo backups lo kuda untundi.
+GPS accurate ga lekapothe Attendance lo manual entry cheyyi.

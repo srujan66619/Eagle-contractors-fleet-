@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block content %}
+<header><div><small>SELLER WORKSPACE</small><h1>Clients & plans</h1></div><a class="btn" href="/clients/new/">＋ New client</a></header>
+<section><a>Clients<b>{{summary.count}}</b></a><a>Lifetime plans<b>{{summary.lifetime}}</b></a><a>Renewing in 30 days<b>{{summary.due}}</b></a><a>Past due<b class="warn">{{summary.expired}}</b></a></section>
+<p>Each download starts a separate installation. Existing client data stays on their computer.</p>
+<form class="search"><input name="q" placeholder="Find a company" value="{{q}}"><button>Search</button></form>
+<div class="trips">{% for item in items %}
+<article class="customer"><div class="identity">{% if item.logo %}<img src="/brand/{{item.pk}}/logo/" alt="">{% else %}<span class="monogram">{{item.name|first}}</span>{% endif %}<span>{{item.name}}<em>{{item.product}}</em></span></div>
+<p>{{item.plan}} · ₹{{item.fee}} / {{item.billing}}</p>
+<small {% if item.overdue %}class="warn"{% endif %}>{% if item.renewal %}Renewal · {{item.renewal}}{% else %}Lifetime{% endif %}</small>
+<p>Fleet {% if item.finance %} · Finance{% endif %}{% if item.hr %} · HR{% endif %}{% if item.support %} · Support{% endif %}</p>
+<div class="row"><a href="/clients/{{item.pk}}/">Edit</a><form action="/clients/{{item.pk}}/export/" method="post">{% csrf_token %}<button>Download client ZIP</button></form></div></article>
+{% empty %}{% if q %}<p>No matching company.</p>{% else %}<article><h2>Set up your first client</h2><p>Choose their company name, logo, modules and renewal terms.</p><a href="new/">Create client →</a></article>{% endif %}{% endfor %}</div>
+{% endblock %}

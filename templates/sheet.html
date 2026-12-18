@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block content %}
+{% include "letterhead.html" %}
+<header><small>{{brand.name}} · {{trip}} · {{trip.status|upper}}</small><button onclick="window.print()">Print trip</button></header>
+<h1>{{trip.origin}} → {{trip.destination}}</h1>
+<p>{{trip.date}} {{trip.scheduled_time|default:""}} · {{trip.vehicle}} · {{trip.driver}} · {{trip.client}}</p>
+<p>{% if trip.emergency %}Emergency · {% endif %}{{trip.services}}</p>
+<section>
+<a>Distance (km)<b>{{trip.distance|default_if_none:"—"}}</b></a>
+<a>Waiting (min)<b>{{trip.waiting_minutes|default:0}}</b></a>
+<a>Fare<b>₹{{trip.fare}}</b></a>
+{% if brand.finance and perms.fleet.view_receipt %}<a>Balance<b>₹{{balance}}</b></a>{% endif %}
+</section>
+<article><h2>Trip charges</h2>
+<p>Odometer {{trip.start_km|default_if_none:"—"}} → {{trip.end_km|default_if_none:"—"}} km {% if trip.manual_distance != None %} · Manual distance applied{% endif %}</p>
+<p>Base ₹{{trip.base_fare|default:0}} · ₹{{trip.per_km|default:0}}/km · ₹{{trip.per_minute_waiting|default:0}}/min {% if trip.fare_override != None %} · Manual fare applied{% endif %}</p>
+{% if perms.fleet.change_trip %}<a class="action" href="../">Edit trip & status →</a>{% endif %}</article>
+{% if brand.finance and perms.fleet.view_expense %}
+<article><header><h2>Expenses</h2>{% if perms.fleet.add_expense %}<a class="action" href="/expenses/new/?trip={{trip.pk}}">＋ Expense</a>{% endif %}</header>
+{% for item in costs %}<div class="row">{{item.date}} · {{item.category}} · {{item.review}} <strong>₹{{item.amount}}</strong></div>{% empty %}No expenses{% endfor %}</article>{% endif %}
+{% if brand.finance and perms.fleet.view_receipt %}
+<article><header><h2>Receipts</h2>{% if perms.fleet.add_receipt and trip.status == "Completed" and balance > 0 %}<a class="action" href="/receipts/new/?trip={{trip.pk}}">＋ Record payment</a>{% endif %}</header>
+{% for r in receipts %}<div class="row">{{r.date}} · {{r.reference}} · {{r.method}} <strong>₹{{r.amount}}</strong></div>{% empty %}No payments recorded{% endfor %}</article>{% endif %}
+{% endblock %}

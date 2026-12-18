@@ -1,0 +1,254 @@
+import csv
+from datetime import timedelta
+from django import forms
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import IntegrityError, transaction
+from django.db.models import Sum
+from django.http import Http404,HttpResponse
+from django.shortcuts import render,redirect,get_object_or_404
+from django.utils.timezone import localdate
+from .models import Vehicle,Driver,Trip,Expense,Document,Invoice,Receipt,Attendance
+
+from .models import Maintenance, Rate, Ticket, Site, Checkin, Overhead
+
+modules={"vehicles":Vehicle,"drivers":Driver,"trips":Trip,"expenses":Expense,"documents":Document,"invoices":Invoice,"receipts":Receipt,"attendance":Attendance,"maintenance":Maintenance,"rates":Rate,"tickets":Ticket,"sites":Site,"overheads":Overhead}
+
+def access(request,key,action="view"):
+    if key not in modules: raise Http404
+    if not request.user.has_perm(f"fleet.{action}_{modules[key]._meta.model_name}"):
+        raise PermissionDenied
+    return modules[key]
+
+@login_required
+def home(request):
+    if "overview" not in request.GET and request.brand.finance and request.user.has_perm("fleet.owner_report") and not request.user.is_superuser:
+        return redirect("/owner/")
+    today=localdate()
+    due=today+timedelta(days=30)
+    alerts=[]
+    for key in ("documents","drivers"):
+        model=modules[key]
+        if request.user.has_perm("fleet.view_"+model._meta.model_name):
+            for obj in model.objects.filter(expiry__lte=due).select_related():
+                label=f"{obj.vehicle} · {obj.kind}" if key=="documents" else f"{obj.name} · Licence"
+                alerts.append((obj.expiry,label,f"/{key}/{obj.pk}/"))
+    if request.user.has_perm("fleet.view_maintenance"):
+        for job in Maintenance.objects.filter(due__lte=due,status__in=["Scheduled","In service"]).select_related():
+            alerts.append((job.due,f"{job.vehicle} · {job.work}",f"/maintenance/{job.pk}/"))
+    alerts.sort()
+    trips=Trip.objects.select_related().order_by("-date","-id") if request.user.has_perm("fleet.view_trip") else Trip.objects.none()
+    active=trips.filter(status="On road")
+    total=Expense.objects.filter(posting__reversal__isnull=True).exclude(review="Rejected").filter(date__range=(today.replace(day=1),today)).aggregate(Sum("amount"))["amount__sum"] if request.user.has_perm("fleet.view_expense") else None
+    vehicles=Vehicle.objects.count() if request.user.has_perm("fleet.view_vehicle") else None
+    overview={}
+    if request.user.has_perm("fleet.view_trip"):
+        overview["upcoming"]=trips.filter(status="Scheduled").order_by("date","scheduled_time")[:6]
+    if request.user.has_perm("fleet.view_attendance"):
+        from django.db.models import Count
+        overview["shifts"]=Attendance.objects.filter(date=today).values("status").annotate(count=Count("pk"))
+    if request.user.has_perm("fleet.view_invoice"):
+        overview["outstanding"]=sum(i.balance for i in Invoice.objects.all())
+    if request.user.has_perm("fleet.view_expense"):
+        overview["pending"]=Expense.objects.filter(review="Pending").count()
+    return render(request,"home.html",dict(**overview,nav=modules,today=today,alerts=alerts,active=active,vehicles=vehicles,total=total or 0))
+
+class Period(forms.Form):
+    start = forms.DateField(required=False, widget=forms.DateInput(attrs={"type":"date"}))
+    end = forms.DateField(required=False, widget=forms.DateInput(attrs={"type":"date"}))
+
+    def clean(self):
+        data = super().clean()
+        if data.get("start") and data.get("end") and data["start"] > data["end"]:
+            raise forms.ValidationError("Start must precede end.")
+        return data
+
+    def restrict(self, items, field="date"):
+        if not self.is_valid():
+            return items.none()
+        for key,op in (("start","gte"),("end","lte")):
+            if self.cleaned_data[key]:
+                items = items.filter(**{field+"__"+op:self.cleaned_data[key]})
+        return items
+
+
+@login_required
+def records(request,key):
+    model=access(request,key)
+    fields=[f.name for f in model._meta.fields if not f.primary_key]
+    if model is Invoice: fields.append("balance")
+    if model is Driver: fields.append("eligibility")
+    if model is Trip:
+        fields=["id","date","status","vehicle","driver","origin","destination","client","distance","fare"] + [f for f in fields if f not in ("date","status","vehicle","driver","origin","destination","client")]
+    items=model.objects.select_related().order_by("-id")
+    if model in (Expense,Receipt):
+        items=items.select_related("posting__reversal")
+        fields.append("posting_status")
+    options=[]
+    state=request.GET.get("state","")
+    if model in (Vehicle,Driver):
+        options=["Active","Inactive"]
+        if state in options:
+            items=items.filter(active=state=="Active")
+    elif model is Document:
+        options=["Expired","Expiring","Current"]
+        today=localdate()
+        until=today+timedelta(days=30)
+        if state=="Expired": items=items.filter(expiry__lt=today)
+        if state=="Expiring": items=items.filter(expiry__range=(today,until))
+        if state=="Current": items=items.filter(expiry__gt=until)
+    elif "status" in fields or "review" in fields:
+        attr="status" if "status" in fields else "review"
+        options=[value for value,label in model._meta.get_field(attr).choices]
+        if state in options:
+            items=items.filter(**{attr:state})
+    period=None
+    for field in ("date","expiry","due"):
+        if field in fields:
+            period=Period(request.GET)
+            items=period.restrict(items,field)
+            break
+    query=request.GET.get("q","").lower().strip()
+    rows=[]
+    for obj in items:
+        if model is Driver:
+            obj.eligibility="Eligible" if obj.active and obj.expiry>=localdate() else "Unavailable"
+        if model in (Expense,Receipt):
+            posted=getattr(obj,"posting",None)
+            obj.posting_status=("Reversed" if hasattr(posted,"reversal") else "Posted") if posted else "Unposted"
+        values=[str(getattr(obj,f)) if getattr(obj,f)!=None else "" for f in fields]
+        if model is Trip: values[0]=str(obj)
+        if model in (Driver,Vehicle): values[0]="Active" if obj.active else "Inactive"
+        if query in " ".join(values).lower(): rows.append((obj.pk,values))
+    if "csv" in request.GET:
+        response=HttpResponse(content_type="text/csv",headers={"Content-Disposition":f'attachment; filename="{key}.csv"'})
+        writer=csv.writer(response)
+        writer.writerow(fields)
+        for _,row in rows:
+            writer.writerow(["'"+v if v.lstrip().startswith(("=","+","-","@")) else v for v in row])
+        return response
+    return render(request,"list.html",dict(nav=modules,key=key,fields=fields,rows=rows,q=query,period=period,state=state,options=options,
+        add=request.user.has_perm("fleet.add_"+model._meta.model_name),
+        edit=model is not Receipt and request.user.has_perm("fleet.change_"+model._meta.model_name)))
+
+@login_required
+@transaction.atomic
+def editor(request,key,pk=None):
+    model=access(request,key,"change" if pk else "add")
+    if model is Receipt and pk: raise PermissionDenied
+    obj=get_object_or_404(model,pk=pk) if pk else None
+    if model is Expense and obj and hasattr(obj,"posting"):
+        return HttpResponse("Posted expense locked. Reverse it from Ledger before entering a replacement.",status=409)
+    if model is Attendance and obj and hasattr(obj,"checkin"):
+        return HttpResponse("Location check-ins cannot be edited.",status=409)
+    Form=forms.modelform_factory(model,fields="__all__",widgets={k:forms.DateInput(format="%Y-%m-%d",attrs={"type":"date"}) for k in ("date","expiry","due","completed_on")})
+    form=Form(request.POST if request.method=="POST" else None,instance=obj)
+    if model in (Receipt,Expense) and not pk and request.GET.get("trip","").isdigit() and request.user.has_perm("fleet.view_trip"):
+        trip=get_object_or_404(Trip,pk=request.GET["trip"])
+        form.initial.update(trip=trip.pk,vehicle=trip.vehicle_id)
+        if model is Receipt:
+            form.initial["amount"]=trip.fare-trip.paid
+    rates=[]
+    if model is Trip and request.user.has_perm("fleet.view_rate"):
+        rates=list(Rate.objects.values("name","base_fare","per_km","per_minute_waiting"))
+    if form.is_valid():
+        try:
+            with transaction.atomic():
+                if model is Expense:
+                    form.instance.review="Pending"
+                    form.instance.reviewer=""
+                if model is Overhead:
+                    form.instance.recorded_by=request.user.username
+                if model is Ticket and not pk:
+                    form.instance.raised_by=request.user.username
+                form.save()
+        except IntegrityError:
+            form.add_error(None,"Conflicting entry. Refresh and check existing records.")
+        else:
+            if model in (Expense,Receipt) and form.instance.trip_id and request.user.has_perm("fleet.view_trip"):
+                return redirect(f"/trips/{form.instance.trip_id}/sheet/")
+            return redirect(f"/{key}/")
+    return render(request,"edit.html",dict(nav=modules,key=key,form=form,pk=pk,rates=rates,kind=model.__name__))
+
+@login_required
+def manager(request):
+    access(request,"expenses")
+    if not request.user.has_perm("fleet.review_expense"):
+        raise PermissionDenied
+    if request.method=="POST":
+        choice=request.POST.get("decision")
+        if choice not in ("Approved","Rejected"): raise Http404
+        with transaction.atomic():
+            item=get_object_or_404(Expense,pk=request.POST.get("id"),review="Pending")
+            if request.POST.get("token")!=review_token(item):
+                return HttpResponse("Expense changed. Reload before reviewing.",status=409)
+            item.review=choice
+            item.reviewer=request.user.username
+            item.save()
+        return redirect("/manager/")
+    pending=[(e,review_token(e)) for e in Expense.objects.filter(review="Pending").select_related()]
+    return render(request,"manager.html",dict(nav=modules,pending=pending,key="manager"))
+
+def review_token(item):
+    from django.core.signing import Signer
+    return Signer().signature(str([str(getattr(item,f.attname)) for f in item._meta.fields]))
+
+@login_required
+def sheet(request, pk):
+    trip = get_object_or_404(access(request,"trips"),pk=pk)
+    context = dict(nav=modules, key="trips", trip=trip)
+    if request.user.has_perm("fleet.view_receipt"):
+        context.update(receipts=trip.receipt_set.filter(posting__reversal__isnull=True), balance=trip.fare-trip.paid)
+    if request.user.has_perm("fleet.view_expense"):
+        context["costs"]=trip.expense_set.filter(posting__reversal__isnull=True)
+    return render(request,"sheet.html",context)
+
+
+@login_required
+def cashbook(request):
+    period=Period(request.GET)
+    receipts=period.restrict(access(request,"receipts").objects.select_related().filter(posting__reversal__isnull=True))
+    costs=period.restrict(access(request,"expenses").objects.select_related().filter(posting__reversal__isnull=True))
+    entries=[(r.date,str(r.trip),r.method,r.reference,r.amount) for r in receipts]
+    entries.extend((e.date,str(e.trip or "—"),e.payment_account,e.category,-e.amount)
+                   for e in costs.filter(review="Approved"))
+    entries.sort(key=lambda row:row[0],reverse=True)
+    income=sum(r.amount for r in receipts)
+    expense=sum(-row[-1] for row in entries if row[-1]<0)
+    pending=costs.filter(review="Pending").aggregate(total=Sum("amount"))["total"] or 0
+    return render(request,"cashbook.html",dict(nav=modules,key="cashbook",period=period,
+        entries=entries,income=income,expense=expense,net=income-expense,pending=pending))
+
+
+@login_required
+def invoice(request,pk):
+    item=get_object_or_404(access(request,"invoices"),pk=pk)
+    return render(request,"invoice.html",{"invoice":item,"key":"invoices"})
+
+
+@login_required
+def performance(request):
+    from decimal import Decimal
+    from collections import defaultdict
+    period=Period(request.GET)
+    trips=period.restrict(access(request,"trips").objects.filter(status="Completed")).select_related()
+    costs=period.restrict(access(request,"expenses").objects.filter(
+        review="Approved",posting__reversal__isnull=True)).select_related("vehicle")
+    rows=defaultdict(lambda: [0,Decimal(0),Decimal(0),Decimal(0)])
+    for t in trips:
+        row=rows[t.vehicle.registration]
+        row[0]+=1
+        row[1]+=t.distance or 0
+        row[2]+=t.fare
+    for expense in costs:
+        rows[expense.vehicle.registration][3]+=expense.amount
+    report=[(name,*values,values[2]-values[3]) for name,values in sorted(rows.items())]
+    if "csv" in request.GET and period.is_valid():
+        response=HttpResponse(content_type="text/csv",headers={"Content-Disposition":'attachment; filename="performance.csv"'})
+        writer=csv.writer(response)
+        writer.writerow(["Registration","Completed trips","Distance (km)","Fare","Approved costs","Margin"])
+        for name,*values in report:
+            writer.writerow([("'"+name if name.startswith(("=","+","-","@")) else name),*values])
+        return response
+    totals=[sum(row[n] for row in report) for n in (1,3,4,5)]
+    return render(request,"performance.html",dict(period=period,rows=report,totals=totals,key="performance"))

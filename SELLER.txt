@@ -1,0 +1,29 @@
+Fleet Seller | Mee business kosam
+
+1. Ee Seller ZIP nee daggare unchuko. Client ki ee ZIP ivvaku.
+   Windows lo Python 3.12 install chesi ZIP extract cheyyi. Start-Eagle.cmd
+   open cheyyi. Existing Office user aithe first backup teesuko.
+2. Admin login ayyaka Brand settings lo mee company logo, title, favicon,
+   print letterhead, address, GSTIN, theme marchuko. Save changes click cheyyi.
+3. Clients & plans > New client lo vere company details enter cheyyi.
+   Valla logo vaadataniki permission teesuko. Fleet default ga untundi.
+   Finance, HR, Support select chesuko. Price, billing period, renewal date
+   enter cheyyi. Lifetime ki date blank ga vadiley. Save changes click cheyyi.
+4. Company peru okasari check chesi Download saved client ZIP click cheyyi.
+   Aa Fleet-<id>.zip okkate aa client ki ivvu. CLIENT.txt lo setup steps unnayi.
+   Seller backups, Seller ZIP, office.key, mee passwords evariki ivvaku.
+5. Renewal ki existing client Edit cheyyi. Malli new client create cheyyaku.
+   New ZIP same ID tho ivvu. App aapi, backup teesukuni separate folder lo
+   extract chesthe new plan apply avuthundi. Client local branding maradu.
+   Client logo update ki valla own Brand settings vaadali.
+
+Important
+* Oka client ki oka installation. Oka PC meeda test chesthe okesari oka app
+  matrame run cheyyi. Clients ki separate PCs or OS user accounts vaadali.
+  Same OS user ki file access untundi. DB files encrypted kaavu.
+* Offline package lo Python source untundi. Modules, pricing, renewal reminders
+  local settings. Automatic billing, access cutoff, copy protection, remote updates,
+  live data sync levu. Paatha ZIP start chesthe paatha plan malli apply avuthundi.
+* Customer ki written terms lo price, support, backup responsibility, privacy,
+  resale restrictions agree chesuko. Included dependencies retain their licences
+  in the wheel archives. Review distribution terms before commercial rollout.

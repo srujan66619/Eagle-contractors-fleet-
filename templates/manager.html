@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block content %}<small>MANAGER</small><h1>Expense approvals</h1>
+{% for e,token in pending %}<article><header><h2>{{e.vehicle}} · {{e.category}}</h2><strong>₹{{e.amount}}</strong></header>
+<p>{{e.date}} · {{e.notes}}</p><form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{e.id}}"><input type="hidden" name="token" value="{{token}}">
+<button name="decision" value="Approved">Approve</button> <button name="decision" value="Rejected">Reject</button></form></article>
+{% empty %}<article>No expenses awaiting review.</article>{% endfor %}{% endblock %}

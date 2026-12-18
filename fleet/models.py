@@ -1,0 +1,286 @@
+import uuid
+from decimal import Decimal, ROUND_HALF_UP
+from django.core.exceptions import ValidationError
+from django.db import models as m
+from django.core.validators import MinValueValidator
+from django.utils.timezone import localdate
+
+class Vehicle(m.Model):
+    active = m.BooleanField(default=True)
+    registration=m.CharField(max_length=24,unique=True)
+    model=m.CharField(max_length=80)
+    def clean(self):
+        self.registration=''.join(self.registration.upper().split())
+    def __str__(self): return self.registration
+
+class Driver(m.Model):
+    active = m.BooleanField(default=True)
+    name=m.CharField(max_length=80)
+    phone=m.CharField(max_length=20)
+    licence=m.CharField(max_length=40,unique=True)
+    expiry=m.DateField()
+    def __str__(self): return self.name
+
+def choices(*values): return [(v,v) for v in values]
+
+def optional_number():
+    return m.DecimalField(max_digits=12, decimal_places=2, blank=True, null=True,
+                          validators=[MinValueValidator(0)])
+
+
+class Trip(m.Model):
+    vehicle=m.ForeignKey(Vehicle,on_delete=m.PROTECT)
+    driver=m.ForeignKey(Driver,on_delete=m.PROTECT)
+    origin=m.CharField(max_length=80)
+    destination=m.CharField(max_length=80)
+    date=m.DateField(default=localdate)
+    status=m.CharField(max_length=20,choices=choices("Scheduled","On road","Completed","Cancelled"))
+    completed_on = m.DateField(blank=True, null=True, help_text="For completed trips. Defaults to the trip date.")
+    client = m.CharField(max_length=100, blank=True)
+    scheduled_time = m.TimeField(null=True, blank=True)
+    emergency = m.BooleanField(default=False)
+    services = m.CharField(max_length=200, blank=True)
+    start_km = optional_number()
+    end_km = optional_number()
+    manual_distance = optional_number()
+    waiting_minutes = m.PositiveIntegerField(null=True, blank=True)
+    base_fare = optional_number()
+    per_km = optional_number()
+    per_minute_waiting = optional_number()
+    fare_override = optional_number()
+
+    def __str__(self):
+        return f"TRP-{self.pk:06}" if self.pk else "New trip"
+
+    @property
+    def distance(self):
+        if self.manual_distance is not None:
+            return self.manual_distance
+        if self.end_km is not None and self.start_km is not None:
+            return self.end_km - self.start_km
+
+    @property
+    def fare(self):
+        if self.fare_override is not None:
+            return self.fare_override
+        amount = ((self.base_fare or 0) + (self.distance or 0)*(self.per_km or 0)
+                  + (self.waiting_minutes or 0)*(self.per_minute_waiting or 0))
+        return Decimal(amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    @property
+    def paid(self):
+        return self.receipt_set.filter(posting__reversal__isnull=True).aggregate(total=m.Sum("amount"))["total"] or Decimal("0.00")
+
+    def clean(self):
+        if self.status != "Completed":
+            self.completed_on = None
+        elif self.completed_on and self.date and self.completed_on < self.date:
+            raise ValidationError({"completed_on":"Completion cannot be before dispatch."})
+        if self.status in ("On road","Scheduled"):
+            if self.vehicle_id and (not self.vehicle.active or Maintenance.objects.filter(
+                vehicle_id=self.vehicle_id, status="In service").exists()):
+                raise ValidationError({"vehicle":"Vehicle is inactive or in service."})
+            if self.driver_id and (not self.driver.active or
+                    self.driver.expiry < max(self.date or localdate(),localdate())):
+                raise ValidationError({"driver":"Driver inactive or licence expired for this trip."})
+        if self.end_km is not None and (self.start_km is None or self.end_km < self.start_km):
+            raise ValidationError({"end_km":"Enter a start reading and a valid end reading."})
+        if self.status == "Completed" and self.per_km and self.distance is None and self.fare_override is None:
+            raise ValidationError("Provide distance or override the fare.")
+        if self.pk:
+            if self.expense_set.exclude(vehicle_id=self.vehicle_id).exists():
+                raise ValidationError("Linked expenses require the same vehicle.")
+            paid = self.paid
+            if paid and (self.status != "Completed" or self.fare < paid):
+                raise ValidationError("Keep the trip completed and cover all existing receipts.")
+
+    class Meta:
+        constraints=[m.UniqueConstraint(fields=[field],condition=m.Q(status="On road"),name="busy_"+field,violation_error_message=field.title()+" already on road.") for field in ("vehicle","driver")]
+
+class Expense(m.Model):
+    trip = m.ForeignKey(Trip, null=True, blank=True, on_delete=m.PROTECT)
+    vendor = m.CharField(max_length=100, blank=True)
+    payment_account = m.CharField(max_length=80, blank=True)
+
+    def clean(self):
+        if self.trip_id and self.vehicle_id and self.trip.vehicle_id != self.vehicle_id:
+            raise ValidationError({"trip":"Select a trip for this vehicle."})
+
+    review=m.CharField(max_length=16,choices=choices("Pending","Approved","Rejected"),default="Pending",editable=False)
+    reviewer=m.CharField(max_length=150,blank=True,editable=False)
+    class Meta:
+        permissions=[("review_expense","Review expenses")]
+    vehicle=m.ForeignKey(Vehicle,on_delete=m.PROTECT)
+    date=m.DateField(default=localdate)
+    category=m.CharField(max_length=20,choices=choices("Fuel","Maintenance","Toll","Insurance","Other"))
+    amount=m.DecimalField(max_digits=12,decimal_places=2,validators=[MinValueValidator(Decimal("0.01"))])
+    litres=m.DecimalField(max_digits=9,decimal_places=2,null=True,blank=True,validators=[MinValueValidator(0)])
+    notes=m.CharField(max_length=180,blank=True)
+
+class Document(m.Model):
+    vehicle=m.ForeignKey(Vehicle,on_delete=m.PROTECT)
+    kind=m.CharField(max_length=30,choices=choices("Insurance","Permit","Fitness","Pollution","Registration","Tax"))
+    expiry=m.DateField()
+    class Meta:
+        constraints=[m.UniqueConstraint(fields=["vehicle","kind"],name="current_document")]
+
+class Invoice(m.Model):
+    number=m.CharField(max_length=50,unique=True)
+    client=m.CharField(max_length=100)
+    due=m.DateField()
+    amount=m.DecimalField(max_digits=12,decimal_places=2,validators=[MinValueValidator(Decimal("0.01"))])
+    received=m.DecimalField(max_digits=12,decimal_places=2,default=0,validators=[MinValueValidator(0)])
+    class Meta:
+        constraints=[m.CheckConstraint(condition=m.Q(received__lte=m.F("amount")),name="within_total",violation_error_message="Received exceeds invoice amount.")]
+    @property
+    def balance(self): return self.amount-self.received
+
+
+class Receipt(m.Model):
+    trip = m.ForeignKey(Trip, on_delete=m.PROTECT, limit_choices_to={"status":"Completed"})
+    date = m.DateField(default=localdate)
+    method = m.CharField(max_length=8, choices=choices("Cash","Bank","UPI"))
+    reference = m.CharField(max_length=80, unique=True, help_text="Unique receipt or bank transaction number")
+    amount = m.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
+
+    def clean(self):
+        if self.trip_id and self.amount is not None:
+            previous = self.trip.receipt_set.filter(posting__reversal__isnull=True).exclude(pk=self.pk).aggregate(total=m.Sum("amount"))["total"] or 0
+            if self.amount + previous > self.trip.fare:
+                raise ValidationError({"amount":"Payment exceeds outstanding fare."})
+
+
+class Attendance(m.Model):
+    driver = m.ForeignKey(Driver, on_delete=m.PROTECT)
+    date = m.DateField(default=localdate)
+    shift = m.CharField(max_length=20, choices=choices("General","Day","Night"))
+    status = m.CharField(max_length=20, choices=choices("Present","Absent","Late","Half day","Leave"))
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["driver","date","shift"], name="unique_driver_shift")]
+
+
+class Maintenance(m.Model):
+    vehicle = m.ForeignKey(Vehicle, on_delete=m.PROTECT)
+    work = m.CharField(max_length=120)
+    due = m.DateField()
+    status = m.CharField(max_length=20, choices=choices("Scheduled","In service","Completed","Cancelled"))
+    workshop = m.CharField(max_length=100, blank=True)
+    notes = m.CharField(max_length=200, blank=True)
+
+    def clean(self):
+        if self.vehicle_id and self.status == "In service" and Trip.objects.filter(
+            vehicle_id=self.vehicle_id, status="On road"
+        ).exists():
+            raise ValidationError("Complete the active trip before starting service.")
+
+
+class Rate(m.Model):
+    name = m.CharField(max_length=80, unique=True)
+    base_fare = optional_number()
+    per_km = optional_number()
+    per_minute_waiting = optional_number()
+
+    def __str__(self):
+        return self.name
+
+
+class Ticket(m.Model):
+    subject = m.CharField(max_length=100)
+    priority = m.CharField(max_length=12, choices=choices("Normal","High","Urgent"))
+    status = m.CharField(max_length=16, choices=choices("Open","In progress","Closed"), default="Open")
+    details = m.TextField(max_length=1000)
+    resolution = m.TextField(blank=True, max_length=1000)
+    raised_by = m.CharField(max_length=150, editable=False)
+    date = m.DateField(auto_now_add=True)
+
+    def clean(self):
+        if self.status == "Closed" and not self.resolution.strip():
+            raise ValidationError({"resolution":"Explain how this issue was resolved."})
+
+
+class Posting(m.Model):
+    receipt = m.OneToOneField(Receipt, on_delete=m.PROTECT, null=True)
+    expense = m.OneToOneField(Expense, on_delete=m.PROTECT, null=True)
+    reversal_of = m.OneToOneField("self", on_delete=m.PROTECT, null=True, related_name="reversal")
+    date = m.DateField()
+    reference = m.CharField(max_length=160)
+    debit = m.CharField(max_length=120)
+    credit = m.CharField(max_length=120)
+    amount = m.DecimalField(max_digits=12,decimal_places=2)
+    operator = m.CharField(max_length=150)
+    recorded = m.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        default_permissions = ("view","add")
+        permissions = [("reverse_posting","Reverse posted entries")]
+
+
+class Site(m.Model):
+    name = m.CharField(max_length=80,unique=True)
+    latitude = m.DecimalField(max_digits=9,decimal_places=6)
+    longitude = m.DecimalField(max_digits=9,decimal_places=6)
+    radius_metres = m.PositiveIntegerField(default=100,validators=[MinValueValidator(1)])
+
+    def __str__(self):
+        return self.name
+
+    def clean(self):
+        for key,limit in (("latitude",90),("longitude",180)):
+            value=getattr(self,key)
+            if value is not None and abs(value)>limit:
+                raise ValidationError({key:"Coordinates outside valid range."})
+
+
+class Checkin(m.Model):
+    attendance = m.OneToOneField(Attendance,on_delete=m.PROTECT)
+    site = m.ForeignKey(Site,on_delete=m.PROTECT)
+    distance = m.PositiveIntegerField()
+    recorded_by = m.CharField(max_length=150)
+    arrived = m.DateTimeField(auto_now_add=True)
+    departed = m.DateTimeField(null=True)
+    photo = m.BinaryField(null=True)
+
+    class Meta:
+        permissions = [("view_photo","View private check-in photos")]
+
+
+class Company(m.Model):
+    """Row 1 is the local business. Other rows are independent customer presets."""
+    code = m.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    name = m.CharField(max_length=80, default="Eagle Contractors")
+    product = m.CharField(max_length=40, default="Fleet")
+    address = m.CharField(max_length=200, blank=True)
+    contact = m.CharField(max_length=80, blank=True)
+    gstin = m.CharField("GSTIN", max_length=15, blank=True)
+    theme = m.CharField(max_length=20, choices=choices("Ocean","Indigo","Forest","Amber"), default="Ocean")
+    light_sidebar = m.BooleanField(default=False)
+    dark_mode = m.BooleanField(default=False)
+    logo = m.BinaryField(null=True)
+    favicon = m.BinaryField(null=True)
+    letterhead = m.BinaryField(null=True)
+    plan = m.CharField(max_length=40, default="Office")
+    renewal = m.DateField(null=True, blank=True, help_text="Leave empty for a lifetime plan.")
+    fee = m.DecimalField(max_digits=10, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    billing = m.CharField(max_length=20, choices=choices("One-time","Monthly","Yearly"), default="One-time")
+    finance = m.BooleanField(default=True)
+    hr = m.BooleanField("HR & attendance", default=True)
+    support = m.BooleanField(default=True)
+    updated = m.DateTimeField(auto_now=True)
+
+    @property
+    def overdue(self):
+        return bool(self.renewal and self.renewal < localdate())
+
+
+class Overhead(m.Model):
+    date = m.DateField(default=localdate)
+    category = m.CharField(max_length=32, choices=choices(
+        "Salaries", "Rent", "Utilities", "Interest", "Depreciation", "Tax", "Other"
+    ))
+    description = m.CharField(max_length=150)
+    amount = m.DecimalField(max_digits=12, decimal_places=2,
+                            validators=[MinValueValidator(Decimal("0.01"))])
+    recorded_by = m.CharField(max_length=150, editable=False)
+
+    class Meta:
+        permissions = [("owner_report", "View owner profit and dispatch reports")]

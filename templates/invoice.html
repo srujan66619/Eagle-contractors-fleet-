@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block content %}
+<article>{% include "letterhead.html" %}
+<header><h1>Invoice {{invoice.number}}</h1><button onclick="window.print()">Print / Save PDF</button></header>
+<div class="row">Bill to <strong>{{invoice.client}}</strong></div>
+<div class="row">Due date <strong>{{invoice.due}}</strong></div>
+<div class="row">Total <strong>₹{{invoice.amount}}</strong></div>
+<div class="row">Received <strong>₹{{invoice.received}}</strong></div>
+<div class="row">Balance due <strong>₹{{invoice.balance}}</strong></div>
+</article>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="printonly">{% include "letterhead.html" %}</div>
+<header><div><small>OWNER REPORT · INR</small><h1>Profit & operations</h1></div>
+<button onclick="window.print()">Print / PDF</button></header>
+<form class="search report-filter">{{form.as_p}}<button>View</button><button name="csv">Export CSV</button></form>
+{% if start %}
+<div class="row period"><span>{{start|date:"d M Y"}}{% if start != end %} – {{end|date:"d M Y"}}{% endif %}</span><a href="?period=day">Today</a><a href="?period=month">This month</a></div>
+<section class="owner">
+<div class="result">Estimated net profit<b>₹{{net|floatformat:"2g"}}</b></div>
+<div>Completed fares<b>₹{{revenue|floatformat:"2g"}}</b></div>
+<div>Gross margin<b>₹{{gross|floatformat:"2g"}}</b></div>
+<div>Cash, bank & UPI received<b>₹{{collected|floatformat:"2g"}}</b></div>
+</section>
+<div class="boards">
+<article><h2>How profit was calculated</h2>
+<div class="row">Trip revenue <strong>₹{{revenue}}</strong></div>
+<div class="row">Approved vehicle costs <strong>− ₹{{direct}}</strong></div>
+<div class="row">Overheads <strong>− ₹{{overhead}}</strong></div>
+<div class="row">Estimated net <strong>₹{{net}}</strong></div>
+<p>Fares count on completion date, or trip date if blank. Receipts count on payment date. Invoices are separate and excluded.</p>
+</article>
+<article><h2>Follow-up</h2>
+<div class="row">Still due on these trips <strong>₹{{outstanding}}</strong></div>
+<div class="row">Pending vehicle costs <strong>₹{{pending}}</strong></div>
+<div class="row">Net if all pending costs clear <strong>₹{{after_pending}}</strong></div>
+<p>Missing expenses inflate profit. Record salaries, rent, interest, taxes and depreciation once, on their accounting dates.</p>
+<a href="/overheads/">Review overheads →</a>
+</article>
+</div>
+<article><h2>Cost breakdown</h2>
+{% for entry in breakdown %}<div class="row">Vehicle · {{entry.category}} <strong>₹{{entry.total}}</strong></div>{% empty %}<p>No vehicle costs approved.</p>{% endfor %}
+{% for entry in other %}<div class="row">Office · {{entry.category}} <strong>₹{{entry.total}}</strong></div>{% empty %}<p class="warn">No overheads recorded for this period.</p>{% endfor %}
+</article>
+<article><h2>Drivers · {{completed|length}} completed trip{{completed|length|pluralize}}</h2>
+{% for driver,totals in drivers %}<div class="row"><strong>{{driver}}</strong>{{totals.0}} trip{{totals.0|pluralize}} · {{totals.1}} km <strong>₹{{totals.2}}</strong></div>{% empty %}<p>No completed trips.</p>{% endfor %}</article>
+<article><h2>Completed trips</h2>
+{% for t in completed %}<div class="row"><div><a href="/trips/{{t.pk}}/sheet/">{{t}} · {{t.driver}}</a><br>{{t.earned}} · {{t.vehicle}}<br>{{t.origin}} → {{t.destination}}</div><span>Fare ₹{{t.fare}} · Due ₹{{t.due_now}}</span></div>{% empty %}No results.{% endfor %}</article>
+<article><h2>Open dispatches now · all dates</h2>
+{% for t in open_trips %}<div class="row"><div><a href="/trips/{{t.pk}}/sheet/">{{t.driver}} · {{t.vehicle}}</a><br>{{t.date}} · {{t.origin}} → {{t.destination}}</div><small>{{t.status}}</small></div>{% empty %}No open trips.{% endfor %}</article>
+{% endif %}
+{% endblock %}
