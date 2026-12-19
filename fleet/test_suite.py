@@ -177,3 +177,10 @@ class SuiteTest(TestCase):
         trip.status="Completed"
         trip.save()
         self.assertEqual(self.client.post(path,point).status_code,404)
+
+    def test_vehicle_margin_and_net(self):
+        context=self.client.get("/owner/?period=month").context
+        self.assertEqual(context["bars"][0][1:5],(10000,2500,1500,6000))
+        self.assertEqual(sum(row[1] for row in context["trend"]),context["net"])
+        self.assertEqual(sum(row[4] for row in context["bars"]),context["gross"])
+        self.assertContains(self.client.get("/owner/?csv=1"),"Approved costs,Parts,Margin")

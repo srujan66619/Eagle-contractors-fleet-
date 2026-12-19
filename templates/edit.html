@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block content %}<a href="/{{key}}/">← {{key|title}}</a><h1>{% if pk %}Edit{% else %}Add{% endif %} {{kind|lower}}</h1>
+{% block content %}<a href="/{{key}}/">← {{page_title}}</a><h1>{% if pk %}Edit{% else %}Add{% endif %} {{kind|lower}}</h1>
 <article class="editor {% if key == 'trips' %}wide{% endif %}"><form method="post">{% csrf_token %}
 {% if key == "trips" %}
 {{form.non_field_errors}}

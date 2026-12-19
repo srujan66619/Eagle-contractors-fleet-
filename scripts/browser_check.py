@@ -29,7 +29,11 @@ class UI(StaticLiveServerTestCase):
             page.fill('#id_username','owner')
             page.fill('#id_password',pword)
             page.click('button')
-            page.wait_for_selector('h1:text("Fleet overview")')
+            page.wait_for_selector('h1:text("Welcome, owner")')
+            page.keyboard.press("Control+k")
+            page.fill("#finder input","payslips")
+            page.keyboard.press("Enter")
+            page.wait_for_url("**/payslips/")
             page.goto(base+'/trips/new/')
             page.select_option('#rate','0')
             assert page.input_value('#id_per_km')=='10.00'
@@ -54,6 +58,7 @@ class UI(StaticLiveServerTestCase):
                 page.screenshot(animations="disabled",path=f"{os.getenv('EAGLE_SCREENSHOTS', '/workspace')}/Eagle-{width}.png",full_page=True)
                 if width==390:
                     page.click('#toggleMenu')
+                    page.click('nav summary:text("Finance")')
                     page.click('nav a:text("General ledger")')
                     assert 'ledger' in page.url
             browser.close()

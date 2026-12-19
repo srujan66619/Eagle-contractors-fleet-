@@ -30,7 +30,13 @@ def navigation(request):
                  if key not in disabled and user.has_perms(["fleet.view_"+model for model in models])]
         if visible and slug not in disabled:
             current=request.path.strip("/").split("/")[0]
-            panels.append(dict(slug=slug,title=title,caption=caption,icon=icon,links=visible,
+            panels.append(dict(short={"inventory":"Inventory","finance":"Finance"}.get(slug,title),slug=slug,title=title,caption=caption,icon=icon,links=visible,
                                active=current in [slug]+[key for key,_ in visible]))
     from .models import Trip
-    return {"panels":panels,"sharing":Trip.objects.filter(status="On road",tracker=user).exists()}
+    titles={"":"Overview","branding":"Brand settings","manager":"Approvals","owner":"Owner report",
+            "clients":"Clients & plans","history":"Audit log","routes":"Live routes"}
+    for panel in panels:
+        titles.update(panel["links"])
+        titles[panel["slug"]]=panel["short"]
+    route=request.path.strip("/").split("/")[0]
+    return {"page_title":titles.get(route,route.title()),"panels":panels,"sharing":Trip.objects.filter(status="On road",tracker=user).exists()}

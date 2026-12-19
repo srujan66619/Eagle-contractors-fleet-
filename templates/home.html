@@ -1,36 +1,34 @@
 {% extends 'base.html' %}
 {% block content %}
+<header class="heading"><div><h1>{% if key %}Fleet overview{% else %}Welcome, {{user.first_name|default:user.username}}{% endif %}</h1>
+<p>{{today|date:"l, j F Y"}}{% if practice %} · Sample records{% endif %}</p></div>
+{% if perms.fleet.add_trip %}<a class="btn" href="/trips/new/">＋ New trip</a>{% endif %}</header>
 {% if not key %}
-<div class="welcome"><small>{{brand.name|upper}} &nbsp; / &nbsp; {{today|date:"D, j M Y"|upper}}</small>
-<h1>Welcome, {{user.first_name|default:user.username}}</h1></div>
-<header><h2>Enabled modules</h2><small>{{panels|length}} ACTIVE</small></header>
 <div class="launch">
-{% for panel in panels %}<a href="/{{panel.slug}}/" class="{{panel.slug}}"><i>{% include "icon.html" %}</i><span>Open →</span><h2>{{panel.title}}</h2>{{panel.caption}}</a>{% endfor %}
+{% for panel in panels %}<a href="/{{panel.slug}}/"><i>{% include "icon.html" %}</i><strong>{{panel.short}}</strong><span>{{panel.caption}}</span></a>{% endfor %}
 </div>
-<article class="actions"><h2>Actions needed</h2>
-{% if brand.finance and pending %}<div class="row">{{pending}} pending expense{{pending|pluralize}} <a href="/expenses/?state=Pending">Review →</a></div>{% endif %}
-{% for date,label,url in alerts|slice:":5" %}<div class="row">{{label}}<span>{{date}}</span><a href="{% if 'drivers' in url %}/drivers/{% elif 'maintenance' in url %}/maintenance/{% else %}/documents/{% endif %}">Review →</a></div>{% endfor %}
-{% if not alerts and not pending %}No pending fleet alerts.{% endif %}</article>
 {% else %}{% for panel in panels %}{% if panel.active %}{% include "links.html" %}{% endif %}{% endfor %}{% endif %}
-<header><div><small>OPERATIONS &nbsp; / &nbsp; {{today|date:"D, d M Y"|upper}}</small><h1>Fleet overview</h1></div>{% if perms.fleet.add_trip %}<a class="btn" href="/trips/new/">＋ New trip</a>{% endif %}</header>
+{% if perms.fleet.view_vehicle or perms.fleet.view_trip or brand.finance and perms.fleet.view_expense %}
 <section>
 {% if perms.fleet.view_vehicle %}<a href="/vehicles/">Vehicles<b>{{vehicles}}</b></a>{% endif %}
-{% if perms.fleet.view_trip %}<a href="/trips/?state=On+road">On road<b>{{active|length}}</b></a>{% endif %}
-{% if brand.finance and perms.fleet.view_expense %}<a href="/expenses/">Month costs incl. pending<b>₹{{total|floatformat:"2g"}}</b></a>{% endif %}
+{% if perms.fleet.view_trip %}<a href="/trips/?state=On+road">On the road<b>{{active|length}}</b></a>{% endif %}
+{% if brand.finance and perms.fleet.view_expense %}<a href="/expenses/" title="Includes pending expenses">Month costs incl. pending<b>₹{{total|floatformat:"2g"}}</b></a>{% endif %}
 {% if brand.finance and perms.fleet.view_invoice %}<a href="/invoices/">Invoices outstanding<b>₹{{outstanding|floatformat:"2g"}}</b></a>{% endif %}
 </section>
+{% endif %}
+<div class="boards dispatch">
 {% if perms.fleet.view_trip %}
 <article><header><h2>Dispatch board</h2><a href="/trips/">All trips →</a></header>
-{% for t in active %}<div class="row"><a href="/trips/{{t.pk}}/sheet/">{{t.vehicle}}</a><span>{{t.origin}} → {{t.destination}}</span>{{t.driver}} <small>ON ROAD</small></div>{% empty %}<p>No active trips. Add vehicles and drivers before dispatch.</p>{% endfor %}
-{% for t in upcoming %}<div class="row"><a href="/trips/{{t.pk}}/sheet/">{{t.vehicle}}</a>{{t.origin}} → {{t.destination}} <span>{{t.date}} {{t.scheduled_time|default:""}}</span><small>SCHEDULED</small></div>{% endfor %}</article>
+{% for t in active %}{% include "dispatch.html" %}{% endfor %}
+{% for t in upcoming %}{% include "dispatch.html" %}{% endfor %}
+{% if not active and not upcoming %}<p>No trips on the road or scheduled.</p>{% endif %}</article>
 {% endif %}
-<div class="boards">
-<article><h2>Due in 30 days & overdue · {{alerts|length}}</h2>
-{% for date,label,url in alerts %}<div class="row">{{label}}<span class="{% if date < today %}warn{% endif %}">{{date|date:"d M Y"}} {% if date < today %} · Overdue{% endif %}</span></div>{% empty %}<p>No upcoming renewals or service dates recorded.</p>{% endfor %}</article>
-{% if brand.hr and perms.fleet.view_attendance %}<article><header><h2>Today's shifts</h2><a href="/attendance/">Attendance →</a></header>
-{% for shift in shifts %}<div class="row">{{shift.status}}<strong>{{shift.count}}</strong></div>{% empty %}<p>No shifts recorded today.</p>{% endfor %}
-{% if perms.fleet.view_checkin %}<a href="/checkins/">Site check-in →</a>{% endif %}</article>{% endif %}
+{% if perms.fleet.view_document or perms.fleet.view_driver or perms.fleet.view_maintenance or brand.finance and perms.fleet.view_expense %}
+<article><header><h2>Needs attention</h2></header>
+{% if brand.finance and pending %}<div class="row"><strong>{{pending}} pending expense{{pending|pluralize}}</strong><a href="{% if perms.fleet.review_expense %}/manager/{% else %}/expenses/?state=Pending{% endif %}">Review →</a></div>{% endif %}
+{% for date,label,url in alerts %}<div class="row"><strong>{{label}}</strong><span class="{% if date < today %}warn{% endif %}">{{date|date:"j M Y"}}{% if date < today %} · Overdue{% endif %}</span></div>{% endfor %}
+{% if not alerts and not pending %}<p>All caught up. No upcoming renewals or service due within 30 days.</p>{% endif %}</article>{% endif %}
+{% if key and brand.hr and perms.fleet.view_attendance %}<article><header><h2>Today's shifts</h2><a href="/attendance/">Attendance →</a></header>
+{% for shift in shifts %}<div class="row">{{shift.status}}<strong>{{shift.count}}</strong></div>{% empty %}<p>No shifts recorded today.</p>{% endfor %}</article>{% endif %}
 </div>
-{% if brand.finance and perms.fleet.view_expense and perms.fleet.review_expense %}<article><header><h2>Expenses awaiting review · {{pending}}</h2><a href="/manager/">Review →</a></header></article>{% endif %}
-<script>setTimeout(()=>{if(!document.querySelector('nav.open')&&!document.hidden)location.reload()},30000)</script>
 {% endblock %}

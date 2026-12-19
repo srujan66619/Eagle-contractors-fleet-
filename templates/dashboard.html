@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<a href="/?overview=1">← Global dashboard</a>
+<a href="/?overview=1">← Overview</a>
 <header><h1>{{panel.title}}</h1>
 {% if key == "finance" and perms.fleet.add_transaction and perms.fleet.add_posting %}<a class="btn" href="/transactions/new/">＋ Manual entry</a>
 {% elif key == "inventory" and perms.fleet.add_movement %}<a class="btn" href="/movements/new/">＋ Receive or issue</a>

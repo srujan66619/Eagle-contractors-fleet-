@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block content %}
 <div class="printonly">{% include "letterhead.html" %}</div>
-<header><div><small>OWNER REPORT · INR</small><h1>Profit & operations</h1></div>
+<header><div><h1>Profit & operations</h1></div>
 <button onclick="window.print()">Print / PDF</button></header>
 <form class="search report-filter">{{form.as_p}}<button>View</button><button name="csv">Export CSV</button></form>
 {% if start %}
@@ -12,6 +12,19 @@
 <div>Gross margin<b>₹{{gross|floatformat:"2g"}}</b></div>
 <div>Trip payments received<b>₹{{collected|floatformat:"2g"}}</b></div>
 </section>
+<div class="boards">
+<article><header><h2>Vehicle margins</h2><a href="/performance/">Performance →</a></header>
+{% for name,fare,expense,parts,margin,width in bars %}
+<div class="metric"><strong>{{name}}</strong><span class="{% if margin < 0 %}warn{% endif %}">₹{{margin|floatformat:"2g"}}</span>
+<meter min="0" max="100" value="{{width}}" aria-label="{{name}} relative margin" class="{% if margin < 0 %}loss{% endif %}"></meter>
+<p>Fares ₹{{fare|floatformat:"2g"}} · Vehicle costs ₹{{expense|floatformat:"2g"}} · Parts ₹{{parts|floatformat:"2g"}}</p></div>
+{% empty %}<p>No fares or vehicle costs in this period.</p>{% endfor %}
+</article>
+<article><header><h2>Daily net profit</h2>{% if start == end %}<a href="?period=month&date={{start|date:'Y-m-d'}}">View month →</a>{% endif %}</header>
+{% for date,value,width in trend %}<div class="metric"><a href="?period=day&date={{date|date:'Y-m-d'}}">{{date|date:"D, j M"}}</a><strong class="{% if value < 0 %}warn{% endif %}">₹{{value|floatformat:"2g"}}</strong>
+<meter min="0" max="100" value="{{width}}" aria-label="{{date}} relative net" class="{% if value < 0 %}loss{% endif %}"></meter></div>
+{% empty %}<p>No activity for the selected dates.</p>{% endfor %}
+<p>Active days only. Includes payroll, overheads and manual entries.</p></article></div>
 <div class="boards">
 <article><h2>How profit was calculated</h2>
 <div class="row">Trip revenue <strong>₹{{revenue}}</strong></div>
@@ -28,7 +41,7 @@
 <div class="row">Still due on these trips <strong>₹{{outstanding}}</strong></div>
 <div class="row">Pending vehicle costs <strong>₹{{pending}}</strong></div>
 <div class="row">Net if all pending costs clear <strong>₹{{after_pending}}</strong></div>
-<p>Missing expenses inflate profit. Record salaries, rent, interest, taxes and depreciation once, on their accounting dates.</p>
+<p>Missing expenses inflate profit. Paid payroll and issued parts count automatically. Avoid entering them again as overheads.</p>
 <a href="/overheads/">Review overheads →</a>
 </article>
 </div>

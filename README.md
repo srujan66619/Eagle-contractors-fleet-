@@ -1,22 +1,24 @@
-# Eagle Contractors Fleet · Business Suite V8
+# Eagle Contractors Fleet · Business Suite V9
 
 Manage trips, staff, stock and payments in one workspace. Owners can review daily and monthly profit estimates while dispatchers, HR staff and accountants work with separate logins.
 
-**[Download the Windows demo and office ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/fleet-v8/downloads/Eagle-Suite-v8.zip)** · [Roman Telugu setup guide](START-HERE.txt) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/fleet-v8/downloads/Eagle-Web-v8.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
+**[Download the Windows demo and office ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/fleet-v9/downloads/Eagle-Suite-v9.zip)** · [Roman Telugu setup guide](START-HERE.txt) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/fleet-v9/downloads/Eagle-Web-v9.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
 
 ## Try the Windows demo
 
 1. Install [Python 3.12 for Windows](https://www.python.org/downloads/windows/) and select **Add Python to PATH**.
-2. Download **Eagle-Suite-v8.zip** above. If the download does not start, [open the file on GitHub](downloads/Eagle-Suite-v8.zip) and click **Download raw file**.
+2. Download **Eagle-Suite-v9.zip** above. If the download does not start, [open the file on GitHub](downloads/Eagle-Suite-v9.zip) and click **Download raw file**.
 3. Right-click the ZIP, choose **Extract All**, then double-click **Try-Demo.cmd** in the extracted folder.
 4. Create a practice username and password. The password stays hidden while you type. Keep the command window open.
-5. Open [the demo on this computer](http://127.0.0.1:8769/) if the browser does not start automatically. Look for **PRACTICE ONLY**.
+5. Open [the demo on this computer](http://127.0.0.1:8770/) if the browser does not start automatically. Look for **PRACTICE ONLY**.
 
 **First test** — Open **Owner report** on the day you first start the demo. The sample trip earns ₹10,000. Fuel costs ₹2,500 and rent costs ₹1,000. The sample rental income and parts issue offset each other. Estimated net starts at **₹6,500**. Approve the pending ₹500 toll in **Approvals**, then refresh the report. The estimate should fall to **₹6,000**.
 
-> If you used GitHub’s **Code → Download ZIP**, extract that archive first. Inside `downloads`, extract `Eagle-Suite-v8.zip` to get the bundled Windows dependencies.
+> If you used GitHub’s **Code → Download ZIP**, extract that archive first. Inside `downloads`, extract `Eagle-Suite-v9.zip` to get the bundled Windows dependencies.
 
 ## Explore the four modules
+
+Use **Ctrl K** or **⌘ K** to find a page. On a phone, tap the sidebar icon and choose **Find a page**. Owner report shows vehicle margins before overheads and daily net profit for the selected period.
 
 | Module | What your team can do |
 | --- | --- |
@@ -25,9 +27,11 @@ Manage trips, staff, stock and payments in one workspace. Owners can review dail
 | Inventory Management | Receive purchases, issue parts to vehicles, track warehouse stock and review reorder alerts. |
 | Simple Finance Operations | Record payments, approve expenses, post journals, compare account balances and export client margins. |
 
-[![V8 profit and party report with sample data](downloads/suite8analysis1366.png)](downloads/suite8analysis1366.png)
+[![V9 workspace overview with sample data](downloads/suite91366.png)](downloads/suite91366.png)
 
-[HRM dashboard](downloads/suite8hrm1366.png) · [Payslips](downloads/suite8payslips1366.png) · [Finance dashboard](downloads/suite8finance1366.png)
+[Mobile overview](downloads/suite9390.png) · [Owner report](downloads/owner9.png) · [Fleet](downloads/suite9fleet1366.png) · [Inventory](downloads/suite9inventory1366.png)
+
+[HRM dashboard](downloads/suite9hrm1366.png) · [Payslips](downloads/suite9payslips1366.png) · [Finance dashboard](downloads/suite9finance1366.png)
 
 ## Choose where to keep business records
 
@@ -45,7 +49,7 @@ Office and web installations do **not** sync. Choose one for live records. Befor
 
 ## Deployment and administration
 
-V8 is a pilot build. Shared access requires a server, DNS and HTTPS. The [deployment guide](LAUNCH.md) covers Docker Compose, Caddy, daily snapshots, restore checks and staff roles. Validate the deployment and backup recovery before entering live data.
+V9 is a pilot build. Shared access requires a server, DNS and HTTPS. The [deployment guide](LAUNCH.md) covers Docker Compose, Caddy, daily snapshots, restore checks and staff roles. Validate the deployment and backup recovery before entering live data.
 
 For a separate client installation, review the [seller guide](SELLER.txt) and [client instructions](CLIENT.txt). Keep the seller package, credentials, database files and backups private.
 
