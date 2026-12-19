@@ -191,3 +191,54 @@ class SuiteTest(TestCase):
         self.assertEqual(self.client.get("/?days=14").context["activity"]["total"],24)
         self.client.force_login(User.objects.create_user("restricted"))
         self.assertNotContains(self.client.get("/"),"Trip activity")
+
+    def test_entry_sections_cover_every_field(self):
+        from .entry import GROUPS
+        from .views import modules
+        for key, model in modules.items():
+            if model in GROUPS:
+                page=self.client.get(f"/{key}/new/")
+                form=page.context["form"]
+                for name in form.fields:
+                    self.assertContains(page, f'name="{name}"', count=1)
+
+    def test_live_trip_and_service_prices(self):
+        from .models import Trip, Driver, AdditionalService
+        self.assertContains(self.client.get("/fleet/"), '/services/')
+        self.assertEqual(self.client.post("/services/new/",dict(name="Escort",charges="55",active="on")).status_code,302)
+        self.assertContains(self.client.get("/trips/new/"), 'data-name="Escort"')
+        data=dict(vehicle=Vehicle.objects.first().pk,driver=Driver.objects.first().pk,
+                  status="Scheduled",date=localdate(),origin="East",destination="West",
+                  patient_name="Example Patient",patient_phone="0000000000",purpose="Camp",
+                  reference_type="Hospital",reference="Test Clinic",services="Escort",
+                  service_charges=55,base_fare=245)
+        self.assertEqual(self.client.post("/trips/new/",data).status_code,302)
+        trip=Trip.objects.latest("pk")
+        AdditionalService.objects.filter(name="Escort").update(active=False,charges=100)
+        self.assertNotContains(self.client.get("/trips/new/"), 'data-name="Escort"')
+        self.assertEqual(trip.fare,300)
+        self.assertContains(self.client.get(f"/trips/{trip.pk}/"),"Example Patient")
+        self.assertNotContains(self.client.get("/trips/?csv=1"), "Example Patient")
+        trip.fare_override=90
+        self.assertEqual(trip.fare,90)
+
+    def test_profile_and_service_records(self):
+        from .models import Employee, Department, Expense, Maintenance
+        data=dict(code="NEW",name="Example",joined=localdate(),department=Department.objects.first().pk,
+                  designation="Driver",shift="Day",blood_group="AB+",manager="Manager A",
+                  emergency_relation="Parent",previous_company="Example Co",aadhaar_last4="0123")
+        self.assertEqual(self.client.post("/employees/new/",data).status_code,302)
+        self.assertContains(self.client.get(f"/employees/{Employee.objects.get(code='NEW').pk}/"),"Example Co")
+        self.assertNotContains(self.client.get("/employees/?csv=1"),"0123")
+        v=Vehicle.objects.first().pk
+        job=dict(vehicle=v,due=localdate(),work="Oil",status="Scheduled",current_odometer=510,next_due_odometer=500)
+        self.assertContains(self.client.post("/maintenance/new/",job),"below the current")
+        job["next_due_odometer"]=1000
+        self.assertEqual(self.client.post("/maintenance/new/",job).status_code,302)
+        self.assertEqual(Maintenance.objects.latest("pk").next_due_odometer,1000)
+        expense=dict(vehicle=v,date=localdate(),category="Fuel",description="Diesel",reference="EX-11",amount=40,odometer=520)
+        self.assertEqual(self.client.post("/expenses/new/",expense).status_code,302)
+        self.assertEqual(Expense.objects.get(reference="EX-11").odometer,520)
+        entry=dict(reference="TEST-11",date=localdate(),kind="Revenue",head="Rental",account="Bank",amount=50,description="Depot rental")
+        self.assertEqual(self.client.post("/transactions/new/",entry).status_code,302)
+        self.assertContains(self.client.get("/transactions/"),"Depot rental")

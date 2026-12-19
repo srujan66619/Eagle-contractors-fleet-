@@ -18,6 +18,7 @@ class UI(StaticLiveServerTestCase):
         Trip.objects.create(vehicle=v,driver=d,origin="Hyderabad",destination="Vijayawada",status="On road")
         Maintenance.objects.create(vehicle=v,work="Oil change",due=localdate(),status="Scheduled")
         Rate.objects.create(name="Local",base_fare=500,per_km=10)
+        AdditionalService.objects.create(name="Parking",charges=55)
         site=Site.objects.create(name="Office",latitude=17,longitude=78)
         Expense.objects.create(vehicle=v,category="Toll",review="Approved",amount=300)
         with sync_playwright() as p:
@@ -44,6 +45,11 @@ class UI(StaticLiveServerTestCase):
             page.goto(base+'/trips/new/')
             page.select_option('#rate','0')
             assert page.input_value('#id_per_km')=='10.00'
+            page.click("button.service-choice")
+            assert page.input_value("#id_services")=="Parking"
+            assert "555.00" in page.inner_text("#preview")
+            page.fill("#id_fare_override","420")
+            assert "420.00" in page.inner_text("#preview")
             page.goto(base+'/checkins/')
             for field,obj in [('driver',d),('site',site)]:
                 page.select_option('#id_'+field,str(obj.pk))

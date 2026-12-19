@@ -9,6 +9,7 @@ class Vehicle(m.Model):
     active = m.BooleanField(default=True)
     registration=m.CharField(max_length=24,unique=True)
     model=m.CharField(max_length=80)
+    vehicle_type = m.CharField(max_length=100, blank=True)
     def clean(self):
         self.registration=''.join(self.registration.upper().split())
     def __str__(self): return self.registration
@@ -43,6 +44,16 @@ class Trip(m.Model):
     scheduled_time = m.TimeField(null=True, blank=True)
     emergency = m.BooleanField(default=False)
     services = m.CharField(max_length=200, blank=True)
+    pickup_reference = m.CharField(max_length=100, blank=True)
+    drop_reference = m.CharField(max_length=100, blank=True)
+    patient_name = m.CharField(max_length=100, blank=True)
+    patient_phone = m.CharField(max_length=100, blank=True)
+    patient_email = m.EmailField(blank=True)
+    reference_type = m.CharField(max_length=100, blank=True)
+    reference = m.CharField(max_length=100, blank=True)
+    notes = m.CharField(max_length=100, blank=True)
+    service_charges = optional_number()
+    purpose = m.CharField(max_length=20, blank=True, choices=choices("Patient","Body","Camp"))
     start_km = optional_number()
     end_km = optional_number()
     manual_distance = optional_number()
@@ -66,7 +77,7 @@ class Trip(m.Model):
     def fare(self):
         if self.fare_override is not None:
             return self.fare_override
-        amount = ((self.base_fare or 0) + (self.distance or 0)*(self.per_km or 0)
+        amount = ((self.service_charges or 0) + (self.base_fare or 0) + (self.distance or 0)*(self.per_km or 0)
                   + (self.waiting_minutes or 0)*(self.per_minute_waiting or 0))
         return Decimal(amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
@@ -109,6 +120,9 @@ class Expense(m.Model):
         if self.trip_id and self.vehicle_id and self.trip.vehicle_id != self.vehicle_id:
             raise ValidationError({"trip":"Select a trip for this vehicle."})
 
+    odometer = optional_number()
+    description = m.CharField(max_length=100, blank=True)
+    reference = m.CharField(max_length=100, blank=True)
     review=m.CharField(max_length=16,choices=choices("Pending","Approved","Rejected"),default="Pending",editable=False)
     reviewer=m.CharField(max_length=150,blank=True,editable=False)
     class Meta:
@@ -167,17 +181,41 @@ class Maintenance(m.Model):
     work = m.CharField(max_length=120)
     due = m.DateField()
     status = m.CharField(max_length=20, choices=choices("Scheduled","In service","Completed","Cancelled"))
+    current_odometer = optional_number()
+    next_due_date = m.DateField(null=True, blank=True)
+    next_due_odometer = optional_number()
     workshop = m.CharField(max_length=100, blank=True)
     notes = m.CharField(max_length=200, blank=True)
 
     def clean(self):
+        if self.due and self.next_due_date and self.next_due_date < self.due:
+            raise ValidationError({"next_due_date":"Choose a date on or after the service."})
+        if self.current_odometer is not None and self.next_due_odometer is not None and self.next_due_odometer < self.current_odometer:
+            raise ValidationError({"next_due_odometer":"Cannot be below the current reading."})
         if self.vehicle_id and self.status == "In service" and Trip.objects.filter(
             vehicle_id=self.vehicle_id, status="On road"
         ).exists():
             raise ValidationError("Complete the active trip before starting service.")
 
 
+class AdditionalService(m.Model):
+    name = m.CharField("Service name", max_length=80, unique=True)
+    charges = m.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(0)])
+    active = m.BooleanField(default=True)
+
+    def __str__(self):
+        return self.name
+
+
 class Rate(m.Model):
+    vehicle_type = m.CharField(max_length=80, blank=True)
+    active = m.BooleanField(default=True)
+    is_default = m.BooleanField(default=False)
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["vehicle_type"], condition=m.Q(is_default=True,active=True),
+            name="default_vehicle_rate", violation_error_message="An active default already exists for this vehicle type.")]
+
     name = m.CharField(max_length=80, unique=True)
     base_fare = optional_number()
     per_km = optional_number()
@@ -309,6 +347,39 @@ class Employee(m.Model):
     emergency_contact = m.CharField(max_length=80,blank=True)
     location = m.CharField(max_length=80,blank=True)
     grade = m.CharField(max_length=30,blank=True)
+    date_of_birth = m.DateField(null=True, blank=True)
+    gender = m.CharField(max_length=100, blank=True)
+    marital_status = m.CharField(max_length=100, blank=True)
+    spouse_name = m.CharField(max_length=100, blank=True)
+    blood_group = m.CharField(max_length=100, blank=True)
+    father_name = m.CharField(max_length=100, blank=True)
+    mother_name = m.CharField(max_length=100, blank=True)
+    personal_phone = m.CharField(max_length=100, blank=True)
+    personal_email = m.EmailField(blank=True)
+    emergency_phone = m.CharField(max_length=100, blank=True)
+    emergency_relation = m.CharField(max_length=100, blank=True)
+    manager = m.CharField(max_length=100, blank=True)
+    cost_center = m.CharField(max_length=100, blank=True)
+    effective_from = m.DateField(null=True, blank=True)
+    previous_company = m.CharField(max_length=100, blank=True)
+    previous_job_title = m.CharField(max_length=100, blank=True)
+    employment_type = m.CharField(max_length=100, blank=True)
+    previous_location = m.CharField(max_length=100, blank=True)
+    from_date = m.DateField(null=True, blank=True)
+    to_date = m.DateField(null=True, blank=True)
+    documents = m.CharField(max_length=100, blank=True)
+    verification = m.CharField(max_length=100, blank=True)
+    aadhaar_last4 = m.CharField("Aadhaar last 4 digits", max_length=4, blank=True)
+    pan_last4 = m.CharField("PAN last 4 characters", max_length=4, blank=True)
+
+    def clean(self):
+        if self.from_date and self.to_date and self.from_date > self.to_date:
+            raise ValidationError({"to_date":"Employment cannot end before it starts."})
+        if self.aadhaar_last4 and (len(self.aadhaar_last4)!=4 or not self.aadhaar_last4.isdigit()):
+            raise ValidationError({"aadhaar_last4":"Use only the last four digits."})
+        if self.pan_last4 and (len(self.pan_last4)!=4 or not self.pan_last4.isalnum()):
+            raise ValidationError({"pan_last4":"Use only the last four characters."})
+
     previous_employment = m.CharField(max_length=180,blank=True)
     salary_plan = m.ForeignKey("SalaryPlan",blank=True,null=True,on_delete=m.PROTECT)
     leave_policy = m.ForeignKey("LeavePolicy",blank=True,null=True,on_delete=m.PROTECT)
@@ -466,6 +537,7 @@ class Movement(m.Model):
 
 
 class Transaction(m.Model):
+    description = m.CharField(max_length=240, blank=True)
     reference = m.CharField(max_length=60, unique=True)
     date = m.DateField(default=localdate)
     kind = m.CharField(max_length=12, choices=options("Revenue","Expense"))
@@ -528,6 +600,8 @@ class LeavePolicy(NamedRecord):
 
 
 class Account(NamedRecord):
+    category = m.CharField(max_length=60, blank=True)
+    description = m.CharField(max_length=240, blank=True)
     code = m.CharField(max_length=20, unique=True)
     kind = m.CharField(max_length=10, choices=options("Revenue","Expense"))
     active = m.BooleanField(default=True)

@@ -1,4 +1,3 @@
-<div class="shortcuts">
-{% for path,label in panel.links %}{% if forloop.counter <= 4 %}<a href="/{{path}}/">{{label}}</a>{% endif %}{% endfor %}
-{% if panel.links|length > 4 %}<details><summary>More tools</summary><div>{% for path,label in panel.links|slice:"4:" %}<a href="/{{path}}/">{{label}}</a>{% endfor %}</div></details>{% endif %}
+<div class="shortcuts" aria-label="{{panel.title}} tools">
+{% for path,label in panel.links %}<a href="/{{path}}/">{{label}}</a>{% endfor %}
 </div>

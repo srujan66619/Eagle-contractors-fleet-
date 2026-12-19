@@ -1,15 +1,23 @@
 {% extends 'base.html' %}
 {% block content %}<a href="/{{key}}/">← {{page_title}}</a><h1>{% if pk %}Edit{% else %}Add{% endif %} {{kind|lower}}</h1>
-<article class="editor {% if key == 'trips' %}wide{% endif %}"><form method="post">{% csrf_token %}
-{% if key == "trips" %}
+<article class="editor {% if sections %}wide{% endif %}"><form method="post">{% csrf_token %}
+{% if sections %}
 {{form.non_field_errors}}
-{% if rates %}{{rates|json_script:"cards"}}<label>Copy prices from rate card<select id="rate"><option value="">Manual prices</option>{% for rate in rates %}<option value="{{forloop.counter0}}">{{rate.name}}</option>{% endfor %}</select></label>{% endif %}
+{% if key == "transactions" %}<p>Use only for separate income and costs. Do not repeat trips, overheads, payroll or stock here.</p>{% endif %}
 <div class="trip-form">
-{% for field in form %}
-{% if field.name == "vehicle" %}<h2>Dispatch</h2>{% elif field.name == "start_km" %}<h2>Distance & waiting</h2><small>Manual distance takes priority over odometer readings.</small>{% elif field.name == "base_fare" %}<h2>Pricing · INR</h2><small>Fare override replaces the calculated total.</small>{% endif %}
-<div>{{field.label_tag}}{{field}}{{field.errors}}</div>
+{% for title, fields in sections %}
+<h2>{{title}}</h2>
+{% if title == "Additional services" and extras %}
+<small>Select a service to copy its name and charge. Edit the totals below as needed.</small>
+<div style="grid-column:1/-1">{% for extra in extras %}<button type="button" class="service-choice" data-name="{{extra.name}}" data-price="{{extra.charges}}">+ {{extra.name}} · ₹{{extra.charges}}</button> {% endfor %}</div>
+{% elif title == "Distance & waiting" %}<small>Manual distance takes priority over odometer readings.</small>
+{% elif title == "Pricing · INR" %}<small>Fare override replaces the calculated total including services.</small>
+{% if rates %}{{rates|json_script:"cards"}}<label>Copy prices from rate card<select id="rate"><option value="">Manual prices</option>{% for rate in rates %}<option value="{{forloop.counter0}}">{{rate.name}} {{rate.vehicle_type}}{% if rate.is_default %} · Default{% endif %}</option>{% endfor %}</select></label>{% endif %}
+{% endif %}
+{% for field in fields %}<div>{{field.label_tag}}{{field}}{{field.errors}}{% if field.help_text %}<small>{{field.help_text}}</small>{% endif %}</div>{% endfor %}
 {% endfor %}
 </div>
+{% if key == "trips" %}
 <p><output id="preview"></output></p>
 <script>
 const form=document.querySelector('.editor form');
@@ -17,12 +25,22 @@ function estimate(){
  const value=name=>Number(form.elements[name].value);
  const filled=name=>form.elements[name].value!=='';
  const km=filled('manual_distance')?value('manual_distance'):filled('end_km')&&filled('start_km')?value('end_km')-value('start_km'):null;
- const fare=filled('fare_override')?value('fare_override'):value('base_fare')+km*value('per_km')+value('waiting_minutes')*value('per_minute_waiting');
+ const fare=filled('fare_override')?value('fare_override'):value('service_charges')+value('base_fare')+km*value('per_km')+value('waiting_minutes')*value('per_minute_waiting');
  document.querySelector('#preview').textContent=km<0?'Check odometer readings':(km===null?'Distance pending':km.toFixed(2)+' km')+' · Estimated fare ₹'+fare.toFixed(2);
 }
 document.querySelector('#rate')?.addEventListener('change',event=>{if(event.target.value==='')return;const rate=JSON.parse(document.querySelector('#cards').textContent)[event.target.value];for(const field of ['base_fare','per_km','per_minute_waiting'])form.elements[field].value=rate[field]??'';form.elements.fare_override.value='';estimate()});
-form.addEventListener('input',estimate);estimate();
-</script>
-{% else %}{% if key == "payroll" %}<p>Paid locks the record and posts net pay to Bank today. Do not repeat as an overhead.</p>{% elif key == "movements" %}<p>Receipts debit inventory and credit Bank. Issues expense weighted cost. Entries lock on save.</p>{% elif key == "transactions" %}<p>Use only for separate income and costs. Do not repeat trips, overheads, payroll or stock here.</p>{% endif %}{{form.as_p}}{% endif %}
+for(const button of document.querySelectorAll('.service-choice')){
+ button.onclick=()=>{
+  const names=form.elements.services, charges=form.elements.service_charges;
+  const next=[names.value.trim(),button.dataset.name].filter(Boolean).join(', ');
+  if(next.length>names.maxLength){alert('Service names exceed the field limit.');return}
+  names.value=next;
+  charges.value=(Number(charges.value)+Number(button.dataset.price)).toFixed(2);
+  estimate();
+ };
+}
+form.addEventListener('input' ,estimate);estimate();
+</script>{% endif %}
+{% else %}{% if key == "payroll" %}<p>Paid locks the record and posts net pay to Bank today. Do not repeat as an overhead.</p>{% elif key == "movements" %}<p>Receipts debit inventory and credit Bank. Issues expense weighted cost. Entries lock on save.</p>{% endif %}{{form.as_p}}{% endif %}
 {% include "formextras.html" %}
 <button>Save {{kind|lower}}</button></form></article>{% endblock %}

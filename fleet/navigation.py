@@ -5,7 +5,7 @@ def navigation(request):
     groups = {
         "Fleet":[("parties","Party masters","party"),("routes","Live routes","trackpoint","trip"),("tickets","Support","ticket"),("trips","Trips","trip"),("vehicles","Vehicles","vehicle"),
                       ("drivers","Drivers","driver"),("maintenance","Maintenance","maintenance"),
-                      ("documents","Documents","document"),("rates","Rate cards","rate")],
+                      ("documents","Documents","document"),("rates","Rate cards","rate"),("services","Trip additional services","additionalservice"),("expenses","Vehicle expenses","expense")],
         "HRM":[("salaries","Salary structures","salaryplan"),("policies","Leave policies","leavepolicy"),("holidays","Holidays","holiday"),("payslips","Payslips","payroll"),("departments","Departments","department"),("employees","Employees","employee"),
                ("timesheets","Timesheets","timesheet"),("calendar","Monthly calendar","employee","timesheet","leave"),("leaves","Leave requests","leave"),
                ("payroll","Payroll","payroll"),("attendance","Driver attendance","attendance"),

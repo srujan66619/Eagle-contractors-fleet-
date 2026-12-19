@@ -10,14 +10,14 @@ from django.shortcuts import render,redirect,get_object_or_404
 from django.utils.timezone import localdate
 from .models import Vehicle,Driver,Trip,Expense,Document,Invoice,Receipt,Attendance
 
-from .models import Maintenance, Rate, Ticket, Site, Checkin, Overhead
+from .models import AdditionalService, Maintenance, Rate, Ticket, Site, Checkin, Overhead
 
 modules={"vehicles":Vehicle,"drivers":Driver,"trips":Trip,"expenses":Expense,"documents":Document,"invoices":Invoice,"receipts":Receipt,"attendance":Attendance,"maintenance":Maintenance,"rates":Rate,"tickets":Ticket,"sites":Site,"overheads":Overhead}
 
 from .models import Department, Employee, Timesheet, Leave, Payroll, Warehouse, Supplier, Item, Movement, Transaction, Posting
 
 from .models import Party, SalaryPlan, Holiday, LeavePolicy, Account
-modules.update(parties=Party, salaries=SalaryPlan, holidays=Holiday, policies=LeavePolicy, accounts=Account)
+modules.update(services=AdditionalService, parties=Party, salaries=SalaryPlan, holidays=Holiday, policies=LeavePolicy, accounts=Account)
 modules.update(departments=Department, employees=Employee, timesheets=Timesheet,
                leaves=Leave, payroll=Payroll, warehouses=Warehouse, suppliers=Supplier,
                items=Item, movements=Movement, transactions=Transaction)
@@ -87,6 +87,10 @@ class Period(forms.Form):
 def records(request,key):
     model=access(request,key)
     fields=[f.name for f in model._meta.fields if not f.primary_key]
+    if model is Employee:
+        fields = ["code","name","department","designation","location","shift","joined","active"]
+    if model is Trip:
+        fields = [f for f in fields if f not in ("patient_name","patient_phone","patient_email","notes","reference","pickup_reference","drop_reference","purpose")]
     if model is Item: fields.append("available")
     if model is Payroll: fields.append("net")
     if model is Transaction:
@@ -102,7 +106,7 @@ def records(request,key):
         fields.append("posting_status")
     options=[]
     state=request.GET.get("state","")
-    if model in (Vehicle,Driver):
+    if model in (Vehicle,Driver,AdditionalService,Rate,Party,Account):
         options=["Active","Inactive"]
         if state in options:
             items=items.filter(active=state=="Active")
@@ -145,7 +149,7 @@ def records(request,key):
         for _,row in rows:
             writer.writerow(["'"+v if v.lstrip().startswith(("=","+","-","@")) else v for v in row])
         return response
-    return render(request,"list.html",dict(nav=modules,key=key,fields=fields,rows=rows,q=query,period=period,state=state,options=options,
+    return render(request,"list.html",dict(nav=modules,key=key,record_name=model._meta.verbose_name,fields=fields,rows=rows,q=query,period=period,state=state,options=options,
         add=request.user.has_perm("fleet.add_"+model._meta.model_name),
         edit=model not in locked and request.user.has_perm("fleet.change_"+model._meta.model_name)))
 
@@ -161,8 +165,10 @@ def editor(request,key,pk=None):
         return HttpResponse("Posted expense locked. Reverse it from Ledger before entering a replacement.",status=409)
     if model is Attendance and obj and hasattr(obj,"checkin"):
         return HttpResponse("Location check-ins cannot be edited.",status=409)
-    Form=forms.modelform_factory(model,fields="__all__",widgets={k:forms.DateInput(format="%Y-%m-%d",attrs={"type":"date"}) for k in ("date","expiry","due","completed_on","joined","until")})
+    Form=forms.modelform_factory(model,fields="__all__",widgets={k:forms.DateInput(format="%Y-%m-%d",attrs={"type":"date"}) for k in ("date","expiry","due","completed_on","joined","until","next_due_date","date_of_birth","effective_from","from_date","to_date")})
     form=Form(request.POST if request.method=="POST" else None,instance=obj)
+    from .entry import configure
+    sections = configure(form, model)
     if model in (Receipt,Expense) and not pk and request.GET.get("trip","").isdigit() and request.user.has_perm("fleet.view_trip"):
         trip=get_object_or_404(Trip,pk=request.GET["trip"])
         form.initial.update(trip=trip.pk,vehicle=trip.vehicle_id)
@@ -178,7 +184,7 @@ def editor(request,key,pk=None):
         form.fields["head"].widget.attrs["list"]="account-list"
     rates=[]
     if model is Trip and request.user.has_perm("fleet.view_rate"):
-        rates=list(Rate.objects.values("name","base_fare","per_km","per_minute_waiting"))
+        rates=list(Rate.objects.filter(active=True).order_by("-is_default","name").values("name","vehicle_type","is_default","base_fare","per_km","per_minute_waiting"))
     if form.is_valid():
         try:
             with transaction.atomic():
@@ -215,7 +221,8 @@ def editor(request,key,pk=None):
             if model in (Expense,Receipt) and form.instance.trip_id and request.user.has_perm("fleet.view_trip"):
                 return redirect(f"/trips/{form.instance.trip_id}/sheet/")
             return redirect(f"/{key}/")
-    return render(request,"edit.html",dict(nav=modules,key=key,form=form,pk=pk,rates=rates,kind=model.__name__,
+    return render(request,"edit.html",dict(nav=modules,key=key,form=form,pk=pk,rates=rates,kind=model._meta.verbose_name, sections=sections,
+        extras=AdditionalService.objects.filter(active=True) if model is Trip else [],
         parties=Party.objects.filter(active=True) if request.user.has_perm("fleet.view_party") else [],
         accounts=Account.objects.filter(active=True) if model is Transaction else [],
         plans=list(Employee.objects.filter(salary_plan__isnull=False).values("id","salary_plan__basic","salary_plan__allowance","salary_plan__deductions")) if model is Payroll else []))

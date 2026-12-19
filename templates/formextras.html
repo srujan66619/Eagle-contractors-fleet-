@@ -1,36 +1,7 @@
 <datalist id="party-list">{% for p in parties %}<option value="{{p.name}}">{{p.kind}}</option>{% endfor %}</datalist>
 <datalist id="account-list">{% for a in accounts %}<option value="{{a.name}}">{{a.code}} · {{a.kind}}</option>{% endfor %}</datalist>
 {% if key == "accounts" %}<p>Set up both revenue and expense heads. After the first account is saved, manual entries must use active heads. Cash, Bank, UPI and automatic journals remain fixed.</p>{% endif %}
-{% if key == "employees" %}
-<script>
-document.addEventListener('DOMContentLoaded',()=>{
- const form=document.querySelector('.editor form')
- const steps=[['Identity',['code','name','phone','email','emergency_contact']],['Employment',['joined','department','designation','location','grade','shift','previous_employment','active']],['Pay & leave',['salary_plan','leave_policy']]]
- const title=document.createElement('h2'),save=form.querySelector('button')
- form.prepend(title)
- let step=0
- function nav(label,delta){
-  const b=document.createElement('button')
-  b.type='button';b.textContent=label
-  b.onclick=()=>{
-   if(delta>0 && !steps[step][1].every(k=>form.elements[k].reportValidity()))return
-   show(step+delta)
-  }
-  form.insertBefore(b,save);return b
- }
- const back=nav('Back',-1),next=nav('Next',1)
- function show(index){
-  step=index
-  title.textContent=(step+1)+' / 3 · '+steps[step][0]
-  steps.forEach(([,fields],i)=>fields.forEach(k=>form.elements[k].closest('p').hidden=i!==step))
-  back.hidden=step===0;next.hidden=step===2;save.hidden=step!==2
- }
- form.addEventListener('invalid',e=>show(steps.findIndex(([,keys])=>keys.includes(e.target.name))),true)
- const failed=steps.findIndex(([,keys])=>keys.some(k=>form.elements[k].getAttribute('aria-invalid')==='true'))
- show(Math.max(0,failed))
-})
-</script>
-{% endif %}
+<datalist id="party-types"><option value="Agent"><option value="Hospital"><option value="Vendor"><option value="Employee"><option value="Customer"></datalist>
 {% if plans %}
 {{plans|json_script:"plans"}}
 <button type="button" id="fillpay">Apply employee salary structure</button>

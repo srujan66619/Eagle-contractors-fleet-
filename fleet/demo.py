@@ -9,6 +9,9 @@ from .models import Vehicle, Driver, Trip, Expense, Receipt, Overhead, Document
 def seed():
     if Vehicle.objects.exists():
         return
+    from .models import AdditionalService
+    for name in ("Driver Tip","Parking","Oxygen","Technician","Ventilator","Waiting Time","Water Service"):
+        AdditionalService.objects.get_or_create(name=name, defaults={"charges":100})
     today = localdate()
     van = Vehicle.objects.create(registration="DEMO01", model="Truck")
     driver = Driver.objects.create(name="Ravi (Demo)",phone="0000000000",

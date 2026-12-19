@@ -1,24 +1,33 @@
-# Eagle Contractors Fleet · Business Suite V10
+# Eagle Contractors Fleet · Business Suite V11
 
 Manage trips, staff, stock and payments in one workspace. Owners can review daily and monthly profit estimates while dispatchers, HR staff and accountants work with separate logins.
 
-**[Download the Windows demo and office ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/fleet-v10/downloads/Eagle-Suite-v10.zip)** · [Roman Telugu setup guide](START-HERE.txt) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/fleet-v10/downloads/Eagle-Web-v10.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
+**[Download the Windows demo and office ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Suite-v11.zip)** · [Roman Telugu setup guide](START-HERE.txt) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Web-v11.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
+
+## V11 entry forms
+
+- Fleet → New trip includes pickup and drop references, patient details, purpose, notes and service charges. Demo prices are examples. Each service click adds one charge. Fare override replaces the entire estimate.
+- Fleet → Trip additional services manages prices. Assign Eagle Services to staff managing this list. Changes do not reprice saved trips.
+- Fleet → Maintenance and Vehicle expenses include odometer readings. Next service dates and readings are recorded separately. Expenses still require approval to post.
+- HRM → Employees groups personal, office, emergency and previous employment fields. Only the last four characters of identifiers are supported. Documents and verification are text records.
+- Finance → Manual entries includes a description. Chart of accounts includes category and description.
+- Use synthetic data for testing. Back up before opening an existing office database with this version.
 
 ## Try the Windows demo
 
 1. Install [Python 3.12 for Windows](https://www.python.org/downloads/windows/) and select **Add Python to PATH**.
-2. Download **Eagle-Suite-v10.zip** above. If the download does not start, [open the file on GitHub](downloads/Eagle-Suite-v10.zip) and click **Download raw file**.
+2. Download **Eagle-Suite-v11.zip** above. If the download does not start, [open the file on GitHub](downloads/Eagle-Suite-v11.zip) and click **Download raw file**.
 3. Right-click the ZIP, choose **Extract All**, then double-click **Try-Demo.cmd** in the extracted folder.
 4. Create a practice username and password. The password stays hidden while you type. Keep the command window open.
-5. Open [the demo on this computer](http://127.0.0.1:8771/) if the browser does not start automatically. Look for **PRACTICE ONLY**.
+5. Open [the demo on this computer](http://127.0.0.1:8772/) if the browser does not start automatically. Look for **PRACTICE ONLY**.
 
 **First test** — Open **Owner report** on the day you first start the demo. The sample trip earns ₹10,000. Fuel costs ₹2,500 and rent costs ₹1,000. The sample rental income and parts issue offset each other. Estimated net starts at **₹6,500**. Approve the pending ₹500 toll in **Approvals**, then refresh the report. The estimate should fall to **₹6,000**.
 
-> If you used GitHub’s **Code → Download ZIP**, extract that archive first. Inside `downloads`, extract `Eagle-Suite-v10.zip` to get the bundled Windows dependencies.
+> If you used GitHub’s **Code → Download ZIP**, extract that archive first. Inside `downloads`, extract `Eagle-Suite-v11.zip` to get the bundled Windows dependencies.
 
 ## Explore the four modules
 
-V10 uses frosted glass panels. Select the half-circle in the top bar for a solid background. Trip activity counts records by dispatch date, including cancellations. Choose a day to inspect its trips. Practice mode includes zero-fare training trips.
+V11 uses frosted glass panels. Select the half-circle in the top bar for a solid background. Trip activity counts records by dispatch date, including cancellations. Choose a day to inspect its trips. Practice mode includes zero-fare training trips.
 
 Use **Ctrl K** or **⌘ K** to find a page. On a phone, tap the sidebar icon and choose **Find a page**. Owner report shows vehicle margins before overheads and daily net profit for the selected period.
 
@@ -29,7 +38,7 @@ Use **Ctrl K** or **⌘ K** to find a page. On a phone, tap the sidebar icon and
 | Inventory Management | Receive purchases, issue parts to vehicles, track warehouse stock and review reorder alerts. |
 | Simple Finance Operations | Record payments, approve expenses, post journals, compare account balances and export client margins. |
 
-[![V10 workspace overview with sample data](downloads/suite101366.png)](downloads/suite101366.png)
+[![V11 workspace overview with sample data](downloads/suite101366.png)](downloads/suite101366.png)
 
 [Mobile overview](downloads/suite10390.png) · [Owner report](downloads/owner10.png) · [Fleet](downloads/suite10fleet1366.png) · [Inventory](downloads/suite10inventory1366.png)
 
@@ -51,7 +60,7 @@ Office and web installations do **not** sync. Choose one for live records. Befor
 
 ## Deployment and administration
 
-V10 is a pilot build. Shared access requires a server, DNS and HTTPS. The [deployment guide](LAUNCH.md) covers Docker Compose, Caddy, daily snapshots, restore checks and staff roles. Validate the deployment and backup recovery before entering live data.
+V11 is a pilot build. Shared access requires a server, DNS and HTTPS. The [deployment guide](LAUNCH.md) covers Docker Compose, Caddy, daily snapshots, restore checks and staff roles. Validate the deployment and backup recovery before entering live data.
 
 For a separate client installation, review the [seller guide](SELLER.txt) and [client instructions](CLIENT.txt). Keep the seller package, credentials, database files and backups private.
 

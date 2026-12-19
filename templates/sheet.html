@@ -13,7 +13,7 @@
 </section>
 <article><h2>Trip charges</h2>
 <p>Odometer {{trip.start_km|default_if_none:"—"}} → {{trip.end_km|default_if_none:"—"}} km {% if trip.manual_distance != None %} · Manual distance applied{% endif %}</p>
-<p>Base ₹{{trip.base_fare|default:0}} · ₹{{trip.per_km|default:0}}/km · ₹{{trip.per_minute_waiting|default:0}}/min {% if trip.fare_override != None %} · Manual fare applied{% endif %}</p>
+<p>Additional services ₹{{trip.service_charges|default:0}}</p><p>Base ₹{{trip.base_fare|default:0}} · ₹{{trip.per_km|default:0}}/km · ₹{{trip.per_minute_waiting|default:0}}/min {% if trip.fare_override != None %} · Manual fare applied{% endif %}</p>
 {% if perms.fleet.change_trip %}<a class="action" href="../">Edit trip & status →</a>{% endif %}</article>
 {% if brand.finance and perms.fleet.view_expense %}
 <article><header><h2>Expenses</h2>{% if perms.fleet.add_expense %}<a class="action" href="/expenses/new/?trip={{trip.pk}}">＋ Expense</a>{% endif %}</header>
