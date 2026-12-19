@@ -120,10 +120,23 @@ def locate(request,pk):
 def routes(request):
     trips=Trip.objects.filter(status="On road").select_related("vehicle","driver")
     manager=request.user.has_perms(["fleet.view_trackpoint","fleet.view_trip"])
-    if not manager:
+    day=request.GET.get("day","")
+    if day:
+        if not manager:
+            return HttpResponse(status=403)
+        from datetime import date
+        try:
+            day=date.fromisoformat(day)
+        except ValueError:
+            return HttpResponse("Invalid date.",status=400)
+        trips=Trip.objects.filter(trackpoint__recorded__date=day).distinct().select_related("vehicle","driver")
+    elif not manager:
         trips=trips.filter(tracker=request.user)
     if "points" in request.GET:
         trip=get_object_or_404(trips,pk=request.GET["points"] if request.GET["points"].isdigit() else 0)
-        points=trip.trackpoint_set.order_by("-pk").values("latitude","longitude","recorded","accuracy")[:500]
+        points=trip.trackpoint_set.all()
+        if day:
+            points=points.filter(recorded__date=day)
+        points=points.order_by("-pk").values("latitude","longitude","recorded","accuracy")[:500]
         return JsonResponse(dict(points=list(points)[::-1]))
-    return render(request,"routes.html",dict(trips=trips,key="routes"))
+    return render(request,"routes.html",dict(trips=trips,key="routes",manager=manager,day=day))

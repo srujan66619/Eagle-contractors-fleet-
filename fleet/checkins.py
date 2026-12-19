@@ -11,6 +11,13 @@ from .models import Driver, Attendance, Site, Checkin
 from .views import modules
 
 
+def distance_metres(site,data):
+    lat1,lat2=map(math.radians,[float(site.latitude),data["latitude"]])
+    delta=math.radians(data["longitude"]-float(site.longitude))
+    h=math.sin((lat2-lat1)/2)**2+math.cos(lat1)*math.cos(lat2)*math.sin(delta/2)**2
+    return 12742000*math.asin(math.sqrt(min(1,h)))
+
+
 class Arrival(forms.Form):
     driver = forms.ModelChoiceField(queryset=Driver.objects.filter(active=True))
     site = forms.ModelChoiceField(queryset=Site.objects.all())
@@ -37,10 +44,7 @@ class Arrival(forms.Form):
         if self.errors:
             return data
         site=data["site"]
-        lat1,lat2=map(math.radians,[float(site.latitude),data["latitude"]])
-        delta=math.radians(data["longitude"]-float(site.longitude))
-        h=math.sin((lat2-lat1)/2)**2+math.cos(lat1)*math.cos(lat2)*math.sin(delta/2)**2
-        distance=12742000*math.asin(math.sqrt(min(1,h)))
+        distance=distance_metres(site,data)
         if distance+data["accuracy"]>site.radius_metres:
             raise forms.ValidationError("Outside the site or GPS accuracy too low. Try again or use manual attendance.")
         if Attendance.objects.filter(driver=data["driver"],date=localdate(),shift=data["shift"]).exists():

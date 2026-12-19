@@ -12,7 +12,12 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 from fleet.views import home, records, editor, manager, sheet, cashbook, invoice, performance
 from fleet import dispatch
+from fleet import mobile_attendance
 urlpatterns=[
+    path("mobileattendance/",mobile_attendance.mobile),
+    path("shiftreview/",mobile_attendance.reviews),
+    path("shiftreview/<int:pk>/",mobile_attendance.decide),
+    path("shiftreview/<int:pk>/photo/",mobile_attendance.photo),
     path("orchestration/",dispatch.orchestration),
     path("driverboard/",dispatch.drivers), path("tripreport/",dispatch.trip_totals),
     path("live/",dispatch.live),

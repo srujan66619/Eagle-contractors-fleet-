@@ -2,7 +2,7 @@ for(const card of document.querySelectorAll('[data-route]')){
  const id=card.dataset.route, button=card.querySelector('button'), foot=card.querySelector('footer')
  async function refresh(){
   try {
-   const result=await fetch('/routes/?points='+id)
+   const result=await fetch('/routes/?points='+id+'&day='+encodeURIComponent(new URLSearchParams(location.search).get('day')||''))
    if(!result.ok) throw Error()
    const {points}=await result.json()
    if(!points.length)return
@@ -16,7 +16,7 @@ for(const card of document.querySelectorAll('[data-route]')){
    foot.textContent=last.latitude+', '+last.longitude+' ± '+last.accuracy+' m · '+new Date(last.recorded).toLocaleString()
   } catch {foot.textContent='Updates unavailable. Refresh the trip list.'}
  }
- refresh();setInterval(refresh,15000)
+ refresh();if(!new URLSearchParams(location.search).get('day'))setInterval(refresh,15000)
  if(!button)continue
  const status=card.querySelector('[role=status]')
  let watch=null

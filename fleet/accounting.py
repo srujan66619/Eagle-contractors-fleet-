@@ -24,14 +24,23 @@ def integrate(row, operator):
         reference, date = row.reference, row.date
         if row.kind == "Receive":
             debit, credit, value = "Inventory", "Bank", row.quantity * row.unit_cost
+        elif row.kind=="Return":
+            from django.db.models import Sum
+            issue=row.original_issue
+            previous=issue.returns.aggregate(q=Sum("quantity"),amount=Sum("journal__amount"))
+            qty=(previous["q"] or 0)+row.quantity
+            original=(issue.journal.amount*qty/issue.quantity).quantize(CENT, rounding=ROUND_HALF_UP)
+            value=original-(previous["amount"] or 0)
+            row.vehicle=issue.vehicle
+            debit,credit="Inventory","Expense · Parts"
         else:
-            debit, credit = "Expense · Parts", "Inventory"
-            balance = Decimal(0)
-            for movement in row.item.movement_set.select_related("journal"):
-                if movement.journal_id:
-                    sign = 1 if movement.kind == "Receive" else -1
-                    balance += sign * movement.journal.amount
-            value = (balance * row.quantity / row.item.available).quantize(CENT, rounding=ROUND_HALF_UP)
+            value=(row.item.stock_value*row.quantity/row.item.available).quantize(CENT,rounding=ROUND_HALF_UP)
+            if value<0 or value>=10**10:
+                raise forms.ValidationError("Movement value outside accounting range.")
+            if row.kind=="Transfer":
+                row.transfer_value=value
+                return
+            debit,credit="Expense · Parts","Inventory"
     row.journal = Posting.objects.create(date=date, reference=reference, operator=operator,
         amount=value, debit=debit, credit=credit)
 
@@ -67,7 +76,7 @@ def statement(request):
         context.update(assets=assets, debt=debt, book=book, net=net, income=income, expenses=expenses,
             total=sum(assets.values()), right=sum(debt.values())+net,
             variance=None if closing is None else closing-book,
-            legacy=Movement.objects.filter(journal=None,date__lte=end).count(),
+            legacy=Movement.objects.filter(journal=None,date__lte=end).exclude(kind="Transfer").count(),
             old_pay=Payroll.objects.filter(status="Paid",journal=None,date__lte=end).count(),
             drafts=Expense.objects.filter(review="Approved",posting=None,date__lte=end).count()
                 + Receipt.objects.filter(posting=None,date__lte=end).count())

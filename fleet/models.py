@@ -32,6 +32,9 @@ def optional_number():
 
 
 class Booking(m.Model):
+    requested_by = m.ForeignKey("auth.User",null=True,editable=False,on_delete=m.PROTECT)
+    approved_by = m.ForeignKey("auth.User",null=True,editable=False,on_delete=m.PROTECT,related_name="+")
+
     date = m.DateField(default=localdate)
     scheduled_time = m.TimeField(blank=True, null=True)
     emergency = m.BooleanField(default=False)
@@ -122,6 +125,10 @@ class Trip(m.Model):
         return self.receipt_set.filter(posting__reversal__isnull=True).aggregate(total=m.Sum("amount"))["total"] or Decimal("0.00")
 
     def clean(self):
+        if self.status in ("On road","Completed") and self.date and self.date > localdate():
+            raise ValidationError("Future trips must be scheduled before dispatch.")
+        if self.status=="Completed" and self.completed_on and self.completed_on > localdate():
+            raise ValidationError("Completion cannot be in the future.")
         if self.status != "Completed":
             self.completed_on = None
         elif self.completed_on and self.date and self.completed_on < self.date:
@@ -145,6 +152,7 @@ class Trip(m.Model):
                 raise ValidationError("Keep the trip completed and cover all existing receipts.")
 
     class Meta:
+        permissions=[("quick_trip","Owner quick entry"),("approve_trip","Approve trip requests")]
         constraints=[m.UniqueConstraint(fields=[field],condition=m.Q(status="On road"),name="busy_"+field,violation_error_message=field.title()+" already on road.") for field in ("vehicle","driver")]
 
 class Expense(m.Model):
@@ -234,6 +242,8 @@ class Receipt(m.Model):
     amount = m.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
 
     def clean(self):
+        if self.date and self.date>localdate():
+            raise ValidationError({"date":"Future collections cannot be recorded."})
         if self.payment_account_id and (not self.payment_account.active or self.payment_account.method != self.method):
             raise ValidationError({"payment_account":"Select an active account matching this payment method."})
         if self.trip_id and self.amount is not None:
@@ -485,6 +495,9 @@ class Timesheet(m.Model):
         unique_together = ("employee","date")
 
     def clean(self):
+        if self.employee_id and self.date and self.status in ("Present","Half day") and Leave.objects.filter(
+                employee_id=self.employee_id,status="Approved",date__lte=self.date,until__gte=self.date).exists():
+            raise ValidationError("Attendance conflicts with approved leave.")
         if self.hours is not None and (not 0 <= self.hours <= 24 or
                 self.status in ("Absent","Leave") and self.hours):
             raise ValidationError("Enter 0–24 hours. Absence and leave require zero hours.")
@@ -501,6 +514,11 @@ class Leave(m.Model):
         if self.date and self.until and self.employee_id:
             if self.until < self.date:
                 raise ValidationError("End date precedes start.")
+            if self.status=="Approved" and (Timesheet.objects.filter(employee_id=self.employee_id,
+                    date__range=(self.date,self.until),status__in=["Present","Half day"]).exists() or
+                    MobileShift.objects.filter(employee_id=self.employee_id,date__range=(self.date,self.until))
+                    .exclude(status="Rejected").exists()):
+                raise ValidationError("Leave conflicts with attendance.")
             if self.status == "Approved" and self.employee.leave_policy_id:
                 policy = self.employee.leave_policy
                 if self.date.year != self.until.year:
@@ -565,15 +583,36 @@ class Item(m.Model):
 
     @property
     def available(self):
-        return sum(q if kind == "Receive" else -q for kind,q in self.movement_set.values_list("kind","quantity"))
+        incoming = self.transfers_in.aggregate(n=m.Sum("quantity"))["n"] or 0
+        return incoming + sum(q if kind in ("Receive","Return") else -q
+                              for kind,q in self.movement_set.values_list("kind","quantity"))
+
+    @property
+    def stock_value(self):
+        value = self.transfers_in.aggregate(n=m.Sum("transfer_value"))["n"] or Decimal(0)
+        for move in self.movement_set.select_related("journal"):
+            if move.kind=="Transfer":
+                value -= move.transfer_value
+            elif move.journal_id:
+                value += move.journal.amount if move.kind in ("Receive","Return") else -move.journal.amount
+        return value
 
     def clean(self):
-        if self.pk and self.movement_set.exists() and Item.objects.filter(pk=self.pk).exclude(
-                warehouse_id=self.warehouse_id, unit=self.unit, sku=self.sku).exists():
-            raise ValidationError("Stock exists. Create another SKU for a different warehouse or unit.")
+        if self.pk and (self.movement_set.exists() or self.transfers_in.exists()) and Item.objects.filter(pk=self.pk).exclude(
+                warehouse_id=self.warehouse_id, unit=self.unit, sku=self.sku, name=self.name).exists():
+            raise ValidationError("Stock exists. Create another SKU for a different part, warehouse or unit.")
 
 
 class Movement(m.Model):
+    destination = m.ForeignKey(Item,blank=True,null=True,on_delete=m.PROTECT,related_name="transfers_in",
+        help_text="Transfers only. Choose the same part and unit in a different warehouse.")
+    original_issue = m.ForeignKey("self",blank=True,null=True,on_delete=m.PROTECT,related_name="returns",
+        limit_choices_to={"kind":"Issue"},help_text="Returns only. Use the original vehicle issue.")
+    transfer_value = m.DecimalField(max_digits=12, decimal_places=2, null=True, editable=False)
+
+    def __str__(self):
+        return f"{self.reference} · {self.item} · {self.vehicle or self.kind}"
+
     unit_cost = m.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True,
         validators=[MinValueValidator(Decimal("0.01"))],
         help_text="Receive: unit price paid from Bank. Issue: leave blank for weighted average.")
@@ -582,7 +621,7 @@ class Movement(m.Model):
     reference = m.CharField(max_length=60, unique=True)
     date = m.DateField(default=localdate)
     item = m.ForeignKey(Item, on_delete=m.PROTECT)
-    kind = m.CharField(max_length=12,choices=options("Receive","Issue"))
+    kind = m.CharField(max_length=12,choices=options("Receive","Issue","Return","Transfer"))
     quantity = m.PositiveIntegerField(validators=[MinValueValidator(1)])
     supplier = m.ForeignKey(Supplier, blank=True, null=True, on_delete=m.PROTECT)
     vehicle = m.ForeignKey(Vehicle, blank=True, null=True, on_delete=m.PROTECT)
@@ -591,7 +630,27 @@ class Movement(m.Model):
     def clean(self):
         if self.kind=="Receive" and not self.unit_cost:
             raise ValidationError("Enter purchase cost per unit.")
-        if self.kind=="Issue" and self.item_id and Movement.objects.filter(item_id=self.item_id,journal=None).exists():
+        if self.kind!="Transfer" and self.destination_id:
+            raise ValidationError("Destination applies to transfers only.")
+        if self.kind!="Return" and self.original_issue_id:
+            raise ValidationError("Original issue applies to returns only.")
+        if self.kind in ("Return","Transfer") and (self.supplier_id or self.vehicle_id or self.unit_cost is not None):
+            raise ValidationError("Leave supplier, vehicle and cost blank for returns and transfers.")
+        if self.kind=="Return":
+            if not self.original_issue_id:
+                raise ValidationError("Select the original issue.")
+            issue=self.original_issue
+            used=issue.returns.aggregate(n=m.Sum("quantity"))["n"] or 0
+            if issue.kind!="Issue" or not issue.journal_id or issue.item_id!=self.item_id:
+                raise ValidationError("Select a valued issue of this item.")
+            if self.quantity and used+self.quantity>issue.quantity:
+                raise ValidationError("Return exceeds unreturned quantity.")
+        if self.kind=="Transfer" and self.item_id:
+            if not self.destination_id or self.destination.warehouse_id==self.item.warehouse_id:
+                raise ValidationError("Select a different warehouse.")
+            if self.destination.name.casefold()!=self.item.name.casefold() or self.destination.unit!=self.item.unit:
+                raise ValidationError("Destination part name and unit must match.")
+        if self.kind in ("Issue","Transfer") and self.item_id and Movement.objects.filter(item_id=self.item_id,journal=None).exclude(kind="Transfer").exists():
             raise ValidationError("Unvalued stock history. Reconcile opening stock before issuing.")
         if self.kind=="Issue" and self.unit_cost is not None:
             raise ValidationError("Leave cost blank for an issue.")
@@ -600,10 +659,13 @@ class Movement(m.Model):
         if self.date and self.date > localdate():
             raise ValidationError("Future movements are unavailable.")
         if self.item_id and Item.objects.filter(pk=self.item_id).exists():
-            latest = self.item.movement_set.order_by("-date").first()
+            ids=[self.item_id]
+            if self.destination_id:
+                ids.append(self.destination_id)
+            latest = Movement.objects.filter(m.Q(item_id__in=ids)|m.Q(destination_id__in=ids)).order_by("-date").first()
             if latest and self.date and self.date < latest.date:
                 raise ValidationError("Use a date on or after the last movement.")
-            if self.kind == "Issue" and self.quantity and self.quantity > self.item.available:
+            if self.kind in ("Issue","Transfer") and self.quantity and self.quantity > self.item.available:
                 raise ValidationError("Insufficient stock.")
         if self.kind == "Issue" and (not self.vehicle_id or self.supplier_id):
             raise ValidationError("Select a vehicle only for issues.")
@@ -718,3 +780,46 @@ class OrganizationEntry(m.Model):
 
     def __str__(self):
         return self.name
+
+
+class MobileProfile(m.Model):
+    employee = m.OneToOneField(Employee, on_delete=m.PROTECT)
+    user = m.OneToOneField("auth.User", on_delete=m.PROTECT)
+    site = m.ForeignKey(Site, on_delete=m.PROTECT)
+    require_selfie = m.BooleanField(default=False)
+    active = m.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "mobile assignment"
+
+    def clean(self):
+        if self.pk and MobileShift.objects.filter(profile=self, departed=None).exclude(
+                status="Rejected").exists():
+            raise ValidationError("Close or reject the open shift before editing the assignment.")
+
+    def __str__(self):
+        return f"{self.employee} · {self.site}"
+
+
+class MobileShift(m.Model):
+    profile = m.ForeignKey(MobileProfile, on_delete=m.PROTECT)
+    employee = m.ForeignKey(Employee, on_delete=m.PROTECT)
+    site = m.ForeignKey(Site, on_delete=m.PROTECT)
+    user = m.ForeignKey("auth.User", on_delete=m.PROTECT)
+    date = m.DateField(default=localdate)
+    arrived = m.DateTimeField()
+    departed = m.DateTimeField(null=True)
+    distance = m.PositiveIntegerField()
+    accuracy = m.PositiveIntegerField()
+    radius = m.PositiveIntegerField()
+    photo = m.BinaryField(null=True)
+    status = m.CharField(max_length=12,choices=options("Pending","Approved","Rejected"))
+    reviewer = m.CharField(max_length=150,blank=True)
+    reason = m.CharField(max_length=180,blank=True)
+    timesheet = m.OneToOneField(Timesheet, null=True, on_delete=m.PROTECT)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["employee","date"],condition=~m.Q(status="Rejected"),name="mobile_day"),
+            m.UniqueConstraint(fields=["employee"],condition=m.Q(departed=None)&~m.Q(status="Rejected"),name="mobile_open"),
+        ]

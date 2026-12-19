@@ -159,3 +159,11 @@ if PROD:
         raise ImproperlyConfigured("Practice mode cannot run in production.")
     AUTH_PASSWORD_VALIDATORS[1]["OPTIONS"] = {"min_length":12}
 MIDDLEWARE.append("fleet.security.private_pages")
+
+# Used only by the opt-in server expiry_digest --send command.
+EMAIL_HOST = os.getenv("FLEET_SMTP_HOST","")
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_TIMEOUT = 20
+EMAIL_HOST_USER = os.getenv("FLEET_SMTP_USER","")
+EMAIL_HOST_PASSWORD = os.getenv("FLEET_SMTP_PASSWORD","")

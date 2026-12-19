@@ -1,6 +1,7 @@
 from collections import Counter, defaultdict
 from decimal import Decimal
 from django import forms
+from django.conf import settings
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
 from django.db import transaction, IntegrityError
@@ -12,6 +13,11 @@ from django.views.decorators.http import require_POST
 from django.views.decorators.cache import never_cache
 from .models import Booking, Trip, Receipt, PaymentProof, Posting, Expense
 from .documents import validate_upload
+
+def warnings(trip):
+    return trip.vehicle.document_set.filter(kind__in=["Insurance","Permit","Fitness","Pollution"],
+                                             expiry__lt=max(localdate(),trip.date))
+
 
 VIEW = "fleet.view_trip"
 EDIT = "fleet.change_trip"
@@ -52,15 +58,23 @@ def live(request):
                   q=q,stage=stage,params=params.urlencode()))
 
 
-@permission_required([VIEW,EDIT],raise_exception=True)
+@permission_required(VIEW,raise_exception=True)
 @require_POST
 @transaction.atomic
 def review(request,pk):
     booking=get_object_or_404(Booking.objects.select_for_update(),pk=pk)
     action=request.POST.get("action")
     if action=="approve" and booking.stage=="Draft":
+        if not request.user.has_perm("fleet.approve_trip") or (
+                booking.requested_by_id==request.user.pk and not (settings.FLEET_DEMO and request.user.is_superuser)):
+            from django.core.exceptions import PermissionDenied
+            raise PermissionDenied
+        booking.approved_by=request.user
         booking.stage="Approved"
     elif action=="cancel" and booking.stage in ("Draft","Approved"):
+        if not request.user.has_perm(EDIT):
+            from django.core.exceptions import PermissionDenied
+            raise PermissionDenied
         booking.stage="Cancelled"
     else:
         return HttpResponse("Request changed. Refresh Live trips.",status=409)
@@ -115,7 +129,7 @@ def transition(request,pk,action):
             form.add_error(None,"Driver or vehicle is already on the road.")
         else:
             return redirect(f"/trips/{pk}/sheet/")
-    return render(request,"transition.html",dict(key="live",trip=trip,form=form,title=title,action=action))
+    return render(request,"transition.html",dict(key="live",trip=trip,form=form,title=title,action=action,warnings=warnings(trip)))
 
 
 class PaymentForm(forms.ModelForm):

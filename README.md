@@ -1,12 +1,21 @@
-# Eagle Contractors Fleet · Business Suite V13
+# Eagle Contractors Fleet · Business Suite V14
 
 Manage trips, staff, stock and payments in one workspace. Owners can review daily and monthly profit estimates while dispatchers, HR staff and accountants work with separate logins.
 
-**[Download the Windows demo and office ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Suite-v13.zip)** · [Roman Telugu setup guide](START-HERE.txt) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Web-v13.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
+**[Download the Windows demo and office ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Suite-v14.zip)** · [Roman Telugu setup guide](START-HERE.txt) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Web-v14.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
+
+## V14 business rules
+
+- Dispatch creates a draft. A different supervisor approves the request. Dispatch can then assign a driver and vehicle. Approved route, client and schedule are locked during assignment. The Owner role has Quick entry. Self-approval is available only to the practice administrator. Keep staff roles separate.
+- Expired insurance, permit, fitness and PUC show warnings at dispatch. Inactive vehicles, vehicles in service and ineligible drivers are blocked. Warnings do not establish legal roadworthiness.
+- Inventory → Stock movements supports purchase, issue, return and transfer. A return restores the original issue cost proportionally, including rounding on split returns. Transfers move weighted cost between warehouse SKUs with matching names and units. Use distinct part names and a unique SKU per location. A transfer creates no income, expense or bank transaction.
+- HRM → Mobile assignments links a user to an employee and site. Users open Mobile attendance to check in and out. Site radius includes GPS accuracy. Outside or uncertain attempts require review by another person in Attendance approvals. Assign Eagle Mobile HR to reviewers. Selfies are optional per assignment, stored in backups, and require separate photo permission to view. Obtain consent. Browser location and photos are user-supplied evidence without identity or anti-spoof verification.
+- Approved, checked-out shifts produce actual elapsed hours on the start date. One shift per employee per day. Shifts longer than 24 hours need rejection and manual correction. No automatic payroll deductions. Day routes shows up to 500 saved points per trip to authorised tracking personnel.
+- For optional closed-app email, see LAUNCH.md. No external delivery is enabled by default.
 
 ## Live trips
 
-Fleet → Live trips → Add live trip saves a request before vehicle allocation. Approve it, assign a driver and vehicle, then open the trip to start and complete the run. Quick entry still permits direct recording. Use the driver dashboard for driver history. The board refreshes every minute while idle. The approval flow is optional for users allowed to create trips directly.
+Fleet → Live trips → Add live trip saves a request before vehicle allocation. Approve it, assign a driver and vehicle, then open the trip to start and complete the run. Quick entry still permits direct recording. Use the driver dashboard for driver history. The board refreshes every minute while idle. Direct trip creation is restricted to owners and administrators.
 
 Finance → Payment accounts sets up named receipt destinations by method. Record a payment on a completed trip, optionally attach PDF/JPG/PNG proof up to 5 MB, then print the receipt. Payment proofs are in the private database. Only users allowed to view receipts can retrieve them. The ledger still aggregates by payment method. Use Finance → Orchestration to filter drafts and posted entries. Review drafts before posting. Trial balance uses posted activity. Trip finance report shows completed fares and collections by dispatch date.
 
@@ -20,7 +29,7 @@ The bell shows expired documents and those due within 30 days, using Indian date
 
 Browser reminders require permission and HTTPS or localhost. They check every minute while the app is running and notify once daily or when counts change. They do not run when the app is closed. Use **Fleet → Expiry alerts** if notifications are unavailable. No email or SMS service is required.
 
-## V13 entry forms
+## V14 entry forms
 
 - Fleet → New trip includes pickup and drop references, patient details, purpose, notes and service charges. Demo prices are examples. Each service click adds one charge. Fare override replaces the entire estimate.
 - Fleet → Trip additional services manages prices. Assign Eagle Services to staff managing this list. Changes do not reprice saved trips.
@@ -32,18 +41,18 @@ Browser reminders require permission and HTTPS or localhost. They check every mi
 ## Try the Windows demo
 
 1. Install [Python 3.12 for Windows](https://www.python.org/downloads/windows/) and select **Add Python to PATH**.
-2. Download **Eagle-Suite-v13.zip** above. If the download does not start, [open the file on GitHub](downloads/Eagle-Suite-v13.zip) and click **Download raw file**.
+2. Download **Eagle-Suite-v14.zip** above. If the download does not start, [open the file on GitHub](downloads/Eagle-Suite-v14.zip) and click **Download raw file**.
 3. Right-click the ZIP, choose **Extract All**, then double-click **Try-Demo.cmd** in the extracted folder.
 4. Create a practice username and password. The password stays hidden while you type. Keep the command window open.
-5. Open [the demo on this computer](http://127.0.0.1:8774/) if the browser does not start automatically. Look for **PRACTICE ONLY**.
+5. Open [the demo on this computer](http://127.0.0.1:8775/) if the browser does not start automatically. Look for **PRACTICE ONLY**.
 
 **First test** — Open **Owner report** on the day you first start the demo. The sample trip earns ₹10,000. Fuel costs ₹2,500 and rent costs ₹1,000. The sample rental income and parts issue offset each other. Estimated net starts at **₹6,500**. Approve the pending ₹500 toll in **Approvals**, then refresh the report. The estimate should fall to **₹6,000**.
 
-> If you used GitHub’s **Code → Download ZIP**, extract that archive first. Inside `downloads`, extract `Eagle-Suite-v13.zip` to get the bundled Windows dependencies.
+> If you used GitHub’s **Code → Download ZIP**, extract that archive first. Inside `downloads`, extract `Eagle-Suite-v14.zip` to get the bundled Windows dependencies.
 
 ## Explore the four modules
 
-V13 uses frosted glass panels. Select the half-circle in the top bar for a solid background. Trip activity counts records by dispatch date, including cancellations. Choose a day to inspect its trips. Practice mode includes zero-fare training trips.
+V14 uses frosted glass panels. Select the half-circle in the top bar for a solid background. Trip activity counts records by dispatch date, including cancellations. Choose a day to inspect its trips. Practice mode includes zero-fare training trips.
 
 Use **Ctrl K** or **⌘ K** to find a page. On a phone, tap the sidebar icon and choose **Find a page**. Owner report shows vehicle margins before overheads and daily net profit for the selected period.
 
@@ -54,7 +63,7 @@ Use **Ctrl K** or **⌘ K** to find a page. On a phone, tap the sidebar icon and
 | Inventory Management | Receive purchases, issue parts to vehicles, track warehouse stock and review reorder alerts. |
 | Simple Finance Operations | Record payments, approve expenses, post journals, compare account balances and export client margins. |
 
-[![V13 workspace overview with sample data](downloads/suite101366.png)](downloads/suite101366.png)
+[![V14 workspace overview with sample data](downloads/suite101366.png)](downloads/suite101366.png)
 
 [Mobile overview](downloads/suite10390.png) · [Owner report](downloads/owner10.png) · [Fleet](downloads/suite10fleet1366.png) · [Inventory](downloads/suite10inventory1366.png)
 
@@ -76,7 +85,7 @@ Office and web installations do **not** sync. Choose one for live records. Befor
 
 ## Deployment and administration
 
-V13 is a pilot build. Shared access requires a server, DNS and HTTPS. The [deployment guide](LAUNCH.md) covers Docker Compose, Caddy, daily snapshots, restore checks and staff roles. Validate the deployment and backup recovery before entering live data.
+V14 is a pilot build. Shared access requires a server, DNS and HTTPS. The [deployment guide](LAUNCH.md) covers Docker Compose, Caddy, daily snapshots, restore checks and staff roles. Validate the deployment and backup recovery before entering live data.
 
 For a separate client installation, review the [seller guide](SELLER.txt) and [client instructions](CLIENT.txt). Keep the seller package, credentials, database files and backups private.
 

@@ -7,41 +7,7 @@
 <form method="post" id="arrival">{% csrf_token %}
 {{form.non_field_errors}}
 {% for field in form.visible_fields %}<p>{{field.label_tag}}{{field}}{{field.errors}}</p>{% endfor %}
-<input type="hidden" name="latitude"><input type="hidden" name="longitude"><input type="hidden" name="accuracy"><input type="hidden" name="photo">
-{% if form.errors %}<p>Recheck the form and request a fresh location.</p>{% endif %}
-<button type="button" id="locate">Check location</button>
-<button type="button" id="snap">Optional selfie</button>
-<p id="state" role="status"></p>
-<video muted playsinline width="240" hidden></video><canvas width="240" height="180" hidden></canvas>
-<button type="button" hidden id="discard">Remove photo</button>
-<button disabled id="submitArrival">Check in</button>
-</form></article>
-<script>
-const f=document.querySelector('#arrival'), info=document.querySelector('#state'), save=document.querySelector('#submitArrival');
-document.querySelector('#locate').onclick=()=>{
- save.disabled=true;
- if(!navigator.geolocation){info.textContent='Location unavailable. Use manual attendance.';return}
- info.textContent='Checking location…';
- navigator.geolocation.getCurrentPosition(pos=>{
- for(const key of ['latitude','longitude','accuracy'])f.elements[key].value=pos.coords[key];
- info.textContent='Location ready · accuracy '+Math.ceil(pos.coords.accuracy)+' m';
- save.disabled=false;
- },()=>info.textContent='Location unavailable. Check permissions or use manual attendance.',{enableHighAccuracy:true,timeout:15000});
-};
-const video=f.querySelector('video'),canvas=f.querySelector('canvas'),snap=f.querySelector('#snap'),discard=f.querySelector('#discard');
-function stopCamera(){video.srcObject?.getTracks().forEach(track=>track.stop());video.srcObject=null;video.hidden=true;snap.textContent='Optional selfie'}
-snap.onclick=async()=>{
- if(!video.srcObject){
- try{video.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});video.hidden=false;await video.play();snap.textContent='Capture';discard.hidden=false}
- catch{stopCamera();info.textContent='Camera unavailable. Continue without photo.'}
- }else{
- canvas.getContext('2d').drawImage(video,0,0,240,180);canvas.hidden=false;
- f.elements.photo.value=canvas.toDataURL('image/jpeg',0.8).split(',')[1];stopCamera();
- }
-};
-discard.onclick=()=>{stopCamera();canvas.hidden=true;discard.hidden=true;f.elements.photo.value=''};
-window.addEventListener('pagehide',stopCamera);
-</script>
+{% include "camera.html" %}
 {% endif %}
 <article><h2>Shift history</h2>
 {% for e in entries %}<div class="row"><div><strong>{{e.attendance.driver}} · {{e.attendance.shift}}</strong><br>{{e.site}} · {{e.distance}} m · {{e.recorded_by}}<br>{{e.arrived}} → {{e.departed|default:"On shift"}}</div>

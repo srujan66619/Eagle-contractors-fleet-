@@ -23,7 +23,7 @@ TERMS = ("plan","fee","billing","renewal","finance","hr","inventory","support")
 MODULES = {
     "finance": {"orchestration","tripreport","trial","paymentaccounts","accounts","analysis","statement","daybook","finance","transactions","invoices","ledger","cashbook","receipts","expenses","manager","invoice","performance","owner","overheads"},
     "inventory": {"inventory","warehouses","suppliers","items","movements"},
-    "hr": {"organization","payslips","holidays","policies","salaries","calendar","hrm","departments","employees","timesheets","leaves","payroll","attendance","checkins","sites"},
+    "hr": {"mobileprofiles","mobileattendance","shiftreview","organization","payslips","holidays","policies","salaries","calendar","hrm","departments","employees","timesheets","leaves","payroll","attendance","checkins","sites"},
     "support": {"tickets"},
 }
 

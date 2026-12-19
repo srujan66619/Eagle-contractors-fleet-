@@ -9,7 +9,7 @@ from django.http import Http404,HttpResponse
 from django.shortcuts import render,redirect,get_object_or_404
 from django.utils.timezone import localdate
 from . import documents, dispatch
-from .models import Booking, PaymentAccount, OrganizationEntry
+from .models import MobileProfile, MobileShift, Booking, PaymentAccount, OrganizationEntry
 from .models import Vehicle,Driver,Trip,Expense,Document,Invoice,Receipt,Attendance
 
 from .models import AdditionalService, Maintenance, Rate, Ticket, Site, Checkin, Overhead
@@ -19,7 +19,7 @@ modules={"vehicles":Vehicle,"drivers":Driver,"trips":Trip,"expenses":Expense,"do
 from .models import Department, Employee, Timesheet, Leave, Payroll, Warehouse, Supplier, Item, Movement, Transaction, Posting
 
 from .models import Party, SalaryPlan, Holiday, LeavePolicy, Account
-modules.update(paymentaccounts=PaymentAccount, organization=OrganizationEntry, services=AdditionalService, parties=Party, salaries=SalaryPlan, holidays=Holiday, policies=LeavePolicy, accounts=Account)
+modules.update(mobileprofiles=MobileProfile, paymentaccounts=PaymentAccount, organization=OrganizationEntry, services=AdditionalService, parties=Party, salaries=SalaryPlan, holidays=Holiday, policies=LeavePolicy, accounts=Account)
 modules.update(departments=Department, employees=Employee, timesheets=Timesheet,
                leaves=Leave, payroll=Payroll, warehouses=Warehouse, suppliers=Supplier,
                items=Item, movements=Movement, transactions=Transaction)
@@ -95,7 +95,7 @@ def records(request,key):
         fields = ["code","name","department","designation","location","shift","joined","active"]
     if model is Trip:
         fields = [f for f in fields if f not in ("patient_name","patient_phone","patient_email","notes","reference","pickup_reference","drop_reference","purpose")]
-    if model is Item: fields.append("available")
+    if model is Item: fields.extend(["available","stock_value"])
     if model is Payroll: fields.append("net")
     if model is Transaction:
         fields.remove("posting")
@@ -173,7 +173,12 @@ def records(request,key):
 @login_required
 @transaction.atomic
 def editor(request,key,pk=None):
-    if key=="requests":
+    if key=="trips" and not pk and "request" not in request.GET:
+        access(request,"trips")
+        if not request.user.has_perm("fleet.quick_trip"):
+            raise PermissionDenied
+        model=Trip
+    elif key=="requests":
         access(request,"trips","change" if pk else "add")
         access(request,"trips")
         model=Booking
@@ -181,6 +186,8 @@ def editor(request,key,pk=None):
         model=access(request,key,"change" if pk else "add")
     if model in locked and pk: raise PermissionDenied
     obj=get_object_or_404(model.objects.select_for_update(),pk=pk) if pk else None
+    if model is Timesheet and obj and hasattr(obj,"mobileshift"):
+        return HttpResponse("Mobile timesheet is locked.",status=409)
     if model is Booking and pk and obj.stage!="Draft":
         return HttpResponse("Only drafts can be edited.",status=409)
     if model is Trip and obj and obj.closed:
@@ -208,6 +215,28 @@ def editor(request,key,pk=None):
     if model is Document and not pk and request.GET.get("vehicle","").isdigit():
         form.initial["vehicle"] = request.GET["vehicle"]
     suggestions = {}
+    warning_dates=[]
+    if model is Trip:
+        warning_dates=list(Document.objects.filter(kind__in=["Insurance","Permit","Fitness","Pollution"])
+                           .values("vehicle_id","kind","expiry"))
+        if obj and not request.user.has_perm("fleet.quick_trip"):
+            if obj.status!="Scheduled":
+                return HttpResponse("Use trip actions after dispatch.",status=409)
+            for field in ("date","scheduled_time","origin","destination","client","status","emergency",
+                          "pickup_reference","drop_reference","patient_name","patient_phone","patient_email",
+                          "purpose","reference","reference_type","notes"):
+                form.fields[field].disabled=True
+    if model is MobileProfile:
+        from django.contrib.auth.models import User
+        form.fields["user"].queryset=User.objects.filter(is_active=True)
+    if model is Movement:
+        form.fields["kind"].choices=[("","Choose stock movement"),("Receive","Receive · purchase"),
+            ("Issue","Issue to vehicle"),("Return","Return unused parts"),("Transfer","Transfer to warehouse")]
+        form.fields["original_issue"].queryset=Movement.objects.filter(kind="Issue").select_related("item__warehouse","vehicle")
+    if model is Movement and request.method=="POST":
+        ids=[request.POST.get(k,"") for k in ("item","destination")]
+        list(Item.objects.select_for_update().filter(pk__in=[int(i) for i in ids if i.isascii() and i.isdigit() and len(i)<18]).order_by("pk"))
+
     if model is Employee and request.user.has_perm("fleet.view_organizationentry"):
         for name,kind in (("designation","Position"),("grade","Grade"),("location","Location"),
                           ("cost_center","Cost center"),("shift","Shift"),("documents","Document")):
@@ -220,6 +249,9 @@ def editor(request,key,pk=None):
     if booking:
         form.initial.update({name:getattr(booking,name) for name in form.fields if hasattr(booking,name)})
         form.initial["status"]="Scheduled"
+        for field in booking._meta.fields:
+            if field.name in form.fields:
+                form.fields[field.name].disabled=True
         form.fields["status"].disabled=True
         form.instance.booking=booking
     from .entry import configure
@@ -244,6 +276,11 @@ def editor(request,key,pk=None):
     if form.is_valid() and papers_valid:
         try:
             with transaction.atomic():
+                if model is Booking:
+                    form.instance.requested_by=request.user
+                if model is Timesheet and MobileShift.objects.filter(employee=form.instance.employee,
+                        date=form.instance.date).exclude(status="Rejected").exists():
+                    raise forms.ValidationError("Mobile attendance already exists for that day.")
                 if model is Expense:
                     form.instance.review="Pending"
                     form.instance.reviewer=""
@@ -293,7 +330,7 @@ def editor(request,key,pk=None):
             if model in (Expense,Receipt) and form.instance.trip_id and request.user.has_perm("fleet.view_trip"):
                 return redirect(f"/trips/{form.instance.trip_id}/sheet/")
             return redirect(f"/{key}/")
-    return render(request,"edit.html",dict(nav=modules,key=key,form=form,pk=pk,rates=rates,booking=booking,suggestions=suggestions,existing=existing,papers=papers,kind=model._meta.verbose_name, sections=sections,
+    return render(request,"edit.html",dict(nav=modules,key=key,form=form,pk=pk,rates=rates,booking=booking,warning_dates=warning_dates,today=localdate(),suggestions=suggestions,existing=existing,papers=papers,kind=model._meta.verbose_name, sections=sections,
         extras=AdditionalService.objects.filter(active=True) if model is Trip else [],
         parties=Party.objects.filter(active=True) if request.user.has_perm("fleet.view_party") else [],
         accounts=Account.objects.filter(active=True) if model is Transaction else [],
@@ -325,7 +362,7 @@ def review_token(item):
 @login_required
 def sheet(request, pk):
     trip = get_object_or_404(access(request,"trips"),pk=pk)
-    context = dict(nav=modules, key="trips", trip=trip)
+    context = dict(nav=modules, key="trips", trip=trip,warnings=dispatch.warnings(trip))
     if request.user.has_perm("fleet.view_receipt"):
         context.update(receipts=trip.receipt_set.filter(posting__reversal__isnull=True), balance=trip.fare-trip.paid)
     if request.user.has_perm("fleet.view_expense"):

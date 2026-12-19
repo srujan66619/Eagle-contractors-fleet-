@@ -33,7 +33,7 @@ class SuiteTest(TestCase):
         self.assertNotContains(self.client.get("/"),"Inventory Management")
 
     def test_issue(self):
-        item=Item.objects.get(name="Tyre")
+        item=Item.objects.get(sku="P02")
         data=dict(reference="issue",item=item.pk,date=localdate(),kind="Issue",
                   quantity=3,vehicle=Vehicle.objects.first().pk)
         self.assertContains(self.client.post("/movements/new/",data),"Insufficient stock")
@@ -67,7 +67,7 @@ class SuiteTest(TestCase):
         self.assertEqual(self.client.post(url,data).status_code,409)
 
     def test_statement_and_weighted_cost(self):
-        item=Item.objects.get(name="Tyre")
+        item=Item.objects.get(sku="P02")
         data=dict(reference="new",item=item.pk,date=localdate(),kind="Receive",
                   quantity=2,unit_cost=250,supplier=item.movement_set.first().supplier_id)
         self.assertEqual(self.client.post("/movements/new/",data).status_code,302)
@@ -106,7 +106,7 @@ class SuiteTest(TestCase):
 
     def test_unpriced_history_and_invalid_account(self):
         from .models import Expense
-        item=Item.objects.get(name="Tyre")
+        item=Item.objects.get(sku="P02")
         Movement.objects.filter(item=item,kind="Receive").update(journal=None)
         data=dict(reference="test",item=item.pk,date=localdate(),kind="Issue",
                   quantity=1,vehicle=Vehicle.objects.first().pk)
@@ -318,7 +318,12 @@ class LiveRunTest(TestCase):
         url=f"/trips/new/?request={booking.pk}"
         self.assertEqual(self.client.get(url).status_code,404)
         review=f"/requests/{booking.pk}/review/"
+        self.assertEqual(self.client.post(review,{"action":"approve"}).status_code,403)
+        supervisor=User.objects.create_user("review")
+        supervisor.groups.add(Group.objects.get(name="Eagle Supervisor"))
+        self.client.force_login(supervisor)
         self.assertRedirects(self.client.post(review,{"action":"approve"}),"/live/")
+        self.client.force_login(User.objects.get(username="ops"))
         self.assertEqual(self.client.post(review,{"action":"approve"}).status_code,409)
         self.assertContains(self.client.get(url),"Store")
         data.update(driver=Driver.objects.first().pk,vehicle=Vehicle.objects.first().pk,base_fare=300,per_km=10)
@@ -362,3 +367,180 @@ class LiveRunTest(TestCase):
         self.assertContains(self.client.get("/employees/new/"),"Dispatcher")
         self.assertContains(self.client.get("/tripreport/"),"DEMO01")
         self.assertContains(self.client.get("/live/?stage=Draft"),"Airport")
+
+
+class RulesTest(TestCase):
+    def setUp(self):
+        seed()
+        self.admin=User.objects.create_superuser("boss")
+        self.client.force_login(self.admin)
+
+    def role(self,name):
+        operator=User.objects.create_user(name)
+        operator.groups.add(Group.objects.get(name="Eagle "+name))
+        return operator
+
+    def test_dispatch_approval_warning_and_lock(self):
+        from datetime import timedelta
+        from .models import Driver, Booking, Document, Trip
+        staff=self.role("Dispatch")
+        supervisor=self.role("Supervisor")
+        owner=self.role("Owner")
+        expired=localdate()-timedelta(days=1)
+        vehicle=Vehicle.objects.first()
+        Document.objects.filter(vehicle=vehicle).update(expiry=expired)
+        self.client.force_login(staff)
+        data=dict(date=localdate(),origin="Authorised",destination="Depot")
+        self.assertEqual(self.client.post("/requests/new/",data).status_code,302)
+        booking=Booking.objects.latest("pk")
+        approve=f"/requests/{booking.pk}/review/"
+        assign=f"/trips/new/?request={booking.pk}"
+        self.assertEqual(self.client.post("/trips/new/",data).status_code,403)
+        self.assertEqual(self.client.post(approve,{"action":"approve"}).status_code,403)
+        self.assertEqual(self.client.get(assign).status_code,404)
+        self.client.force_login(supervisor)
+        self.assertContains(self.client.get("/live/"),"Approve")
+        self.assertEqual(self.client.post(approve,{"action":"approve"}).status_code,302)
+        self.client.force_login(staff)
+        data.update(vehicle=vehicle.pk,driver=Driver.objects.first().pk,origin="Tampered",status="Completed")
+        self.assertEqual(self.client.post(assign,data).status_code,302)
+        trip=Trip.objects.get(booking=booking)
+        self.assertEqual((trip.origin,trip.stage),("Authorised","Assigned"))
+        self.assertEqual(trip.booking.approved_by,supervisor)
+        page=f"/trips/{trip.pk}/action/start/"
+        self.assertContains(self.client.get(page),"Insurance expired")
+        self.assertEqual(self.client.post(page,dict(start_km=10)).status_code,302)
+        self.assertEqual(self.client.post(f"/trips/{trip.pk}/",data).status_code,409)
+        self.client.force_login(owner)
+        self.assertEqual(self.client.post("/trips/new/",data).status_code,302)
+
+    def test_transfer_return_net_and_audit(self):
+        from django.core.management import call_command
+        from .models import Warehouse
+        from io import StringIO
+        source=Item.objects.get(name="Oil filter")
+        target=Item.objects.create(name=source.name,warehouse=Warehouse.objects.create(
+            name="Test branch",location="Depot"),sku="BR-1")
+        page="/movements/new/"
+        self.assertEqual(self.client.post(page,dict(item=source.pk,kind="Issue",date=localdate(),
+            quantity=2,vehicle=Vehicle.objects.first().pk,reference="OIL-OUT")).status_code,302)
+        issue=Movement.objects.get(reference="OIL-OUT")
+        def post(kind,ref,qty,**kwargs):
+            return self.client.post(page,dict(item=source.pk,kind=kind,date=localdate(),
+                                              quantity=qty,reference=ref,**kwargs))
+        before=self.client.get("/owner/").context["net"]
+        self.assertEqual(post("Return","R1",1,original_issue=issue.pk).status_code,302)
+        self.assertContains(post("Return","R2",2,original_issue=issue.pk),"exceeds unreturned")
+        self.assertEqual(source.available,9)
+        self.assertEqual(source.stock_value,900)
+        self.assertEqual(self.client.get("/owner/").context["net"],before+100)
+        count=Posting.objects.count()
+        self.assertContains(post("Transfer","T0",10,destination=target.pk),"Insufficient stock")
+        self.assertContains(post("Transfer","T1",2,destination=source.pk),"different warehouse")
+        self.assertEqual(post("Transfer","T2",4,destination=target.pk).status_code,302)
+        self.assertEqual((source.available,target.available),(5,4))
+        self.assertEqual((source.stock_value,target.stock_value),(500,400))
+        self.assertEqual(Posting.objects.count(),count)
+        self.assertEqual(self.client.get("/owner/").context["net"],before+100)
+        self.assertEqual(self.client.post(page,dict(item=target.pk,kind="Issue",date=localdate(),
+            quantity=4,vehicle=Vehicle.objects.first().pk,reference="B1")).status_code,302)
+        self.assertEqual((target.available,target.stock_value),(0,0))
+        self.assertEqual(self.client.get("/owner/").context["net"],before-300)
+        call_command("checkbooks",stdout=StringIO())
+
+    def mobile_setup(self):
+        from .models import MobileProfile, Site, Employee, Department
+        person=Employee.objects.create(code="E77",name="Test",department=Department.objects.first(),designation="Ops")
+        site=Site.objects.create(name="Depot",latitude=17,longitude=78,radius_metres=100)
+        worker=User.objects.create_user("worker")
+        self.client.force_login(worker)
+        return MobileProfile.objects.create(user=worker,employee=person,site=site)
+
+    def test_offsite_review(self):
+        from .models import MobileShift, Timesheet
+        from datetime import timedelta
+        from django.utils.timezone import now
+        profile=self.mobile_setup()
+        page="/mobileattendance/"
+        self.assertContains(self.client.get(page),"Check location")
+        punch=dict(latitude=18,longitude=78,accuracy=5)
+        self.assertEqual(self.client.post(page,punch).status_code,302)
+        shift=MobileShift.objects.get()
+        self.assertEqual(shift.status,"Pending")
+        self.assertContains(self.client.post(page,punch),"already exists")
+        MobileShift.objects.update(arrived=now()-timedelta(hours=4))
+        self.assertEqual(self.client.post(page,{"close":shift.pk}).status_code,302)
+        self.assertFalse(Timesheet.objects.filter(employee=profile.employee).exists())
+        decision=f"/shiftreview/{shift.pk}/"
+        data={"reason":"Field duty","decision":"Approved"}
+        self.assertEqual(self.client.post(decision,data).status_code,403)
+        self.client.force_login(self.role("Mobile HR"))
+        self.assertEqual(self.client.post(decision,data).status_code,302)
+        self.assertEqual(self.client.post(decision,data).status_code,404)
+        sheet=Timesheet.objects.get(employee=profile.employee)
+        self.assertEqual(sheet.hours,4)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(f"/timesheets/{sheet.pk}/").status_code,409)
+        leave=dict(employee=profile.employee.pk,date=localdate(),until=localdate(),status="Approved",reason="Test")
+        self.assertContains(self.client.post("/leaves/new/",leave),"conflicts with attendance")
+
+    def test_selfie_and_geofence(self):
+        import base64
+        from .models import MobileShift
+        profile=self.mobile_setup()
+        profile.require_selfie=True
+        profile.save()
+        data=dict(latitude=17,longitude=78,accuracy=4)
+        self.assertContains(self.client.post("/mobileattendance/",data),"Take a selfie")
+        data["photo"]=base64.b64encode(b"\xff\xd8\xffTest\xff\xd9").decode()
+        self.assertEqual(self.client.post("/mobileattendance/",data).status_code,302)
+        shift=MobileShift.objects.get()
+        self.assertEqual(shift.status,"Approved")
+        self.assertEqual(self.client.get(f"/shiftreview/{shift.pk}/photo/").status_code,403)
+        self.assertEqual(self.client.post("/mobileattendance/",{"close":shift.pk}).status_code,302)
+        shift.refresh_from_db()
+        self.assertTrue(shift.timesheet_id)
+
+    def test_private_route_history(self):
+        from .models import Trip, TrackPoint
+        trip=Trip.objects.filter(status="Completed").first()
+        TrackPoint.objects.create(trip=trip,latitude=17,longitude=78,accuracy=5)
+        url=f"/routes/?day={localdate()}&points={trip.pk}"
+        self.assertEqual(len(self.client.get(url).json()["points"]),1)
+        self.client.force_login(self.role("Dispatch"))
+        self.assertEqual(self.client.get(url).status_code,403)
+
+    def test_daily_digest_no_external_delivery(self):
+        from django.core import mail
+        from django.core.management import call_command
+        from io import StringIO
+        from unittest.mock import patch
+        with self.settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+                           EMAIL_HOST="test",EMAIL_HOST_USER="test",EMAIL_HOST_PASSWORD="test"),patch.dict(
+                "os.environ",FLEET_ALERT_FROM="from@example.com",FLEET_ALERT_TO="to@example.com"):
+            call_command("expiry_digest",stdout=StringIO())
+            self.assertEqual(len(mail.outbox),0)
+            call_command("expiry_digest","--send",stdout=StringIO())
+            self.assertEqual(len(mail.outbox),1)
+            self.assertIn("1 due in the next 30 days",mail.outbox[0].body)
+            self.assertNotIn("DEMO01",mail.outbox[0].body)
+
+    def test_rounding_on_split_returns(self):
+        from decimal import Decimal
+        from .models import Warehouse, Supplier
+        from django.core.management import call_command
+        from io import StringIO
+        part=Item.objects.create(warehouse=Warehouse.objects.first(),sku="F14",name="Valve")
+        def move(ref,kind,qty,**extra):
+            result=self.client.post("/movements/new/",dict(reference=ref,kind=kind,date=localdate(),
+                item=part.pk,quantity=qty,**extra))
+            self.assertEqual(result.status_code,302)
+            return Movement.objects.get(reference=ref)
+        move("P1","Receive",2,unit_cost="10.00",supplier=Supplier.objects.first().pk)
+        move("P2","Receive",1,unit_cost="10.01",supplier=Supplier.objects.first().pk)
+        issue=move("I1","Issue",3,vehicle=Vehicle.objects.first().pk)
+        for n in range(3):
+            move("SPLIT"+str(n),"Return",1,original_issue=issue.pk)
+        self.assertEqual(part.stock_value,Decimal("30.01"))
+        self.assertEqual(part.available,3)
+        call_command("checkbooks",stdout=StringIO())

@@ -18,10 +18,19 @@
 {% endfor %}
 </div>
 {% if key == "trips" %}
+{{warning_dates|json_script:"document-dates"}}
 <p><output id="preview"></output></p>
 <script>
 const form=document.querySelector('.editor form');
+const documentDates=JSON.parse(document.getElementById('document-dates').textContent);
+const warning=document.createElement('p');
+warning.className='warn';
+warning.setAttribute('role','status');
+form.elements.vehicle.after(warning);
 function estimate(){
+ const day=[form.elements.date.value,'{{today|date:"Y-m-d"}}'].sort().pop();
+ const expired=documentDates.filter(d=>String(d.vehicle_id)===form.elements.vehicle.value && d.expiry<day);
+ warning.textContent=expired.length?'Expired by dispatch date · '+expired.map(d=>d.kind+' '+d.expiry).join(', '):'';
  const value=name=>Number(form.elements[name].value);
  const filled=name=>form.elements[name].value!=='';
  const km=filled('manual_distance')?value('manual_distance'):filled('end_km')&&filled('start_km')?value('end_km')-value('start_km'):null;
@@ -41,7 +50,28 @@ for(const button of document.querySelectorAll('.service-choice')){
 }
 form.addEventListener('input' ,estimate);estimate();
 </script>{% endif %}
-{% else %}{% if key == "payroll" %}<p>Paid locks the record and posts net pay to Bank today. Do not repeat as an overhead.</p>{% elif key == "movements" %}<p>Receipts debit inventory and credit Bank. Issues expense weighted cost. Entries lock on save.</p>{% endif %}{{form.as_p}}{% endif %}
+{% else %}{% if key == "payroll" %}<p>Paid locks the record and posts net pay to Bank today. Do not repeat as an overhead.</p>{% elif key == "movements" %}<p>Receive from a supplier or issue to a vehicle. For a return, select the original issue. For a transfer, choose a destination item. Leave unused fields blank. Entries lock on save.</p>{% endif %}{{form.as_p}}{% endif %}
+{% if key == "movements" %}
+<script>
+const type=document.getElementById('id_kind');
+function selectFields(){
+ const groups={Receive:['supplier','unit_cost'],Issue:['vehicle'],Return:['original_issue'],Transfer:['destination']};
+ for(const id of Object.values(groups).flat()){
+   const input=document.getElementById('id_'+id);
+   const hide=type.value!=='' && !groups[type.value].includes(id);
+   input.disabled=hide;
+   input.parentElement.hidden=hide;
+   input.required=!hide && !!type.value;
+ }
+ for(const h of document.querySelectorAll('.trip-form h2')){
+   if(h.textContent==='Purchase or issue')h.hidden=['Return','Transfer'].includes(type.value);
+   if(h.textContent==='Return or transfer')h.hidden=['Receive','Issue'].includes(type.value);
+ }
+}
+type.addEventListener('change',selectFields);
+if(!document.querySelector('.errorlist'))selectFields();
+</script>
+{% endif %}
 {% if key == "vehicles" %}{% include "vehicle_papers.html" %}{% endif %}
 {% if key == "documents" %}<p>PDF, JPG or PNG up to 5 MB. Each upload is saved with its expiry date. {% if pk %}<a href="/documents/{{pk}}/view/">View previous files</a>{% endif %}</p>{% endif %}
 {% include "formextras.html" %}

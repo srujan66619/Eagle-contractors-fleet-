@@ -20,6 +20,8 @@ class UI(StaticLiveServerTestCase):
         Rate.objects.create(name="Local",base_fare=500,per_km=10)
         AdditionalService.objects.create(name="Parking",charges=55)
         site=Site.objects.create(name="Office",latitude=17,longitude=78)
+        employee=Employee.objects.create(code="DEMO",name="Sample",department=Department.objects.create(name="Field"),designation="Driver")
+        MobileProfile.objects.create(employee=employee,user=User.objects.get(username="owner"),site=site,require_selfie=True)
         Expense.objects.create(vehicle=v,category="Toll",review="Approved",amount=300)
         with sync_playwright() as p:
             browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
@@ -72,6 +74,13 @@ class UI(StaticLiveServerTestCase):
             page.click('#submitArrival')
             page.wait_for_selector('a:text("View photo")')
             page.get_by_text('Check out',exact=True).click()
+            page.goto(base+'/mobileattendance/')
+            page.click("#locate")
+            page.click("#snap")
+            page.get_by_text("Capture",exact=True).click()
+            page.click("#submitArrival")
+            page.get_by_text("Check out",exact=True).click()
+            page.wait_for_selector("main >> text=0.00 h")
             page.goto(base+'/ledger/')
             page.get_by_text('Post',exact=True).click()
             page.wait_for_selector('summary:text("Reverse")')
@@ -87,6 +96,43 @@ class UI(StaticLiveServerTestCase):
                     page.click('nav a:text("General ledger")')
                     assert 'ledger' in page.url
             browser.close()
+    def test_staff(self):
+        from django.contrib.auth.models import Group
+        from fleet.demo import seed
+
+        seed()
+        pw=secrets.token_hex(20)
+        worker=User.objects.create_user("sample",password=pw)
+        emp=Employee.objects.create(name="Demo Operator",code="E15",department=Department.objects.first(),designation="Dispatcher")
+        MobileProfile.objects.create(employee=emp,user=worker,site=Site.objects.first())
+        reviewer=User.objects.create_user("reviewer",password=pw)
+        reviewer.groups.add(Group.objects.get(name="Eagle Mobile HR"))
+        with sync_playwright() as p:
+            b=p.chromium.launch(executable_path='/usr/bin/chromium')
+            def login(person,path):
+                page=b.new_page(viewport=dict(width=390,height=844),reduced_motion="reduce",permissions=['geolocation'],geolocation={'latitude':17.002,'longitude':78,'accuracy':5})
+                page.set_default_timeout(5000)
+                page.goto(self.live_server_url+path)
+                page.fill('#id_username',person)
+                page.fill('#id_password',pw)
+                page.click('button')
+                page.wait_for_url('**'+path)
+                return page
+            page=login('sample','/mobileattendance/')
+            page.click("#locate")
+            page.wait_for_selector('#submitArrival:enabled')
+            page.click("#submitArrival")
+            page.get_by_text('Check out',exact=True).click()
+            page.wait_for_selector('main >> text=Pending')
+            r=login('reviewer','/shiftreview/')
+            r.fill('[name=reason]','Field duty')
+            assert r.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            r.get_by_role('button',name='Approve',exact=True).click()
+            r.wait_for_selector('main >> text=No matching shifts')
+            page.reload()
+            assert 'Approved' in page.inner_text('main')
+            b.close()
+
 from django.test.runner import DiscoverRunner
 import unittest
 if __name__=='__main__':

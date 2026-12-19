@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Attendance approvals</h1>
+<form class="search"><select name="status" aria-label="Status"><option value="">All shifts</option>{% for name in statuses %}<option {% if name == status %}selected{% endif %}>{{name}}</option>{% endfor %}</select>{{period.as_p}}<button>Apply</button></form>
+<article><h2>Employee shifts</h2><p>Outside or uncertain GPS attempts need a second person to approve. Hours post at checkout or once a finished shift is approved.</p>
+{% for shift in rows %}<div class="row"><div><strong>{{shift.employee}} · {{shift.status}}</strong><br>{{shift.site}} · {{shift.distance}} m ± {{shift.accuracy}} m · Radius {{shift.radius}} m<br>{{shift.arrived}} → {{shift.departed|default:"On shift"}}<br>{{shift.reviewer}} {{shift.reason}}
+{% if shift.timesheet_id %} · {{shift.timesheet.hours}} h{% endif %}
+{% if perms.fleet.view_photo and shift.photo %}<a href="/shiftreview/{{shift.pk}}/photo/">View selfie</a>{% endif %}</div>
+{% if perms.fleet.change_mobileshift and shift.status == "Pending" and user.pk != shift.user_id %}<form method="post" action="/shiftreview/{{shift.pk}}/">{% csrf_token %}<input name="reason" placeholder="Review reason" aria-label="Review reason" required maxlength="180"><button name="decision" value="Approved">Approve</button> <button name="decision" value="Rejected">Reject</button></form>{% endif %}</div>{% empty %}No matching shifts.{% endfor %}</article>
+{% endblock %}

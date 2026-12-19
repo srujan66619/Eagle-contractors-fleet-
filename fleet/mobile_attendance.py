@@ -1,0 +1,128 @@
+import math
+from decimal import Decimal, ROUND_HALF_UP
+from django import forms
+from django.contrib.auth.decorators import login_required, permission_required
+from django.core.exceptions import ValidationError, PermissionDenied
+from django.db import transaction, IntegrityError
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.timezone import localdate, now
+from django.views.decorators.http import require_POST
+from .checkins import Arrival, distance_metres
+from .models import MobileProfile, MobileShift, Timesheet, Leave
+
+
+class Punch(forms.Form):
+    latitude = forms.FloatField(min_value=-90,max_value=90)
+    longitude = forms.FloatField(min_value=-180,max_value=180)
+    accuracy = forms.FloatField(min_value=0,max_value=100000)
+    photo = forms.CharField(required=False,max_length=180000)
+    clean_photo = Arrival.clean_photo
+
+
+def write_hours(shift):
+    if shift.departed and shift.status=="Approved":
+        duration=Decimal(str((shift.departed-shift.arrived).total_seconds()))/3600
+        if not 0 <= duration <= 24:
+            raise ValidationError("Shift exceeds 24 hours. Ask HR to resolve the shift.")
+        sheet=Timesheet(employee=shift.employee,date=shift.date,status="Present",
+                        hours=duration.quantize(Decimal(".01"),rounding=ROUND_HALF_UP))
+        sheet.full_clean()
+        sheet.save()
+        shift.timesheet=sheet
+    shift.save()
+
+
+@login_required
+def mobile(request):
+    profile=MobileProfile.objects.select_related("site","employee").filter(
+        user=request.user,active=True,employee__active=True).first()
+    if not profile and not request.user.has_perm("fleet.view_mobileprofile"):
+        raise PermissionDenied
+    history=MobileShift.objects.filter(user=request.user).select_related("site","timesheet").defer("photo").order_by("-pk")
+    active=history.filter(departed=None).exclude(status="Rejected").first()
+    error=""
+    if request.method=="POST":
+        if not profile:
+            raise PermissionDenied
+        try:
+            with transaction.atomic():
+                profile=get_object_or_404(MobileProfile.objects.select_for_update(),user=request.user,
+                                          active=True,employee__active=True)
+                if "close" in request.POST:
+                    if not request.POST["close"].isascii() or not request.POST["close"].isdigit() or len(request.POST["close"])>18:
+                        return HttpResponse("Invalid shift.",status=400)
+                    shift=get_object_or_404(MobileShift.objects.select_for_update(),profile=profile,
+                        user=request.user,departed=None,pk=request.POST["close"],status__in=["Approved","Pending"])
+                    shift.departed=now()
+                    if (shift.departed-shift.arrived).total_seconds()>86400:
+                        shift.status="Pending"
+                        shift.reason="Over 24 hours. Reject and correct manually."
+                    write_hours(shift)
+                else:
+                    punch=Punch(request.POST)
+                    if not punch.is_valid():
+                        raise ValidationError("Refresh location and take the photo again.")
+                    data=punch.cleaned_data
+                    if profile.require_selfie and not data["photo"]:
+                        raise ValidationError("Take a selfie to check in.")
+                    site=profile.site
+                    today=localdate()
+                    if profile.employee.joined>today or Timesheet.objects.filter(employee=profile.employee,date=today).exists():
+                        raise ValidationError("Check joining date or existing attendance.")
+                    if Leave.objects.filter(employee=profile.employee,status="Approved",date__lte=today,until__gte=today).exists():
+                        raise ValidationError("Approved leave covers today.")
+                    distance=distance_metres(site,data)
+                    shift=MobileShift(profile=profile,employee=profile.employee,user=request.user,site=site,
+                        arrived=now(),date=today,distance=round(distance),accuracy=math.ceil(data["accuracy"]),
+                        radius=site.radius_metres,photo=data["photo"],
+                        status="Approved" if distance+data["accuracy"]<=site.radius_metres else "Pending")
+                    shift.save()
+            return redirect("/mobileattendance/")
+        except ValidationError as exc:
+            error=" ".join(exc.messages)
+        except IntegrityError:
+            error="An open shift or attendance for today already exists."
+    return render(request,"mobileattendance.html",dict(profile=profile,active=active,history=history[:31],
+                  key="mobileattendance",error=error))
+
+
+@login_required
+@permission_required("fleet.view_mobileshift",raise_exception=True)
+def reviews(request):
+    from .views import Period
+    period=Period(request.GET)
+    shifts=period.restrict(MobileShift.objects.select_related("site","employee","timesheet").defer("photo"))
+    status=request.GET.get("status","Pending")
+    if status:
+        shifts=shifts.filter(status=status)
+    return render(request,"shiftreview.html",dict(key="shiftreview",rows=shifts.order_by("-pk"),period=period,
+        status=status,statuses=["Pending","Approved","Rejected"]))
+
+
+@permission_required("fleet.change_mobileshift",raise_exception=True)
+@require_POST
+@transaction.atomic
+def decide(request,pk):
+    shift=get_object_or_404(MobileShift.objects.select_for_update(),pk=pk,status="Pending")
+    if shift.user_id==request.user.pk:
+        raise PermissionDenied
+    decision=request.POST.get("decision")
+    reason=request.POST.get("reason","").strip()
+    if decision not in ("Approved","Rejected") or not 1<=len(reason)<=180:
+        return HttpResponse("Choose a decision and enter a reason.",status=400)
+    shift.status=decision
+    shift.reviewer=request.user.username
+    shift.reason=reason
+    try:
+        write_hours(shift)
+    except ValidationError as exc:
+        return HttpResponse(" ".join(exc.messages),content_type="text/plain",status=409)
+    return redirect("/shiftreview/")
+
+
+@permission_required(["fleet.view_mobileshift","fleet.view_photo"],raise_exception=True)
+def photo(request,pk):
+    shift=get_object_or_404(MobileShift,pk=pk,photo__isnull=False)
+    return HttpResponse(bytes(shift.photo),content_type="image/jpeg",
+        headers={"Cache-Control":"private, no-store","Content-Security-Policy":"default-src 'none'; sandbox"})

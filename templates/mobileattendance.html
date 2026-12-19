@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<header><h1>Mobile attendance</h1>{% if perms.fleet.view_mobileshift %}<a href="/shiftreview/">Review requests →</a>{% endif %}</header>
+{% if error %}<p class="warn" role="alert">{{error}}</p>{% endif %}
+{% if profile %}
+<article class="editor">
+<h2>{{profile.employee}}</h2><p>{{profile.site}} · {{profile.site.radius_metres}} m radius · {{profile.employee.shift}}</p>
+{% if active %}<p>Checked in {{active.arrived}} · {{active.status}}</p>
+<form method="post">{% csrf_token %}<button name="close" value="{{active.pk}}">Check out</button></form></article>
+{% else %}
+<p>GPS is checked once. Distance, accuracy and any photo are saved. Outside or uncertain locations need approval. {% if profile.require_selfie %}A selfie is required.{% endif %}</p>
+<form method="post" id="arrival">{% csrf_token %}
+{% include "camera.html" %}
+{% endif %}
+{% else %}<article>To enable attendance, <a href="/mobileprofiles/new/">link an employee login to a site</a>.</article>{% endif %}
+<article><h2>My recent shifts</h2>
+{% for shift in history %}<div class="row"><div>{{shift.site}} · {{shift.date}}<br>{{shift.arrived|time:"H:i"}} → {{shift.departed|time:"H:i"|default:"On shift"}} · {{shift.distance}} m</div><div>{{shift.status}} {{shift.reason}}{% if shift.timesheet_id %} · {{shift.timesheet.hours}} h{% endif %}</div></div>{% empty %}No shifts yet.{% endfor %}
+</article>{% endblock %}

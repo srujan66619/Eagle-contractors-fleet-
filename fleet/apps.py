@@ -18,7 +18,7 @@ def create_roles(sender, using, **kwargs):
         return [f"{action}_{model}" for model in models for action in ("view","add","change")]
 
     roles = {
-        "Eagle Owner": ["owner_report"] + ["view_"+model for model in (
+        "Eagle Owner": ["owner_report","quick_trip"] + ["view_"+model for model in (
             "trip","vehicle","driver","document","maintenance","expense","invoice",
             "posting","receipt","attendance","ticket","overhead","rate")],
         "Eagle Bookkeeper": edit("overhead"),
@@ -27,7 +27,7 @@ def create_roles(sender, using, **kwargs):
         "Eagle Accounts": edit("invoice","rate") + [
             "view_expense","add_expense","view_receipt","add_receipt","view_trip",
             "view_posting","add_posting","view_vehicle"],
-        "Eagle Supervisor": ["review_expense","view_expense","view_posting",
+        "Eagle Supervisor": ["approve_trip","review_expense","view_expense","view_posting",
             "reverse_posting","view_receipt","view_trip","view_vehicle","view_driver",
             "view_invoice","view_checkin","view_attendance","view_maintenance"] + edit("ticket"),
         "Eagle Attendance": edit("attendance","checkin") + ["view_site","view_driver"],
@@ -42,6 +42,7 @@ def create_roles(sender, using, **kwargs):
     roles["Eagle Services"] = edit("additionalservice")
     roles["Eagle Organization"] = edit("organizationentry")
     roles["Eagle Payment Setup"] = edit("paymentaccount")
+    roles["Eagle Mobile HR"] = edit("mobileprofile","mobileshift") + ["view_site","view_employee"]
     roles["Eagle Tracking"] = ["view_trackpoint","view_trip"]
     for name,codes in roles.items():
         from django.conf import settings

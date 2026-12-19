@@ -1,4 +1,4 @@
-# V13 launch checklist
+# V14 launch checklist
 
 Use a dedicated Linux VPS with persistent disk, Docker Engine and Compose v2. Point the Hostinger DNS A record for fleet to the VPS public IPv4 address. Publish an AAAA record only with working IPv6. Allow inbound TCP 80 and 443. Restrict SSH to administrators. Keep port 8000 private.
 
@@ -10,3 +10,15 @@ Use a dedicated Linux VPS with persistent disk, Docker Engine and Compose v2. Po
 6. Validate each role and reconcile opening stock, payroll, taxes, bank and cash balances with real statements before cutover. Do not use Office mode alongside the hosted system for live entries. The web database starts empty. A domain alone does not host data.
 
 V8 adds party suggestions, three-step employee entry, pay presets, calendar-year leave limits, holiday and Sunday exclusions, batch payslips for Latin names, configurable manual income and expense heads, posted P&L date ranges and party CSV. Automatic journals and payment channels are fixed. AUDIT.md describes the prior pilot. No external security certification or statutory accounting sign-off is included.
+
+## Optional daily email while browsers are closed
+
+Configure a STARTTLS relay on port 587. Store FLEET_SMTP_HOST, FLEET_SMTP_USER, FLEET_SMTP_PASSWORD, FLEET_ALERT_FROM and FLEET_ALERT_TO as environment variables in a private file outside Git, readable only by the scheduler account. Use one authorised recipient. The digest contains counts only. No mail is sent for an empty queue.
+
+Run `docker compose exec -T web python manage.py expiry_digest` to preview. To enable mail, schedule the following command once daily from the deployment directory with those five variables already exported. Do not run multiple schedules. Each invocation with --send attempts one digest.
+
+```sh
+docker compose exec -T -e FLEET_SMTP_HOST -e FLEET_SMTP_USER -e FLEET_SMTP_PASSWORD -e FLEET_ALERT_FROM -e FLEET_ALERT_TO web python manage.py expiry_digest --send
+```
+
+Verify delivery and monitor scheduler errors. This is email only, separate from browser notifications.

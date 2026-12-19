@@ -3,7 +3,7 @@
 <header class="heading"><div><h1>{% if key %}Fleet overview{% else %}Welcome, {{user.first_name|default:user.username}}{% endif %}</h1>
 <p>{{today|date:"l, j F Y"}}</p></div>
 {% if perms.fleet.view_trip %}<a href="/live/">Live trips →</a>{% endif %}
-{% if perms.fleet.add_trip %}<a class="btn" href="/trips/new/">＋ New trip</a>{% endif %}</header>
+{% if perms.fleet.quick_trip %}<a class="btn" href="/trips/new/">＋ Quick entry</a>{% elif perms.fleet.add_trip %}<a class="btn" href="/requests/new/">＋ New request</a>{% endif %}</header>
 {% if not key %}
 <div class="launch">
 {% for panel in panels %}<a class="{{panel.slug}}" href="/{{panel.slug}}/"><i>{% include "icon.html" %}</i><strong>{{panel.short}}</strong><span>{{panel.caption}}</span></a>{% endfor %}

@@ -52,9 +52,36 @@ class Command(BaseCommand):
                 match(entry,entry.date,original.credit,original.debit,original.amount)
 
         balances = defaultdict(lambda:[0,Decimal(0)])
+        returns = defaultdict(lambda:[0,Decimal(0)])
         for move in Movement.objects.select_related("journal").order_by("date","pk"):
             qty, cost = balances[move.item_id]
+            if move.kind=="Transfer":
+                check(not move.journal_id and move.destination_id and move.quantity>0 and qty>=move.quantity,
+                      move,"invalid transfer")
+                if qty>0 and move.destination_id:
+                    value=(cost*move.quantity/qty).quantize(Decimal(".01"),rounding=ROUND_HALF_UP)
+                    check(value==move.transfer_value,move,"transfer value mismatch")
+                    other,worth=balances[move.destination_id]
+                    balances[move.destination_id]=[other+move.quantity,worth+value]
+                    balances[move.item_id]=[qty-move.quantity,cost-value]
+                continue
             check(move.journal_id and move.quantity>0,move,"missing valuation or invalid quantity")
+            if move.kind=="Return":
+                issue=move.original_issue
+                if not issue or not issue.journal_id or issue.kind!="Issue" or not issue.quantity:
+                    check(False,move,"missing original issue")
+                    continue
+                returned,refunded=returns[issue.pk]
+                returned+=move.quantity
+                check(issue.vehicle_id==move.vehicle_id and issue.item_id==move.item_id and returned<=issue.quantity,
+                      move,"mismatched return")
+                total=(issue.journal.amount*returned/issue.quantity).quantize(Decimal(".01"),rounding=ROUND_HALF_UP)
+                value=total-refunded
+                returns[issue.pk]=[returned,total]
+                if move.journal_id:
+                    match(move.journal,move.date,"Inventory","Expense · Parts",value)
+                balances[move.item_id]=[qty+move.quantity,cost+value]
+                continue
             if move.kind=="Receive":
                 check(move.unit_cost and move.unit_cost>0,move,"missing purchase cost")
                 value = (move.unit_cost or Decimal(0))*move.quantity
@@ -68,6 +95,11 @@ class Command(BaseCommand):
                     if move.journal_id:
                         match(move.journal,move.date,"Expense · Parts","Inventory",value)
                     balances[move.item_id]=[qty-move.quantity,cost-value]
+        from fleet.models import Item
+        for part in Item.objects.all():
+            quantity, value = balances[part.pk]
+            check(quantity==part.available and value==part.stock_value and quantity>=0 and value>=0,
+                  part,"quantity or valuation mismatch")
         for pay in Payroll.objects.filter(status="Paid",journal=None):
             check(False,pay,"paid without journal")
         for trip in Trip.objects.filter(receipt__isnull=False).distinct():

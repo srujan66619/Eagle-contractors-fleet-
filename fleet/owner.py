@@ -76,7 +76,7 @@ def report(request):
     from .models import Posting, Transaction
     journals=Posting.objects.filter(date__range=dates)
     wages=amount(journals.filter(payroll__isnull=False))
-    stock=amount(journals.filter(movement__kind="Issue"))
+    stock=amount(journals.filter(movement__kind="Issue"))-amount(journals.filter(movement__kind="Return"))
     manual=Transaction.objects.filter(date__range=dates,posting__reversal__isnull=True)
     extra=amount(manual.filter(kind="Revenue"))
     costs=amount(manual.filter(kind="Expense"))
@@ -87,12 +87,15 @@ def report(request):
     for name,total in journals.filter(movement__kind="Issue").values_list(
             "movement__vehicle__registration").annotate(total=Sum("amount")):
         vehicles[name or "Unassigned"][2]+=total
+    for name,total in journals.filter(movement__kind="Return").values_list(
+            "movement__vehicle__registration").annotate(total=Sum("amount")):
+        vehicles[name or "Unassigned"][2]-=total
     margins=sorted([(name,fare,expense,parts,fare-expense-parts)
                     for name,(fare,expense,parts) in vehicles.items()],key=lambda row:-row[-1])
     high=max([abs(row[-1]) for row in margins]+[CENT])
     bars=[(*row,int(abs(row[-1])*100/high)) for row in margins]
     for query,sign in [(approved,-1),(overheads,-1),(journals.filter(payroll__isnull=False),-1),
-                       (journals.filter(movement__kind="Issue"),-1),(manual.filter(kind="Revenue"),1),
+                       (journals.filter(movement__kind="Issue"),-1),(journals.filter(movement__kind="Return"),1),(manual.filter(kind="Revenue"),1),
                        (manual.filter(kind="Expense"),-1)]:
         for date,total in query.values_list("date").annotate(total=Sum("amount")):
             daily[date]+=sign*total

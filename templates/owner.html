@@ -2,7 +2,7 @@
 {% block content %}
 <div class="printonly">{% include "letterhead.html" %}</div>
 <header><div><h1>Profit & operations</h1></div>
-<button onclick="window.print()">Print / PDF</button></header>
+{% if perms.fleet.quick_trip %}<a class="btn" href="/trips/new/">＋ Quick entry</a>{% endif %}<button onclick="window.print()">Print / PDF</button></header>
 <form class="search report-filter">{{form.as_p}}<button>View</button><button name="csv">Export CSV</button></form>
 {% if start %}
 <div class="row period"><span>{{start|date:"d M Y"}}{% if start != end %} – {{end|date:"d M Y"}}{% endif %}</span><a href="?period=day">Today</a><a href="?period=month">This month</a></div>

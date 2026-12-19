@@ -3,7 +3,7 @@
 <a href="/?overview=1">← Overview</a>
 <header><h1>{{panel.title}}</h1>
 {% if key == "finance" and perms.fleet.add_transaction and perms.fleet.add_posting %}<a class="btn" href="/transactions/new/">＋ Manual entry</a>
-{% elif key == "inventory" and perms.fleet.add_movement %}<a class="btn" href="/movements/new/">＋ Receive or issue</a>
+{% elif key == "inventory" and perms.fleet.add_movement %}<a class="btn" href="/movements/new/">＋ Stock movement</a>
 {% elif key == "hrm" and perms.fleet.add_employee %}<a class="btn" href="/employees/new/">＋ Employee</a>{% endif %}</header>
 {% include "links.html" %}
 {% if key == "finance" %}<p>This month’s posted entries only. Owner report uses completed trips and operating costs. New paid payroll and valued stock issues post automatically. Record each cost once.</p>{% endif %}

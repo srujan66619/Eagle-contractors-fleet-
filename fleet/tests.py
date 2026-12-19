@@ -218,13 +218,13 @@ class FleetTest(TestCase):
             self.assertEqual(result.context["collected"],1300)
             self.assertEqual(result.context["outstanding"],1230)
         self.assertContains(self.client.get("/owner/?csv=1"),"TRP-")
-        self.assertEqual(self.client.get("/trips/new/").status_code,403)
+        self.assertEqual(self.client.get("/trips/new/").status_code,200)
         self.assertEqual(self.client.get("/owner/?date=wrong").status_code,400)
         staff=User.objects.create_user("dispatch")
         staff.groups.add(Group.objects.get(name="Eagle Dispatch"))
         self.client.force_login(staff)
         self.assertEqual(self.client.get("/owner/").status_code,403)
-        self.assertEqual(self.client.get("/trips/new/").status_code,200)
+        self.assertEqual(self.client.get("/trips/new/").status_code,403)
 
     def test_completion_month_and_demo(self):
         from datetime import date
