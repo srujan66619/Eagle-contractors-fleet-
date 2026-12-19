@@ -8,7 +8,8 @@ from django.db.models import Sum
 from django.http import Http404,HttpResponse
 from django.shortcuts import render,redirect,get_object_or_404
 from django.utils.timezone import localdate
-from . import documents
+from . import documents, dispatch
+from .models import Booking, PaymentAccount, OrganizationEntry
 from .models import Vehicle,Driver,Trip,Expense,Document,Invoice,Receipt,Attendance
 
 from .models import AdditionalService, Maintenance, Rate, Ticket, Site, Checkin, Overhead
@@ -18,7 +19,7 @@ modules={"vehicles":Vehicle,"drivers":Driver,"trips":Trip,"expenses":Expense,"do
 from .models import Department, Employee, Timesheet, Leave, Payroll, Warehouse, Supplier, Item, Movement, Transaction, Posting
 
 from .models import Party, SalaryPlan, Holiday, LeavePolicy, Account
-modules.update(services=AdditionalService, parties=Party, salaries=SalaryPlan, holidays=Holiday, policies=LeavePolicy, accounts=Account)
+modules.update(paymentaccounts=PaymentAccount, organization=OrganizationEntry, services=AdditionalService, parties=Party, salaries=SalaryPlan, holidays=Holiday, policies=LeavePolicy, accounts=Account)
 modules.update(departments=Department, employees=Employee, timesheets=Timesheet,
                leaves=Leave, payroll=Payroll, warehouses=Warehouse, suppliers=Supplier,
                items=Item, movements=Movement, transactions=Transaction)
@@ -117,7 +118,7 @@ def records(request,key):
         items = items.filter(vehicle=vehicle_filter)
     options=[]
     state=request.GET.get("state","")
-    if model in (Vehicle,Driver,AdditionalService,Rate,Party,Account):
+    if model in (Vehicle,Driver,AdditionalService,Rate,Party,Account,OrganizationEntry,PaymentAccount):
         options=["Active","Inactive"]
         if state in options:
             items=items.filter(active=state=="Active")
@@ -172,9 +173,25 @@ def records(request,key):
 @login_required
 @transaction.atomic
 def editor(request,key,pk=None):
-    model=access(request,key,"change" if pk else "add")
+    if key=="requests":
+        access(request,"trips","change" if pk else "add")
+        access(request,"trips")
+        model=Booking
+    else:
+        model=access(request,key,"change" if pk else "add")
     if model in locked and pk: raise PermissionDenied
-    obj=get_object_or_404(model,pk=pk) if pk else None
+    obj=get_object_or_404(model.objects.select_for_update(),pk=pk) if pk else None
+    if model is Booking and pk and obj.stage!="Draft":
+        return HttpResponse("Only drafts can be edited.",status=409)
+    if model is Trip and obj and obj.closed:
+        return HttpResponse("Closed trips are locked.",status=409)
+    booking=None
+    if model is Trip and not pk and "request" in request.GET:
+        access(request,"trips")
+        code=request.GET["request"]
+        if not code.isdecimal() or len(code)>16:
+            raise Http404
+        booking=get_object_or_404(Booking.objects.select_for_update(),pk=code,stage="Approved")
     if model is Payroll and obj and obj.status == "Paid":
         return HttpResponse("Paid payroll is locked.",status=409)
     if model is Expense and obj and hasattr(obj,"posting"):
@@ -183,11 +200,28 @@ def editor(request,key,pk=None):
         return HttpResponse("Location check-ins cannot be edited.",status=409)
     Form=forms.modelform_factory(model,fields="__all__",widgets={k:forms.DateInput(format="%Y-%m-%d",attrs={"type":"date"}) for k in ("date","expiry","due","completed_on","joined","until","next_due_date","date_of_birth","effective_from","from_date","to_date")})
     existing, papers = documents.vehicle_papers(request,obj) if model is Vehicle else ([],[])
+    if model is Receipt:
+        Form = dispatch.PaymentForm
     if model is Document:
         Form = documents.Paperwork
     form=Form(request.POST if request.method=="POST" else None,files=request.FILES if request.method=="POST" else None,instance=obj)
     if model is Document and not pk and request.GET.get("vehicle","").isdigit():
         form.initial["vehicle"] = request.GET["vehicle"]
+    suggestions = {}
+    if model is Employee and request.user.has_perm("fleet.view_organizationentry"):
+        for name,kind in (("designation","Position"),("grade","Grade"),("location","Location"),
+                          ("cost_center","Cost center"),("shift","Shift"),("documents","Document")):
+            suggestions[name]=OrganizationEntry.objects.filter(kind=kind,active=True)
+            form.fields[name].widget.attrs["list"]="choices-"+name
+    if model is Receipt:
+        form.fields["payment_account"].queryset=PaymentAccount.objects.filter(active=True)
+        if request.method=="POST" and request.POST.get("trip","").isdigit():
+            Trip.objects.select_for_update().filter(pk=request.POST["trip"]).first()
+    if booking:
+        form.initial.update({name:getattr(booking,name) for name in form.fields if hasattr(booking,name)})
+        form.initial["status"]="Scheduled"
+        form.fields["status"].disabled=True
+        form.instance.booking=booking
     from .entry import configure
     sections = configure(form, model)
     if model in (Receipt,Expense) and not pk and request.GET.get("trip","").isdigit() and request.user.has_perm("fleet.view_trip"):
@@ -198,7 +232,7 @@ def editor(request,key,pk=None):
     if model is Trip:
         from django.contrib.auth.models import User
         form.fields["tracker"].queryset=User.objects.filter(is_active=True,is_staff=False)
-    if model in (Trip,Invoice,Transaction) and request.user.has_perm("fleet.view_party"):
+    if model in (Trip,Booking,Invoice,Transaction) and request.user.has_perm("fleet.view_party"):
         name="party" if model is Transaction else "client"
         form.fields[name].widget.attrs["list"]="party-list"
     if model is Transaction:
@@ -234,10 +268,15 @@ def editor(request,key,pk=None):
                 if model in (Payroll,Movement):
                     from .accounting import integrate
                     integrate(form.instance,request.user.username)
-                if model is Document:
+                if model is Receipt:
+                    form.save_payment()
+                elif model is Document:
                     form.save_with_scan()
                 else:
                     form.save()
+                if booking:
+                    booking.stage="Assigned"
+                    booking.save()
                 for paper in papers:
                     if paper.has_changed():
                         paper.instance.vehicle = form.instance
@@ -247,10 +286,14 @@ def editor(request,key,pk=None):
         except IntegrityError:
             form.add_error(None,"Conflicting entry. Refresh and check existing records.")
         else:
+            if model is Booking:
+                return redirect("/live/")
+            if booking:
+                return redirect(f"/trips/{form.instance.pk}/sheet/")
             if model in (Expense,Receipt) and form.instance.trip_id and request.user.has_perm("fleet.view_trip"):
                 return redirect(f"/trips/{form.instance.trip_id}/sheet/")
             return redirect(f"/{key}/")
-    return render(request,"edit.html",dict(nav=modules,key=key,form=form,pk=pk,rates=rates,existing=existing,papers=papers,kind=model._meta.verbose_name, sections=sections,
+    return render(request,"edit.html",dict(nav=modules,key=key,form=form,pk=pk,rates=rates,booking=booking,suggestions=suggestions,existing=existing,papers=papers,kind=model._meta.verbose_name, sections=sections,
         extras=AdditionalService.objects.filter(active=True) if model is Trip else [],
         parties=Party.objects.filter(active=True) if request.user.has_perm("fleet.view_party") else [],
         accounts=Account.objects.filter(active=True) if model is Transaction else [],

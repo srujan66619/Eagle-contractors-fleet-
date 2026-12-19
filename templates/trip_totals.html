@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<header><h1>Trip finance report</h1><button onclick="print()">Print / PDF</button></header>
+<p>Completed trips by dispatch date. Margin deducts approved direct expenses. Receipts and expenses include all dates and exclude reversals.</p>
+<form class="search">{{period.as_p}}<button>Apply</button><button name="csv">Export CSV</button></form>
+<article><table><thead><tr>{% for name in heads %}<th>{{name}}</th>{% endfor %}</tr></thead>
+{% for row in rows %}<tr>{% for value in row %}<td>{{value}}</td>{% endfor %}</tr>{% endfor %}
+<tr><th colspan="5">Total INR</th>{% for value in totals %}<th>{{value|floatformat:2}}</th>{% endfor %}</tr></table></article>
+{% endblock %}

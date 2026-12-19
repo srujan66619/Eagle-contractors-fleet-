@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block content %}<a href="/{{key}}/">← {{page_title}}</a><h1>{% if pk %}Edit{% else %}Add{% endif %} {{kind|lower}}</h1>
+{% block content %}{% if key == "requests" or booking %}<a href="/live/">← Live trips</a>{% else %}<a href="/{{key}}/">← {{page_title}}</a>{% endif %}<h1>{% if booking %}Assign {{booking}} · {% endif %}{% if pk %}Edit{% else %}Add{% endif %} {{kind|lower}}</h1>
 <article class="editor {% if sections %}wide{% endif %}"><form method="post" enctype="multipart/form-data">{% csrf_token %}
 {% if sections %}
 {{form.non_field_errors}}
@@ -45,4 +45,4 @@ form.addEventListener('input' ,estimate);estimate();
 {% if key == "vehicles" %}{% include "vehicle_papers.html" %}{% endif %}
 {% if key == "documents" %}<p>PDF, JPG or PNG up to 5 MB. Each upload is saved with its expiry date. {% if pk %}<a href="/documents/{{pk}}/view/">View previous files</a>{% endif %}</p>{% endif %}
 {% include "formextras.html" %}
-<button>Save {{kind|lower}}</button></form></article>{% endblock %}
+<button>{% if booking %}Assign trip{% elif key == "requests" %}Save draft{% else %}Save {{kind|lower}}{% endif %}</button></form></article>{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "letterhead.html" %}
+<header><h1>Payment receipt</h1><button onclick="window.print()">Print / PDF</button></header>
+<article>
+{% if reversed %}<h2 class="warn">REVERSED · Not valid for payment</h2>{% endif %}
+<h2>{{item.reference}} · {{item.date}}</h2>
+<p>{{item.trip}} · {{item.trip.origin}} → {{item.trip.destination}}</p>
+<p>{{item.trip.vehicle}} · {{item.trip.driver}} · {{item.trip.client}}</p>
+<p>Odometer {{item.trip.start_km|default_if_none:"—"}} → {{item.trip.end_km|default_if_none:"—"}} · {{item.trip.distance|default_if_none:"—"}} km</p>
+<p>Trip fare ₹{{item.trip.fare}} · {{item.trip.services}}</p>
+<h2>Received ₹{{item.amount}} · {{item.method}}</h2>
+<p>{{item.payment_account|default:""}} {{item.payment_notes}}</p></article>
+<div class="shortcuts">{% if has_file %}<a href="/receipts/{{item.pk}}/proof/">Download payment proof</a>{% endif %}{% if perms.fleet.view_trip %}<a href="/trips/{{item.trip_id}}/sheet/">View trip</a>{% endif %}</div>
+{% endblock %}

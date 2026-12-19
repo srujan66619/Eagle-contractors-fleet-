@@ -11,7 +11,16 @@ from django.contrib import admin
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 from fleet.views import home, records, editor, manager, sheet, cashbook, invoice, performance
+from fleet import dispatch
 urlpatterns=[
+    path("orchestration/",dispatch.orchestration),
+    path("driverboard/",dispatch.drivers), path("tripreport/",dispatch.trip_totals),
+    path("live/",dispatch.live),
+    path("requests/<int:pk>/review/",dispatch.review),
+    path("trips/<int:pk>/action/<slug:action>/",dispatch.transition),
+    path("receipts/<int:pk>/print/",dispatch.receipt),
+    path("receipts/<int:pk>/proof/",dispatch.receipt,{"proof":True}),
+    path("trial/",dispatch.trial),
     path("renewals/",documents.notifications),
     path("documents/<int:pk>/view/",documents.detail),
     path("scans/<int:pk>/download/",documents.download),

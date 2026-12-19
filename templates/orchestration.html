@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<header><h1>Finance orchestration</h1><a href="/ledger/">General ledger →</a></header>
+<p>Totals for the chosen dates across all types. Drafts include receipts and approved expenses awaiting posting. Reversals are shown separately.</p>
+<section>{% for state,count,amount in totals %}<a href="?start={{request.GET.start}}&amp;end={{request.GET.end}}&amp;status={{state}}">{{state}} · {{count}}<b>₹{{amount|floatformat:2}}</b></a>{% endfor %}</section>
+<form class="search"><select name="status" aria-label="Status"><option value="">All statuses</option>{% for opt in statuses %}<option {% if status == opt %}selected{% endif %}>{{opt}}</option>{% endfor %}</select>
+<select name="group" aria-label="Type"><option value="">All types</option>{% for opt in groups %}<option {% if group == opt %}selected{% endif %}>{{opt}}</option>{% endfor %}</select>
+{{period.as_p}}<button>Apply</button></form>
+<article><h2>Transactions · {{rows|length}}</h2>
+{% for row in rows %}<div class="row"><div><strong>{{row.label}}</strong> · {{row.group}}<br>{{row.date}} · {{row.status}}
+{% if row.entry %} · {{row.entry.debit}} / {{row.entry.credit}}{% elif row.kind == "receipt" %} · <a href="/receipts/{{row.pk}}/print/">Receipt</a>{% endif %}</div>
+<strong>₹{{row.amount}}</strong>
+{% if row.token and perms.fleet.add_posting %}<form method="post" action="/ledger/">{% csrf_token %}<input type="hidden" name="kind" value="{{row.kind}}"><input type="hidden" name="id" value="{{row.pk}}"><input type="hidden" name="token" value="{{row.token}}"><button>Post</button></form>{% endif %}</div>
+{% empty %}No matching transactions.{% endfor %}</article>
+{% endblock %}

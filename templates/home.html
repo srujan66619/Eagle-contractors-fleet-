@@ -2,6 +2,7 @@
 {% block content %}
 <header class="heading"><div><h1>{% if key %}Fleet overview{% else %}Welcome, {{user.first_name|default:user.username}}{% endif %}</h1>
 <p>{{today|date:"l, j F Y"}}</p></div>
+{% if perms.fleet.view_trip %}<a href="/live/">Live trips →</a>{% endif %}
 {% if perms.fleet.add_trip %}<a class="btn" href="/trips/new/">＋ New trip</a>{% endif %}</header>
 {% if not key %}
 <div class="launch">

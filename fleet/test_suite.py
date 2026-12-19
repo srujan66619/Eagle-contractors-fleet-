@@ -302,3 +302,63 @@ class DocumentFlowTest(TestCase):
         self.assertContains(self.client.get("/vehicles/"),"Expired")
         counts=self.client.get("/renewals/?count=1").json()
         self.assertEqual((counts["count"],counts["expired"]),(3,1))
+
+
+class LiveRunTest(TestCase):
+    def setUp(self):
+        seed()
+        self.client.force_login(User.objects.create_superuser("ops"))
+
+    def test_run(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from .models import Booking, Driver, Trip, Receipt, PaymentAccount
+        data=dict(origin="Store",destination="Port",date=localdate(),scheduled_time="08:30",client="Company")
+        self.assertRedirects(self.client.post("/requests/new/",data),"/live/")
+        booking=Booking.objects.latest("pk")
+        url=f"/trips/new/?request={booking.pk}"
+        self.assertEqual(self.client.get(url).status_code,404)
+        review=f"/requests/{booking.pk}/review/"
+        self.assertRedirects(self.client.post(review,{"action":"approve"}),"/live/")
+        self.assertEqual(self.client.post(review,{"action":"approve"}).status_code,409)
+        self.assertContains(self.client.get(url),"Store")
+        data.update(driver=Driver.objects.first().pk,vehicle=Vehicle.objects.first().pk,base_fare=300,per_km=10)
+        self.assertEqual(self.client.post(url,data).status_code,302)
+        self.assertEqual(self.client.post(url,data).status_code,404)
+        trip=Trip.objects.get(booking=booking)
+        self.assertEqual(trip.stage,"Assigned")
+        action=f"/trips/{trip.pk}/action/"
+        self.assertEqual(self.client.post(action+"complete/").status_code,409)
+        self.assertEqual(self.client.post(action+"start/",dict(start_km=100)).status_code,302)
+        self.assertContains(self.client.post(action+"complete/",dict(end_km=80)),"valid end")
+        self.assertEqual(self.client.post(action+"complete/",dict(end_km=120)).status_code,302)
+        self.assertContains(self.client.post(action+"close/"),"outstanding")
+        self.assertEqual(self.client.post(action+"reopen/").status_code,302)
+        self.assertContains(self.client.get("/live/?stage=Reopened"),str(trip))
+        self.assertEqual(self.client.post(action+"complete/",dict(end_km=120)).status_code,302)
+        payment=dict(trip=trip.pk,date=localdate(),amount=500,method="Cash",reference="PAY13",
+                     payment_account=PaymentAccount.objects.first().pk)
+        self.assertContains(self.client.post("/receipts/new/",payment),"matching this payment")
+        payment.update(method="UPI",proof=SimpleUploadedFile("proof.pdf",b"%PDF-1.7\n%%EOF"))
+        self.assertEqual(self.client.post("/receipts/new/",payment).status_code,302)
+        receipt=Receipt.objects.get(reference="PAY13")
+        link=f"/receipts/{receipt.pk}/"
+        self.assertContains(self.client.get(link+"print/"),"PAY13")
+        self.assertTrue(self.client.get(link+"proof/").content.startswith(b"%PDF"))
+        self.assertContains(self.client.post(action+"reopen/"),"Reverse active receipts")
+        self.assertEqual(self.client.post(action+"close/").status_code,302)
+        self.assertEqual(self.client.get(f"/trips/{trip.pk}/").status_code,409)
+        self.assertContains(self.client.get("/tripreport/?csv=1"),str(trip))
+        self.assertContains(self.client.get("/driverboard/"),str(trip))
+        self.client.force_login(User.objects.create_user("outsider"))
+        for path in ("/live/",link+"proof/",link+"print/","/requests/new/","/driverboard/","/tripreport/","/trial/"):
+            self.assertEqual(self.client.get(path).status_code,403)
+
+    def test_reports(self):
+        self.assertContains(self.client.get("/orchestration/?status=Draft"),"DEMO-001")
+        self.assertNotContains(self.client.get("/orchestration/?status=Posted"),"DEMO-001")
+        page=self.client.get("/trial/")
+        self.assertEqual(page.context["debit"],page.context["credit"])
+        self.assertGreater(page.context["debit"],0)
+        self.assertContains(self.client.get("/employees/new/"),"Dispatcher")
+        self.assertContains(self.client.get("/tripreport/"),"DEMO01")
+        self.assertContains(self.client.get("/live/?stage=Draft"),"Airport")

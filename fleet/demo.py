@@ -10,9 +10,14 @@ def seed():
     if Vehicle.objects.exists():
         return
     from .models import AdditionalService
-    for name in ("Driver Tip","Parking","Oxygen","Technician","Ventilator","Waiting Time","Water Service"):
+    for name in ("Driver Tip","Parking","Nursing","Oxygen","Technician","Ventilator","Waiting Time","Water Service"):
         AdditionalService.objects.get_or_create(name=name, defaults={"charges":100})
     today = localdate()
+    from .models import PaymentAccount, Booking, OrganizationEntry
+    PaymentAccount.objects.create(name="Demo collections",method="UPI")
+    Booking.objects.create(origin="Depot",destination="Airport",client="Demo Logistics")
+    Booking.objects.create(origin="Office",destination="Station",stage="Approved")
+    OrganizationEntry.objects.create(kind="Position",name="Dispatcher",code="OPS")
     van = Vehicle.objects.create(registration="DEMO01", model="Truck")
     driver = Driver.objects.create(name="Ravi (Demo)",phone="0000000000",
                                     licence="DEMO1",expiry=today+timedelta(days=120))

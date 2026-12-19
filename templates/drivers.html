@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<header><h1>Driver dashboard</h1><a href="/drivers/">Drivers →</a></header>
+<form class="search"><input name="q" placeholder="Driver name" value="{{request.GET.q}}" aria-label="Driver name">{{period.as_p}}<button>Search</button></form>
+<div class="boards">{% for driver,state,jobs,count,km,fare in rows %}
+<article><h2>{{driver}} · {{state}}</h2><p>Licence expires {{driver.expiry}} · {{driver.phone}}</p>
+<p>{{count}} completed · {{km}} km · ₹{{fare}} earned fares</p>
+<details><summary>View trips ({{jobs|length}})</summary>
+{% for job in jobs %}<div class="row"><a href="/trips/{{job.pk}}/sheet/">{{job}} · {{job.date}}</a>{{job.origin}} → {{job.destination}} · {{job.vehicle}} · {{job.stage}}</div>{% empty %}No trips{% endfor %}</details>
+</article>{% empty %}<p>No matching drivers.</p>{% endfor %}</div>{% endblock %}

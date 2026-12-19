@@ -34,6 +34,9 @@ def ledger(request):
                 reason = request.POST.get("reason","").strip()
                 if not 1 <= len(reason) <= 100:
                     return HttpResponse("Provide a reversal reason",status=400)
+                if original.receipt_id:
+                    from .models import Trip
+                    Trip.objects.filter(pk=original.receipt.trip_id).update(closed=False)
                 Posting.objects.create(reversal_of=original,date=localdate(),amount=original.amount,
                     debit=original.credit,credit=original.debit,operator=user.username,
                     reference=f"Reverse #{pk} · {reason}")

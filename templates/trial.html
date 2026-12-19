@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<header><h1>Trial balance</h1><button onclick="window.print()">Print / PDF</button></header>
+<p>Posted journal balances in INR. Leave Start blank to include all opening activity.</p>
+<form class="search">{{period.as_p}}<button>Apply dates</button></form>
+<article><table><thead><tr><th>Account</th><th>Debit</th><th>Credit</th></tr></thead>
+{% for name,d,c in rows %}<tr><td>{{name}}</td><td>{{d|floatformat:2}}</td><td>{{c|floatformat:2}}</td></tr>{% endfor %}
+<tr><th>Total</th><th>{{debit|floatformat:2}}</th><th>{{credit|floatformat:2}}</th></tr></table></article>
+{% endblock %}

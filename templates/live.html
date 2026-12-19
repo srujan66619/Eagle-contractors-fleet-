@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="heading"><div><h1>Live trips</h1><p>Schedule, dispatch and settle trips</p></div>
+{% if perms.fleet.add_trip %}<a href="/trips/new/">Quick entry</a><a class="btn" href="/requests/new/">＋ Add live trip</a>{% endif %}</header>
+<div class="stages dispatch">
+{% for name,n in filters %}<a href="?{{params}}&amp;stage={{name}}" {% if stage == name %}aria-current="true"{% endif %}>{{name}}<b>{{n}}</b></a>{% endfor %}
+</div>
+<form class="search"><input name="q" placeholder="Trip, route, client, driver or vehicle" aria-label="Search live trips" value="{{q}}">
+{{period.as_p}}{% if stage %}<input type="hidden" name="stage" value="{{stage}}">{% endif %}<button>Search</button><a href="/live/">Reset</a></form>
+<article class="runs"><header><h2>{{stage|default:"All trips"}} · {{rows|length}}</h2>{% if stage %}<a href="?{{params}}">All stages</a>{% endif %}</header>
+{% for row in rows %}
+<div class="run">
+<div><small>{{row}} {% if row.emergency %} · Emergency{% endif %}</small><strong>{{row.origin}} → {{row.destination}}</strong>{{row.date|date:"d M Y"}} {{row.scheduled_time|default:""}}</div>
+<div>{% if row.vehicle_id %}{{row.vehicle}} · {{row.vehicle.category}}<strong>{{row.driver}}</strong>{% else %}{{row.client|default:"Awaiting dispatch"}}{% endif %}</div>
+<div>{% if row.vehicle_id %}<strong>Fare ₹{{row.fare}}</strong>{% if row.cost != None %}Approved costs ₹{{row.cost}}{% endif %}{% endif %}</div>
+<b>{{row.stage}}</b>
+<div class="run-actions">{% if row.vehicle_id %}<a href="/trips/{{row.pk}}/sheet/">View trip →</a>
+{% elif row.stage == "Draft" or row.stage == "Approved" %}
+{% if row.stage == "Approved" and perms.fleet.add_trip %}<a href="/trips/new/?request={{row.pk}}">Assign</a>{% endif %}
+{% if perms.fleet.change_trip %}<form method="post" action="/requests/{{row.pk}}/review/">{% csrf_token %}
+{% if row.stage == "Draft" %}<a href="/requests/{{row.pk}}/">Edit</a> <button name="action" value="approve">Approve</button>{% endif %}
+<button class="cancel-request" name="action" value="cancel" onclick="return confirm('Cancel this request?')">Cancel</button></form>{% endif %}
+{% endif %}</div>
+</div>
+{% empty %}<p>No trips match these filters.</p>{% endfor %}</article>
+{% endblock %}

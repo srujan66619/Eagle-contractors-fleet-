@@ -77,7 +77,7 @@ class UI(StaticLiveServerTestCase):
             page.wait_for_selector('summary:text("Reverse")')
             for width in (390,1366):
                 page.set_viewport_size({'width':width,'height':900})
-                for route in ['vehicles','drivers','ledger','sites','checkins','tickets','maintenance','trips','cashbook','rates','attendance','expenses','invoices','manager','receipts','documents','']:
+                for route in ['orchestration','live','requests/new','driverboard','tripreport','trial','vehicles','drivers','ledger','sites','checkins','tickets','maintenance','trips','cashbook','rates','attendance','expenses','invoices','manager','receipts','documents','']:
                     assert page.goto(base+'/'+(route+'/' if route else '')).ok,route
                     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),route
                 page.screenshot(animations="disabled",path=f"{os.getenv('EAGLE_SCREENSHOTS', '/workspace')}/Eagle-{width}.png",full_page=True)

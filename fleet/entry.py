@@ -1,6 +1,6 @@
 """Field groups shared by create and edit screens."""
 from django import forms
-from .models import Vehicle, Trip, Employee, Expense, Maintenance, Transaction, Party, Rate
+from .models import Booking, Vehicle, Trip, Employee, Expense, Maintenance, Transaction, Party, Rate
 
 GROUPS = {
     Vehicle: [("Vehicle details", "registration model vehicle_type category capacity active")],
@@ -27,6 +27,8 @@ GROUPS = {
     Rate: [("Rate card", "name vehicle_type base_fare per_km per_minute_waiting is_default active")],
 }
 
+GROUPS[Booking] = GROUPS[Trip][:2] + [("Billing", "client")]
+
 LABELS = {
     Trip: dict(date="Scheduled date", origin="Pickup location", destination="Drop location",
                emergency="Emergency trip", patient_phone="Phone number", patient_email="Email"),
@@ -40,10 +42,10 @@ LABELS = {
 def configure(form, model):
     for name, label in LABELS.get(model, {}).items():
         form.fields[name].label = label
-    if model is Trip:
+    if model in (Trip,Booking):
         form.fields["scheduled_time"].widget = forms.TimeInput(format="%H:%M", attrs={"type":"time"})
         form.fields["reference"].widget.attrs["list"] = "party-list"
-    if model in (Party, Trip):
+    if model in (Party, Trip, Booking):
         form.fields["kind" if model is Party else "reference_type"].widget.attrs["list"] = "party-types"
     if model not in GROUPS:
         return []

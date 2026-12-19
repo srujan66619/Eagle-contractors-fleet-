@@ -31,7 +31,41 @@ def optional_number():
                           validators=[MinValueValidator(0)])
 
 
+class Booking(m.Model):
+    date = m.DateField(default=localdate)
+    scheduled_time = m.TimeField(blank=True, null=True)
+    emergency = m.BooleanField(default=False)
+    origin = m.CharField("Pickup location", max_length=80)
+    destination = m.CharField("Drop location", max_length=80)
+    pickup_reference = m.CharField(max_length=100, blank=True)
+    drop_reference = m.CharField(max_length=100, blank=True)
+    patient_name = m.CharField(max_length=100, blank=True)
+    patient_phone = m.CharField(max_length=100, blank=True)
+    patient_email = m.EmailField(blank=True)
+    reference_type = m.CharField(max_length=100, blank=True)
+    reference = m.CharField(max_length=100, blank=True)
+    purpose = m.CharField(max_length=20, blank=True, choices=choices("Patient","Body","Camp"))
+    notes = m.CharField(max_length=100, blank=True)
+    client = m.CharField(max_length=100, blank=True)
+    stage = m.CharField(max_length=16, default="Draft", editable=False, choices=choices("Draft","Approved","Assigned","Cancelled"))
+
+    def __str__(self):
+        return f"REQ-{self.pk:06}" if self.pk else "New request"
+
+
 class Trip(m.Model):
+    booking = m.OneToOneField(Booking, null=True, editable=False, on_delete=m.PROTECT)
+    reopened = m.BooleanField(default=False, editable=False)
+    closed = m.BooleanField(default=False, editable=False)
+
+    @property
+    def stage(self):
+        if self.closed:
+            return "Closed"
+        if self.status == "On road" and self.reopened:
+            return "Reopened"
+        return {"Scheduled":"Assigned","On road":"Started"}.get(self.status,self.status)
+
     tracker = m.ForeignKey("auth.User",null=True,blank=True,on_delete=m.SET_NULL,
         related_name="tracked_trips",help_text="Only this user may share phone GPS on this trip.")
 
@@ -173,7 +207,26 @@ class Invoice(m.Model):
     def balance(self): return self.amount-self.received
 
 
+class PaymentAccount(m.Model):
+    name = m.CharField(max_length=60,unique=True)
+    method = m.CharField(max_length=8,choices=choices("Cash","Bank","UPI"))
+    active = m.BooleanField(default=True)
+
+    def __str__(self):
+        return f"{self.name} ({self.method})"
+
+    def clean(self):
+        if self.pk and self.receipt_set.exists() and PaymentAccount.objects.filter(pk=self.pk).exclude(name=self.name,method=self.method).exists():
+            raise ValidationError("Deactivate the used account and create another one.")
+
+    class Meta:
+        verbose_name = "payment account"
+
+
 class Receipt(m.Model):
+    payment_account = m.ForeignKey(PaymentAccount, blank=True, null=True, on_delete=m.PROTECT)
+    payment_notes = m.CharField(max_length=200, blank=True)
+
     trip = m.ForeignKey(Trip, on_delete=m.PROTECT, limit_choices_to={"status":"Completed"})
     date = m.DateField(default=localdate)
     method = m.CharField(max_length=8, choices=choices("Cash","Bank","UPI"))
@@ -181,6 +234,8 @@ class Receipt(m.Model):
     amount = m.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
 
     def clean(self):
+        if self.payment_account_id and (not self.payment_account.active or self.payment_account.method != self.method):
+            raise ValidationError({"payment_account":"Select an active account matching this payment method."})
         if self.trip_id and self.amount is not None:
             previous = self.trip.receipt_set.filter(posting__reversal__isnull=True).exclude(pk=self.pk).aggregate(total=m.Sum("amount"))["total"] or 0
             if self.amount + previous > self.trip.fare:
@@ -642,3 +697,24 @@ class TrackPoint(m.Model):
 
     class Meta:
         default_permissions = ("view",)
+
+
+class PaymentProof(m.Model):
+    receipt = m.OneToOneField(Receipt, on_delete=m.PROTECT)
+    data = m.BinaryField()
+    extension = m.CharField(max_length=4)
+
+
+class OrganizationEntry(m.Model):
+    kind = m.CharField(max_length=30,choices=choices("Position","Grade","Location","Cost center","Document","Shift","Attendance policy"))
+    code = m.CharField(max_length=20)
+    name = m.CharField(max_length=40)
+    description = m.CharField(max_length=200,blank=True)
+    active = m.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "organization entry"
+        constraints = [m.UniqueConstraint(fields=["kind","code"],name="org_code")]
+
+    def __str__(self):
+        return self.name

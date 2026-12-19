@@ -3,16 +3,16 @@ def navigation(request):
     if not user.is_authenticated:
         return {}
     groups = {
-        "Fleet":[("parties","Party masters","party"),("routes","Live routes","trackpoint","trip"),("tickets","Support","ticket"),("trips","Trips","trip"),("vehicles","Vehicles","vehicle"),
+        "Fleet":[("live","Live trips","trip"),("driverboard","Driver dashboard","trip","driver"),("parties","Party masters","party"),("routes","Live routes","trackpoint","trip"),("tickets","Support","ticket"),("trips","Trips","trip"),("vehicles","Vehicles","vehicle"),
                       ("drivers","Drivers","driver"),("maintenance","Maintenance","maintenance"),
                       ("documents","Documents","document"),("renewals","Expiry alerts","document"),("rates","Rate cards","rate"),("services","Trip additional services","additionalservice"),("expenses","Vehicle expenses","expense")],
-        "HRM":[("salaries","Salary structures","salaryplan"),("policies","Leave policies","leavepolicy"),("holidays","Holidays","holiday"),("payslips","Payslips","payroll"),("departments","Departments","department"),("employees","Employees","employee"),
+        "HRM":[("organization","Organization","organizationentry"),("salaries","Salary structures","salaryplan"),("policies","Leave policies","leavepolicy"),("holidays","Holidays","holiday"),("payslips","Payslips","payroll"),("departments","Departments","department"),("employees","Employees","employee"),
                ("timesheets","Timesheets","timesheet"),("calendar","Monthly calendar","employee","timesheet","leave"),("leaves","Leave requests","leave"),
                ("payroll","Payroll","payroll"),("attendance","Driver attendance","attendance"),
                ("sites","Sites","site"),("checkins","Site check-in","checkin")],
         "Inventory Management":[("warehouses","Warehouses","warehouse"),("suppliers","Suppliers","supplier"),
                ("items","Stock levels","item"),("movements","Receive & issue","movement")],
-        "Simple Finance Operations":[("accounts","Chart of accounts","account"),("analysis","Profit & party reports","posting","trip","expense","receipt"),("transactions","Manual entries","transaction"),("overheads","Overheads","overhead"),("expenses","Expenses","expense"),("invoices","Invoices","invoice"),
+        "Simple Finance Operations":[("orchestration","Orchestration","posting","receipt","expense"),("paymentaccounts","Payment accounts","paymentaccount"),("trial","Trial balance","posting"),("tripreport","Trip finance report","trip","expense","receipt"),("accounts","Chart of accounts","account"),("analysis","Profit & party reports","posting","trip","expense","receipt"),("transactions","Manual entries","transaction"),("overheads","Overheads","overhead"),("expenses","Expenses","expense"),("invoices","Invoices","invoice"),
                    ("receipts","Receipts","receipt"),("cashbook","Cashbook","receipt","expense"),
                    ("performance","Fleet performance","trip","expense"),("statement","Balance sheet","posting","receipt","expense"),("daybook","Daily balances","posting","receipt","expense"),("ledger","General ledger","posting","receipt","expense")],
     }

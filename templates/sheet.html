@@ -1,7 +1,13 @@
 {% extends 'base.html' %}
 {% block content %}
 {% include "letterhead.html" %}
-<header><small>{{brand.name}} · {{trip}} · {{trip.status|upper}}</small><button onclick="window.print()">Print trip</button></header>
+<header><small>{{brand.name}} · {{trip}} · {{trip.stage|upper}}</small><button onclick="window.print()">Print trip</button></header>
+<div class="shortcuts"><a href="/live/">← Live trips</a>
+{% if perms.fleet.change_trip %}
+{% if trip.stage == "Assigned" %}<a href="/trips/{{trip.pk}}/action/start/">Start trip</a><a href="/trips/{{trip.pk}}/action/cancel/">Cancel trip</a>
+{% elif trip.status == "On road" %}<a href="/trips/{{trip.pk}}/action/complete/">Complete trip</a>
+{% elif trip.stage == "Completed" %}<a href="/trips/{{trip.pk}}/action/close/">Close trip</a><a href="/trips/{{trip.pk}}/action/reopen/">Reopen trip</a>{% endif %}
+{% endif %}</div>
 <h1>{{trip.origin}} → {{trip.destination}}</h1>
 <p>{{trip.date}} {{trip.scheduled_time|default:""}} · {{trip.vehicle}} · {{trip.driver}} · {{trip.client}}</p>
 <p>{% if trip.emergency %}Emergency · {% endif %}{{trip.services}}</p>
@@ -14,11 +20,11 @@
 <article><h2>Trip charges</h2>
 <p>Odometer {{trip.start_km|default_if_none:"—"}} → {{trip.end_km|default_if_none:"—"}} km {% if trip.manual_distance != None %} · Manual distance applied{% endif %}</p>
 <p>Additional services ₹{{trip.service_charges|default:0}}</p><p>Base ₹{{trip.base_fare|default:0}} · ₹{{trip.per_km|default:0}}/km · ₹{{trip.per_minute_waiting|default:0}}/min {% if trip.fare_override != None %} · Manual fare applied{% endif %}</p>
-{% if perms.fleet.change_trip %}<a class="action" href="../">Edit trip & status →</a>{% endif %}</article>
+{% if perms.fleet.change_trip and not trip.closed %}<a class="action" href="../">Edit trip & status →</a>{% endif %}</article>
 {% if brand.finance and perms.fleet.view_expense %}
 <article><header><h2>Expenses</h2>{% if perms.fleet.add_expense %}<a class="action" href="/expenses/new/?trip={{trip.pk}}">＋ Expense</a>{% endif %}</header>
 {% for item in costs %}<div class="row">{{item.date}} · {{item.category}} · {{item.review}} <strong>₹{{item.amount}}</strong></div>{% empty %}No expenses{% endfor %}</article>{% endif %}
 {% if brand.finance and perms.fleet.view_receipt %}
 <article><header><h2>Receipts</h2>{% if perms.fleet.add_receipt and trip.status == "Completed" and balance > 0 %}<a class="action" href="/receipts/new/?trip={{trip.pk}}">＋ Record payment</a>{% endif %}</header>
-{% for r in receipts %}<div class="row">{{r.date}} · {{r.reference}} · {{r.method}} <strong>₹{{r.amount}}</strong></div>{% empty %}No payments recorded{% endfor %}</article>{% endif %}
+{% for r in receipts %}<div class="row">{{r.date}} · <a href="/receipts/{{r.pk}}/print/">{{r.reference}} · Print receipt</a> · {{r.method}} <strong>₹{{r.amount}}</strong></div>{% empty %}No payments recorded{% endfor %}</article>{% endif %}
 {% endblock %}

@@ -132,3 +132,15 @@ body:not(.dark) main>p,body:not(.dark) main>a:first-child{color:var(--ink)}
 .vehicle-paper .trip-form{margin-top:12px}
 .vehicle-paper .trip-form>div,.editor input[type=file]{min-width:0;max-width:100%}
 .editor .paper-title{margin-top:28px;margin-bottom:10px}
+
+.stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:9px;margin:18px 0}
+.stages a{padding:14px;border-radius:15px;background:var(--glass);border:1px solid var(--rim);color:var(--ink);font-size:13px}
+.stages a b{display:block;font-size:24px;margin-top:6px}
+.stages a[aria-current],.stages a:hover{background:var(--accent);color:white;text-decoration:none}
+.run{display:grid;grid-template-columns:1.4fr 1fr 1fr .75fr 1fr;align-items:center;gap:14px;padding:18px 0;border-top:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
+.run strong{display:block;margin:6px 0;font-size:15px}
+.run>b{color:var(--link)}
+.run-actions,.run-actions form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.run-actions button{padding:8px;font-size:12px}
+.run-actions .cancel-request{color:var(--ink);background:transparent;box-shadow:none}
+@media(max-width:1000px){.run{grid-template-columns:1fr 1fr}.run-actions{grid-column:1/-1}.stages{grid-template-columns:repeat(3,1fr)}.stages a{padding:10px}}

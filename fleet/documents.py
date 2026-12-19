@@ -14,6 +14,17 @@ TYPES = {"pdf": b"%PDF-", "jpg": b"\xff\xd8\xff", "png": b"\x89PNG\r\n\x1a\n"}
 LABELS = {"Registration":"Registration (RC)", "Pollution":"Pollution (PUC)"}
 
 
+def validate_upload(upload):
+    ext = Path(upload.name).suffix.lower()[1:]
+    extension = "jpg" if ext == "jpeg" else ext
+    if upload.size > 5*1024*1024:
+        raise forms.ValidationError("Maximum file size is 5 MB.")
+    if extension not in TYPES or not upload.read(8).startswith(TYPES[extension]):
+        raise forms.ValidationError("Choose a PDF, JPG or PNG matching its extension.")
+    upload.seek(0)
+    return extension
+
+
 class Paperwork(forms.ModelForm):
     scan = forms.FileField(required=False, label="Upload document",
         widget=forms.FileInput(attrs={"accept":".pdf,.jpg,.jpeg,.png"}))
@@ -37,13 +48,7 @@ class Paperwork(forms.ModelForm):
     def clean_scan(self):
         upload = self.cleaned_data.get("scan")
         if upload:
-            ext = Path(upload.name).suffix.lower()[1:]
-            self.extension = "jpg" if ext == "jpeg" else ext
-            if upload.size > 5*1024*1024:
-                raise forms.ValidationError("Maximum file size is 5 MB.")
-            if self.extension not in TYPES or not upload.read(8).startswith(TYPES[self.extension]):
-                raise forms.ValidationError("Choose a PDF, JPG or PNG matching its extension.")
-            upload.seek(0)
+            self.extension = validate_upload(upload)
         return upload
 
     def save_with_scan(self):

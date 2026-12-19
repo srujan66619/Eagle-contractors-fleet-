@@ -6,7 +6,7 @@
 <article><h2>Drafts · {{drafts|length}}</h2>
 <p>Post verified trip receipts and paid, approved expenses. Blank expense accounts default to Cash.</p>
 {% for kind,obj,token in drafts %}
-<div class="row">{{obj.date}} · {{kind|title}} #{{obj.pk}} · {{obj.reference}}{{obj.category}} · {{obj.method}}{{obj.payment_account}} <strong>₹{{obj.amount}}</strong>
+<div class="row">{{obj.date}} · {{kind|title}} #{{obj.pk}} · {{obj.reference}}{{obj.category}} · {% if obj.method %}{{obj.method}} · {% endif %}{{obj.payment_account|default:""}} <strong>₹{{obj.amount}}</strong>
 {% if perms.fleet.add_posting %}<form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{obj.pk}}"><input type="hidden" name="kind" value="{{kind}}"><input type="hidden" name="token" value="{{token}}"><button>Post</button></form>{% endif %}</div>
 {% endfor %}</article>
 <article><h2>Account movement · INR</h2>

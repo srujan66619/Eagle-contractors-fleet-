@@ -1,3 +1,4 @@
+{% for name,choices in suggestions.items %}<datalist id="choices-{{name}}">{% for choice in choices %}<option value="{{choice.name}}">{{choice.code}}</option>{% endfor %}</datalist>{% endfor %}
 <datalist id="party-list">{% for p in parties %}<option value="{{p.name}}">{{p.kind}}</option>{% endfor %}</datalist>
 <datalist id="account-list">{% for a in accounts %}<option value="{{a.name}}">{{a.code}} · {{a.kind}}</option>{% endfor %}</datalist>
 {% if key == "accounts" %}<p>Set up both revenue and expense heads. After the first account is saved, manual entries must use active heads. Cash, Bank, UPI and automatic journals remain fixed.</p>{% endif %}
