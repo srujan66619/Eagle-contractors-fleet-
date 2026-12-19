@@ -24,7 +24,7 @@ def seed():
                         origin="Vijayawada",destination="Guntur")
     from .models import (Company, Employee, Department, Timesheet, Leave, Payroll,
                          Supplier, Warehouse, Item, Movement, Posting, Transaction)
-    Company.objects.update_or_create(pk=1,defaults={"light_sidebar":True,"product":"Business Suite"})
+    Company.objects.update_or_create(pk=1,defaults={"light_sidebar":False,"product":"Business Suite"})
     from .models import Party, SalaryPlan, LeavePolicy
     party=Party.objects.create(name="Demo Logistics")
     Trip.objects.update(client=party.name)
@@ -50,3 +50,15 @@ def seed():
     move(reference="OUT-1",item=item,kind="Issue",quantity=2,vehicle=van,operator="Demo")
     posting=Posting.objects.create(date=today,reference="DEMO-J1",debit="Bank",credit="Revenue · Rental",amount=1500,operator="Demo")
     Transaction.objects.create(reference=posting.reference,kind="Revenue",head="Rental",account="Bank",amount=1500,posting=posting)
+    # A week of practice dispatches. Closed training runs have no billable fare.
+    for n in range(1,6):
+        vehicle=Vehicle.objects.create(registration=f"DEMO0{n+1}",model="Tipper")
+        operator=Driver.objects.create(name=["Kiran","Arun","Raju","Siva","Mani"][n-1]+" (Demo)",
+            phone="0000000000",licence=f"TRAIN{n}",expiry=today+timedelta(days=100))
+        for offset,volume in enumerate([3,5,2,4,1,3,2],1):
+            if n<=volume:
+                Trip.objects.create(vehicle=vehicle,driver=operator,date=today-timedelta(days=offset),
+                    status="Completed",origin="Depot",destination="Training yard",client="Training",fare_override=0)
+        if n<=2:
+            Trip.objects.create(vehicle=vehicle,driver=operator,date=today,status="On road",
+                origin="Hyderabad",destination="Warangal" if n==1 else "Nalgonda")

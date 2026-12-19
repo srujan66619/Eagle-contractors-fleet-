@@ -1,0 +1,22 @@
+<svg class="sky" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+<linearGradient id="lagoon" x2=".88" y2="1">
+<stop stop-color="#629dbc"/><stop offset=".33" stop-color="#d8eeff"/><stop offset=".7" stop-color="#b5eee6"/><stop offset="1" stop-color="#7cb7d1"/>
+</linearGradient>
+<linearGradient id="surf" x2=".3" y2=".97"><stop stop-color="#f7fffd" stop-opacity=".95"/><stop offset=".16" stop-color="#66d4d8" stop-opacity=".65"/><stop offset="1" stop-color="#1078a1" stop-opacity=".35"/></linearGradient>
+<linearGradient id="deep" x2="1" y2=".7"><stop stop-color="#16375d"/><stop offset=".65" stop-color="#1d83a6"/><stop offset="1" stop-color="#5adbc5"/></linearGradient>
+<radialGradient id="light"><stop stop-color="#fff9e9"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+<path id="swell" d="M-100 940Q320 460 832 555T1600 42V1100H-100Z"/>
+</defs>
+<path fill="url(#lagoon)" d="M0 0H1440V900H0Z"/>
+<ellipse cx="1080" cy="115" rx="520" ry="440" fill="url(#light)"/>
+<g fill="url(#surf)" stroke="#fff" stroke-opacity=".65">
+<use href="#swell" transform="translate(-60 -204)"/>
+<use href="#swell" transform="translate(-32 -135)"/>
+<use href="#swell" transform="translate(-18 -58)"/>
+<use href="#swell"/>
+</g>
+<path d="M-60 60C400 270 270 850 970 761Q1320 710 1500 410V980H-60Z" fill="url(#deep)" opacity=".64"/>
+<path d="M-60 245C482 402 342 990 1480 669V940H-60Z" fill="url(#surf)" stroke="#efffff"/>
+<path d="M0 940C430 440 1060 1000 1480 564V940Z" fill="url(#deep)" opacity=".4"/>
+</svg>

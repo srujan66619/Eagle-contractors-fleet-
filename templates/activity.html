@@ -1,0 +1,15 @@
+<article class="activity">
+<header><h2>Trip activity</h2><div class="range">
+<a href="?overview=1&days=7" {% if activity.days == 7 %}aria-current="true"{% endif %}>7 days</a>
+<a href="?overview=1&days=14" {% if activity.days == 14 %}aria-current="true"{% endif %}>14 days</a></div></header>
+<div class="volume"><b>{{activity.total}}</b> trips · {{activity.completed}} completed</div>
+<svg class="linechart" viewBox="-8 -6 616 152" preserveAspectRatio="none" role="img" aria-label="Trip counts by dispatch date">
+<defs><linearGradient id="wash" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".32"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+<path d="M0 13H600M0 74H600M0 135H600" fill="none" stroke="currentColor" stroke-opacity=".23" stroke-dasharray="4 5"/>
+<path d="M0 135 {% for p in activity.points %}L{{p.x}} {{p.y}} {% endfor %}L600 135Z" fill="url(#wash)"/>
+<polyline points="{% for p in activity.points %}{{p.x}},{{p.y}} {% endfor %}" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+{% for p in activity.points %}<circle cx="{{p.x}}" cy="{{p.y}}" r="5" fill="white" stroke="currentColor" stroke-width="3"/>{% endfor %}
+</svg>
+<div class="axis">{% for p in activity.points %}<a href="/trips/?start={{p.date|date:'Y-m-d'}}&end={{p.date|date:'Y-m-d'}}" aria-label="{{p.date}} · {{p.total}} trips"><strong>{{p.total}}</strong>{{p.date|date:"j"}}</a>{% endfor %}</div>
+<p>{{activity.points.0.date|date:"j M"}} – {{today|date:"j M Y"}} · Select a date to see trips</p>
+</article>

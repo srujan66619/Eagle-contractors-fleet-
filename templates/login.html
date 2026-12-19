@@ -2,6 +2,7 @@
 {% block content %}
 <article class="editor">
 {% if brand.logo %}<img class="loginmark" src="/brand/1/logo/" alt="">{% endif %}
+{% if practice %}<small>Practice only · Sample data</small><br>{% endif %}
 <small>{{brand.name}}</small>
 <h1>{{brand.product}} sign in</h1>
 <form method="post">{% csrf_token %}{{form.as_p}}<button>Sign in</button></form>

@@ -177,3 +177,17 @@ class SuiteTest(TestCase):
         trip.status="Completed"
         trip.save()
         self.assertEqual(self.client.post(path,point).status_code,404)
+
+    def test_vehicle_margin_and_net(self):
+        context=self.client.get("/owner/?period=month").context
+        self.assertEqual(context["bars"][0][1:5],(10000,2500,1500,6000))
+        self.assertEqual(sum(row[1] for row in context["trend"]),context["net"])
+        self.assertEqual(sum(row[4] for row in context["bars"]),context["gross"])
+        self.assertContains(self.client.get("/owner/?csv=1"),"Approved costs,Parts,Margin")
+
+    def test_activity_period_and_access(self):
+        week=self.client.get("/").context["activity"]
+        self.assertEqual((week["days"],week["total"],week["completed"]),(7,22,19))
+        self.assertEqual(self.client.get("/?days=14").context["activity"]["total"],24)
+        self.client.force_login(User.objects.create_user("restricted"))
+        self.assertNotContains(self.client.get("/"),"Trip activity")

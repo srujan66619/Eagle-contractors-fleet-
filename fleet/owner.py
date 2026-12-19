@@ -13,6 +13,7 @@ from django.utils.timezone import localdate
 
 from .models import Expense, Overhead, Receipt, Trip
 
+CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
 
 
@@ -52,10 +53,14 @@ def report(request):
                .filter(earned__range=dates).select_related("driver","vehicle")
                .prefetch_related(Prefetch("receipt_set",queryset=receipts,to_attr="payments"))
                .order_by("-earned","-pk"))
+    vehicles=defaultdict(lambda: [ZERO, ZERO, ZERO])
+    daily=defaultdict(lambda: ZERO)
     drivers=defaultdict(lambda: [0, ZERO, ZERO])
     revenue=outstanding=ZERO
     for trip in completed:
         trip.due_now=trip.fare-sum((r.amount for r in trip.payments),ZERO)
+        vehicles[trip.vehicle.registration][0]+=trip.fare
+        daily[trip.earned]+=trip.fare
         revenue+=trip.fare
         outstanding+=trip.due_now
         summary=drivers[trip.driver]
@@ -77,6 +82,22 @@ def report(request):
     costs=amount(manual.filter(kind="Expense"))
     gross=revenue-direct-stock
     net=gross-overhead-wages+extra-costs
+    for name,total in approved.values_list("vehicle__registration").annotate(total=Sum("amount")):
+        vehicles[name][1]+=total
+    for name,total in journals.filter(movement__kind="Issue").values_list(
+            "movement__vehicle__registration").annotate(total=Sum("amount")):
+        vehicles[name or "Unassigned"][2]+=total
+    margins=sorted([(name,fare,expense,parts,fare-expense-parts)
+                    for name,(fare,expense,parts) in vehicles.items()],key=lambda row:-row[-1])
+    high=max([abs(row[-1]) for row in margins]+[CENT])
+    bars=[(*row,int(abs(row[-1])*100/high)) for row in margins]
+    for query,sign in [(approved,-1),(overheads,-1),(journals.filter(payroll__isnull=False),-1),
+                       (journals.filter(movement__kind="Issue"),-1),(manual.filter(kind="Revenue"),1),
+                       (manual.filter(kind="Expense"),-1)]:
+        for date,total in query.values_list("date").annotate(total=Sum("amount")):
+            daily[date]+=sign*total
+    scale=max([abs(value) for value in daily.values()]+[CENT])
+    trend=[(date,value,int(abs(value)*100/scale)) for date,value in sorted(daily.items())]
     collected=amount(receipts.filter(date__range=dates))
     metrics={"Completed fares":revenue,"Approved vehicle costs":direct,"Gross margin":gross,
              "Stock issued":stock,"Net payroll paid":wages,"Manual revenue":extra,"Manual costs":costs,"Overheads":overhead,"Estimated net":net,"Pending expenses":pending,
@@ -91,11 +112,13 @@ def report(request):
         for t in completed:
             writer.writerow(csv_row([t.earned,str(t),t.driver.name,t.vehicle.registration,t.origin,
                                      t.destination,t.distance,t.fare,t.due_now]))
+        writer.writerow(["Vehicle","Fares","Approved costs","Parts","Margin"])
+        writer.writerows(csv_row(row) for row in margins)
         return response
     def grouped(items):
         return items.values("category").annotate(total=Sum("amount")).order_by("-total")
     return render(request,"owner.html",dict(
-        key="owner",form=form,start=start,end=end,today=today,completed=completed,
+        key="owner",bars=bars,trend=trend,form=form,start=start,end=end,today=today,completed=completed,
         drivers=drivers.items(),wages=wages,stock=stock,extra=extra,costs=costs,revenue=revenue,gross=gross,net=net,pending=pending,
         collected=collected,outstanding=outstanding,direct=direct,overhead=overhead,
         breakdown=grouped(approved),other=grouped(overheads),after_pending=net-pending,
