@@ -1,4 +1,4 @@
-# V11 launch checklist
+# V12 launch checklist
 
 Use a dedicated Linux VPS with persistent disk, Docker Engine and Compose v2. Point the Hostinger DNS A record for fleet to the VPS public IPv4 address. Publish an AAAA record only with working IPv6. Allow inbound TCP 80 and 443. Restrict SSH to administrators. Keep port 8000 private.
 

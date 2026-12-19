@@ -1,4 +1,4 @@
-from fleet import advanced
+from fleet import advanced, documents
 from fleet.audit import history
 from fleet.accounting import statement
 from fleet.workspace import dashboard, calendar_view, daybook
@@ -12,6 +12,9 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 from fleet.views import home, records, editor, manager, sheet, cashbook, invoice, performance
 urlpatterns=[
+    path("renewals/",documents.notifications),
+    path("documents/<int:pk>/view/",documents.detail),
+    path("scans/<int:pk>/download/",documents.download),
     path("payslips/",advanced.payslips), path("analysis/",advanced.analysis),
     path("routes/",advanced.routes), path("routes/<int:pk>/",advanced.locate),
     path("history/",history),

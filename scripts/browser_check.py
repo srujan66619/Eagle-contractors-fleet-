@@ -42,6 +42,18 @@ class UI(StaticLiveServerTestCase):
             page.fill("#finder input","payslips")
             page.keyboard.press("Enter")
             page.wait_for_url("**/payslips/")
+            page.goto(base+"/vehicles/new/")
+            page.fill("#id_registration","CHECK99")
+            page.fill("#id_model","Van")
+            page.fill("#id_Insurance-expiry",str(localdate()))
+            page.set_input_files("#id_Insurance-scan",dict(name="test.pdf",mimeType="application/pdf",buffer=b"%PDF-1.7\n%%EOF"))
+            page.get_by_role("button",name="Save vehicle").click()
+            page.wait_for_url("**/vehicles/")
+            page.locator(".bell").click()
+            page.locator(".row").filter(has_text="CHECK99").locator("a").click()
+            with page.expect_download() as download:
+                page.get_by_text("Download PDF").click()
+            assert Path(download.value.path()).read_bytes().startswith(b"%PDF")
             page.goto(base+'/trips/new/')
             page.select_option('#rate','0')
             assert page.input_value('#id_per_km')=='10.00'

@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block content %}
+<header><h1>Expiry alerts</h1><a href="/documents/">All documents →</a></header>
+<article>
+<h2>Vehicle documents · {{rows|length}}</h2>
+<p>Expired or due within 30 days. Renew the document to update its alert.</p>
+<button type="button" id="notify">Enable browser reminders</button>
+<p id="notice" role="status">Daily reminders while this app is open on this device.</p>
+{% for doc,status in rows %}
+<div class="row"><div><strong>{{doc.vehicle}} · {{doc.kind}}</strong><br>{{doc.number}} · {{doc.expiry|date:"j M Y"}}</div>
+<strong {% if doc.expiry <= today %}class="warn"{% endif %}>{{status}}</strong>
+<a href="/documents/{{doc.pk}}/view/">Review →</a></div>
+{% empty %}<p>No documents due within 30 days.</p>{% endfor %}
+</article>
+{% endblock %}

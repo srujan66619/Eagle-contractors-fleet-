@@ -10,6 +10,8 @@ class Vehicle(m.Model):
     registration=m.CharField(max_length=24,unique=True)
     model=m.CharField(max_length=80)
     vehicle_type = m.CharField(max_length=100, blank=True)
+    category = m.CharField(max_length=10, blank=True, choices=[("AC","AC"),("Non AC","Non AC")])
+    capacity = m.PositiveSmallIntegerField("Seating capacity", null=True, blank=True, validators=[MinValueValidator(1)])
     def clean(self):
         self.registration=''.join(self.registration.upper().split())
     def __str__(self): return self.registration
@@ -135,11 +137,29 @@ class Expense(m.Model):
     notes=m.CharField(max_length=180,blank=True)
 
 class Document(m.Model):
+    number = m.CharField("Document / policy number", max_length=80, blank=True)
+    issuer = m.CharField("Issuer / insurer", max_length=100, blank=True)
+    issued = m.DateField("Valid from", null=True, blank=True)
+
+    def clean(self):
+        if self.expiry and self.issued and self.issued > self.expiry:
+            raise ValidationError({"expiry":"Expiry cannot precede the start date."})
+
     vehicle=m.ForeignKey(Vehicle,on_delete=m.PROTECT)
     kind=m.CharField(max_length=30,choices=choices("Insurance","Permit","Fitness","Pollution","Registration","Tax"))
     expiry=m.DateField()
     class Meta:
         constraints=[m.UniqueConstraint(fields=["vehicle","kind"],name="current_document")]
+
+class DocumentScan(m.Model):
+    """Keep each scan with its original expiry, including after renewal."""
+    document = m.ForeignKey(Document, on_delete=m.PROTECT, related_name="scans")
+    expiry = m.DateField()
+    number = m.CharField(max_length=80, blank=True)
+    uploaded = m.DateTimeField(auto_now_add=True)
+    extension = m.CharField(max_length=4)
+    data = m.BinaryField()
+
 
 class Invoice(m.Model):
     number=m.CharField(max_length=50,unique=True)

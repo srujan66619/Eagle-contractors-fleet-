@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block content %}<a href="/{{key}}/">← {{page_title}}</a><h1>{% if pk %}Edit{% else %}Add{% endif %} {{kind|lower}}</h1>
-<article class="editor {% if sections %}wide{% endif %}"><form method="post">{% csrf_token %}
+<article class="editor {% if sections %}wide{% endif %}"><form method="post" enctype="multipart/form-data">{% csrf_token %}
 {% if sections %}
 {{form.non_field_errors}}
 {% if key == "transactions" %}<p>Use only for separate income and costs. Do not repeat trips, overheads, payroll or stock here.</p>{% endif %}
@@ -42,5 +42,7 @@ for(const button of document.querySelectorAll('.service-choice')){
 form.addEventListener('input' ,estimate);estimate();
 </script>{% endif %}
 {% else %}{% if key == "payroll" %}<p>Paid locks the record and posts net pay to Bank today. Do not repeat as an overhead.</p>{% elif key == "movements" %}<p>Receipts debit inventory and credit Bank. Issues expense weighted cost. Entries lock on save.</p>{% endif %}{{form.as_p}}{% endif %}
+{% if key == "vehicles" %}{% include "vehicle_papers.html" %}{% endif %}
+{% if key == "documents" %}<p>PDF, JPG or PNG up to 5 MB. Each upload is saved with its expiry date. {% if pk %}<a href="/documents/{{pk}}/view/">View previous files</a>{% endif %}</p>{% endif %}
 {% include "formextras.html" %}
 <button>Save {{kind|lower}}</button></form></article>{% endblock %}

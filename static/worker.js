@@ -6,3 +6,7 @@ self.addEventListener("fetch",event=>{
    {status:503,headers:{"Content-Type":"text/html; charset=utf-8"}})));
  }
 });
+self.addEventListener('notificationclick',event=>{
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow('/renewals/'));
+});

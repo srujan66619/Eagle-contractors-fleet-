@@ -8,6 +8,7 @@ from django.db.models import Sum
 from django.http import Http404,HttpResponse
 from django.shortcuts import render,redirect,get_object_or_404
 from django.utils.timezone import localdate
+from . import documents
 from .models import Vehicle,Driver,Trip,Expense,Document,Invoice,Receipt,Attendance
 
 from .models import AdditionalService, Maintenance, Rate, Ticket, Site, Checkin, Overhead
@@ -41,7 +42,9 @@ def home(request):
         if request.user.has_perm("fleet.view_"+model._meta.model_name):
             for obj in model.objects.filter(expiry__lte=due).select_related():
                 label=f"{obj.vehicle} · {obj.kind}" if key=="documents" else f"{obj.name} · Licence"
-                alerts.append((obj.expiry,label,f"/{key}/{obj.pk}/"))
+                if key=="documents":
+                    label += " · " + documents.status(obj.expiry,today)
+                alerts.append((obj.expiry,label,f"/documents/{obj.pk}/view/" if key=="documents" else ""))
     if request.user.has_perm("fleet.view_maintenance"):
         for job in Maintenance.objects.filter(due__lte=due,status__in=["Scheduled","In service"]).select_related():
             alerts.append((job.due,f"{job.vehicle} · {job.work}",f"/maintenance/{job.pk}/"))
@@ -101,9 +104,17 @@ def records(request,key):
     if model is Trip:
         fields=["id","date","status","vehicle","driver","origin","destination","client","distance","fare"] + [f for f in fields if f not in ("date","status","vehicle","driver","origin","destination","client")]
     items=model.objects.select_related().order_by("-id")
+    compliance = model is Vehicle and request.user.has_perm("fleet.view_document")
+    if compliance:
+        items = items.prefetch_related("document_set")
+        fields.insert(2,"compliance")
     if model in (Expense,Receipt):
         items=items.select_related("posting__reversal")
         fields.append("posting_status")
+    vehicle_filter = None
+    if model is Document and request.GET.get("vehicle","").isdigit():
+        vehicle_filter = get_object_or_404(Vehicle, pk=request.GET["vehicle"])
+        items = items.filter(vehicle=vehicle_filter)
     options=[]
     state=request.GET.get("state","")
     if model in (Vehicle,Driver,AdditionalService,Rate,Party,Account):
@@ -131,6 +142,11 @@ def records(request,key):
     query=request.GET.get("q","").lower().strip()
     rows=[]
     for obj in items:
+        if compliance:
+            today = localdate()
+            dates = [d.expiry for d in obj.document_set.all()]
+            obj.compliance = ("No documents" if not dates else "Expired" if min(dates)<today
+                else "Expiring" if min(dates)<=today+timedelta(days=30) else "Recorded dates current")
         if model is Transaction:
             obj.posting_status="Reversed" if hasattr(obj.posting,"reversal") else "Posted"
         if model is Driver:
@@ -149,7 +165,7 @@ def records(request,key):
         for _,row in rows:
             writer.writerow(["'"+v if v.lstrip().startswith(("=","+","-","@")) else v for v in row])
         return response
-    return render(request,"list.html",dict(nav=modules,key=key,record_name=model._meta.verbose_name,fields=fields,rows=rows,q=query,period=period,state=state,options=options,
+    return render(request,"list.html",dict(nav=modules,key=key,vehicle_filter=vehicle_filter,record_name=model._meta.verbose_name,fields=fields,rows=rows,q=query,period=period,state=state,options=options,
         add=request.user.has_perm("fleet.add_"+model._meta.model_name),
         edit=model not in locked and request.user.has_perm("fleet.change_"+model._meta.model_name)))
 
@@ -166,7 +182,12 @@ def editor(request,key,pk=None):
     if model is Attendance and obj and hasattr(obj,"checkin"):
         return HttpResponse("Location check-ins cannot be edited.",status=409)
     Form=forms.modelform_factory(model,fields="__all__",widgets={k:forms.DateInput(format="%Y-%m-%d",attrs={"type":"date"}) for k in ("date","expiry","due","completed_on","joined","until","next_due_date","date_of_birth","effective_from","from_date","to_date")})
-    form=Form(request.POST if request.method=="POST" else None,instance=obj)
+    existing, papers = documents.vehicle_papers(request,obj) if model is Vehicle else ([],[])
+    if model is Document:
+        Form = documents.Paperwork
+    form=Form(request.POST if request.method=="POST" else None,files=request.FILES if request.method=="POST" else None,instance=obj)
+    if model is Document and not pk and request.GET.get("vehicle","").isdigit():
+        form.initial["vehicle"] = request.GET["vehicle"]
     from .entry import configure
     sections = configure(form, model)
     if model in (Receipt,Expense) and not pk and request.GET.get("trip","").isdigit() and request.user.has_perm("fleet.view_trip"):
@@ -185,7 +206,8 @@ def editor(request,key,pk=None):
     rates=[]
     if model is Trip and request.user.has_perm("fleet.view_rate"):
         rates=list(Rate.objects.filter(active=True).order_by("-is_default","name").values("name","vehicle_type","is_default","base_fare","per_km","per_minute_waiting"))
-    if form.is_valid():
+    papers_valid = all([paper.is_valid() for paper in papers])
+    if form.is_valid() and papers_valid:
         try:
             with transaction.atomic():
                 if model is Expense:
@@ -212,7 +234,14 @@ def editor(request,key,pk=None):
                 if model in (Payroll,Movement):
                     from .accounting import integrate
                     integrate(form.instance,request.user.username)
-                form.save()
+                if model is Document:
+                    form.save_with_scan()
+                else:
+                    form.save()
+                for paper in papers:
+                    if paper.has_changed():
+                        paper.instance.vehicle = form.instance
+                        paper.save_with_scan()
         except forms.ValidationError as error:
             form.add_error(None,error)
         except IntegrityError:
@@ -221,7 +250,7 @@ def editor(request,key,pk=None):
             if model in (Expense,Receipt) and form.instance.trip_id and request.user.has_perm("fleet.view_trip"):
                 return redirect(f"/trips/{form.instance.trip_id}/sheet/")
             return redirect(f"/{key}/")
-    return render(request,"edit.html",dict(nav=modules,key=key,form=form,pk=pk,rates=rates,kind=model._meta.verbose_name, sections=sections,
+    return render(request,"edit.html",dict(nav=modules,key=key,form=form,pk=pk,rates=rates,existing=existing,papers=papers,kind=model._meta.verbose_name, sections=sections,
         extras=AdditionalService.objects.filter(active=True) if model is Trip else [],
         parties=Party.objects.filter(active=True) if request.user.has_perm("fleet.view_party") else [],
         accounts=Account.objects.filter(active=True) if model is Transaction else [],

@@ -1,0 +1,17 @@
+{% if papers or existing %}
+<h2 class="paper-title">Vehicle documents</h2>
+{% for doc in existing %}
+<p><a href="/documents/{{doc.pk}}/view/">{{doc.kind}} · {{doc.expiry}} · View files</a> {% if perms.fleet.change_document %} · <a href="/documents/{{doc.pk}}/">Renew</a>{% endif %}</p>
+{% endfor %}
+{% if papers %}
+<p>Add any documents you have. Each entry needs an expiry date. PDF, JPG or PNG up to 5 MB per document.</p>
+{% for paper in papers %}
+<details class="vehicle-paper" {% if paper.errors or forloop.first or paper.has_changed %}open{% endif %}>
+<summary>{{paper.title}}</summary>
+{{paper.non_field_errors}}
+<div class="trip-form">{% for field in paper %}<div>{{field.label_tag}}{{field}}{{field.errors}}</div>{% endfor %}</div>
+</details>
+{% endfor %}
+{% if form.errors or request.method == "POST" %}<p class="warn">Check errors and reselect files before saving.</p>{% endif %}
+{% endif %}
+{% endif %}

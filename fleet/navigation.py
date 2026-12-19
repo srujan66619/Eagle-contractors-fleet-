@@ -5,7 +5,7 @@ def navigation(request):
     groups = {
         "Fleet":[("parties","Party masters","party"),("routes","Live routes","trackpoint","trip"),("tickets","Support","ticket"),("trips","Trips","trip"),("vehicles","Vehicles","vehicle"),
                       ("drivers","Drivers","driver"),("maintenance","Maintenance","maintenance"),
-                      ("documents","Documents","document"),("rates","Rate cards","rate"),("services","Trip additional services","additionalservice"),("expenses","Vehicle expenses","expense")],
+                      ("documents","Documents","document"),("renewals","Expiry alerts","document"),("rates","Rate cards","rate"),("services","Trip additional services","additionalservice"),("expenses","Vehicle expenses","expense")],
         "HRM":[("salaries","Salary structures","salaryplan"),("policies","Leave policies","leavepolicy"),("holidays","Holidays","holiday"),("payslips","Payslips","payroll"),("departments","Departments","department"),("employees","Employees","employee"),
                ("timesheets","Timesheets","timesheet"),("calendar","Monthly calendar","employee","timesheet","leave"),("leaves","Leave requests","leave"),
                ("payroll","Payroll","payroll"),("attendance","Driver attendance","attendance"),
@@ -39,4 +39,6 @@ def navigation(request):
         titles.update(panel["links"])
         titles[panel["slug"]]=panel["short"]
     route=request.path.strip("/").split("/")[0]
-    return {"page_title":titles.get(route,route.title()),"panels":panels,"sharing":Trip.objects.filter(status="On road",tracker=user).exists()}
+    from .documents import upcoming
+    count = upcoming().count() if user.has_perm("fleet.view_document") else 0
+    return {"renewal_count":count, "page_title":titles.get(route,route.title()),"panels":panels,"sharing":Trip.objects.filter(status="On road",tracker=user).exists()}

@@ -27,7 +27,7 @@
 {% if perms.fleet.view_document or perms.fleet.view_driver or perms.fleet.view_maintenance or brand.finance and perms.fleet.view_expense %}
 <article class="attention"><header><h2>Needs attention</h2></header>
 {% if brand.finance and pending %}<div class="row"><strong>{{pending}} pending expense{{pending|pluralize}}</strong><a href="{% if perms.fleet.review_expense %}/manager/{% else %}/expenses/?state=Pending{% endif %}">Review →</a></div>{% endif %}
-{% for date,label,url in alerts %}<div class="row"><strong>{{label}}</strong><span class="{% if date < today %}warn{% endif %}">{{date|date:"j M Y"}}{% if date < today %} · Overdue{% endif %}</span></div>{% endfor %}
+{% for date,label,url in alerts %}<div class="row"><strong>{{label}}</strong><span class="{% if date < today %}warn{% endif %}">{{date|date:"j M Y"}}{% if date < today %} · Overdue{% endif %}</span>{% if url and date and "documents" in url %}<a href="{{url}}">Review →</a>{% endif %}</div>{% endfor %}
 {% if not alerts and not pending %}<p>All caught up. No upcoming renewals or service due within 30 days.</p>{% endif %}</article>{% endif %}
 {% if key and brand.hr and perms.fleet.view_attendance %}<article><header><h2>Today's shifts</h2><a href="/attendance/">Attendance →</a></header>
 {% for shift in shifts %}<div class="row">{{shift.status}}<strong>{{shift.count}}</strong></div>{% empty %}<p>No shifts recorded today.</p>{% endfor %}</article>{% endif %}

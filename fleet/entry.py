@@ -1,8 +1,9 @@
 """Field groups shared by create and edit screens."""
 from django import forms
-from .models import Trip, Employee, Expense, Maintenance, Transaction, Party, Rate
+from .models import Vehicle, Trip, Employee, Expense, Maintenance, Transaction, Party, Rate
 
 GROUPS = {
+    Vehicle: [("Vehicle details", "registration model vehicle_type category capacity active")],
     Trip: [
         ("Schedule & route", "date scheduled_time emergency origin pickup_reference destination drop_reference"),
         ("Patient details", "patient_name patient_phone patient_email reference_type reference purpose notes"),

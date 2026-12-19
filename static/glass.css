@@ -123,3 +123,12 @@ body:not(.dark) main>p,body:not(.dark) main>a:first-child{color:var(--ink)}
 }
 }
 @media print{#contrast{display:none}}
+
+.topline a.bell{display:inline-flex;align-items:center;gap:4px;flex-shrink:0;margin-left:auto;padding:6px}
+.bell b{background:var(--ink);color:var(--canvas);border-radius:14px;padding:2px 7px}
+.topline .bell ~ #contrast{margin-left:0}
+.editor details.vehicle-paper{border-top:1px solid var(--line);padding:14px 0}
+.editor .vehicle-paper summary{cursor:pointer;font-weight:650;color:var(--link)}
+.vehicle-paper .trip-form{margin-top:12px}
+.vehicle-paper .trip-form>div,.editor input[type=file]{min-width:0;max-width:100%}
+.editor .paper-title{margin-top:28px;margin-bottom:10px}

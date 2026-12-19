@@ -242,3 +242,63 @@ class SuiteTest(TestCase):
         entry=dict(reference="TEST-11",date=localdate(),kind="Revenue",head="Rental",account="Bank",amount=50,description="Depot rental")
         self.assertEqual(self.client.post("/transactions/new/",entry).status_code,302)
         self.assertContains(self.client.get("/transactions/"),"Depot rental")
+
+
+class DocumentFlowTest(TestCase):
+    def setUp(self):
+        from datetime import timedelta
+        self.today=localdate()
+        self.future=self.today+timedelta(days=45)
+        self.client.force_login(User.objects.create_superuser("dispatcher"))
+
+    def test_multiple_uploads_and_renewal(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from .models import Document, DocumentScan
+        data={"registration":"ts 01","model":"Van","active":"on","category":"AC","capacity":6,
+              "Insurance-number":"TEST-POLICY","Insurance-expiry":self.today,
+              "Insurance-scan":SimpleUploadedFile("policy.pdf",b"%PDF-1.7\n%%EOF"),
+              "Registration-expiry":self.future,"Registration-scan":SimpleUploadedFile("rc.jpg",b"\xff\xd8\xfftest")}
+        self.assertRedirects(self.client.post("/vehicles/new/",data),"/vehicles/")
+        self.assertEqual(Document.objects.count(),2)
+        doc=Document.objects.get(kind="Insurance")
+        self.assertContains(self.client.get("/renewals/"),"Expires today")
+        self.assertContains(self.client.get(f"/vehicles/{doc.vehicle_id}/"),"TS01")
+        url=f"/scans/{doc.scans.get().pk}/download/"
+        self.assertEqual(self.client.get(url).content,b"%PDF-1.7\n%%EOF")
+        self.assertNotContains(self.client.get("/documents/?csv=1"),"%PDF")
+        self.assertRedirects(self.client.post(f"/documents/{doc.pk}/",dict(expiry=self.future,
+            number="NEW",scan=SimpleUploadedFile("new.pdf",b"%PDF-2.0\n%%EOF"))),"/documents/")
+        self.assertEqual(DocumentScan.objects.count(),3)
+        self.assertContains(self.client.get(f"/documents/{doc.pk}/view/"),"TEST-POLICY")
+        self.assertEqual(self.client.get("/renewals/?count=1").json()["count"],0)
+        owner=User.objects.create_user("owner")
+        owner.groups.add(Group.objects.get(name="Eagle Owner"))
+        self.client.force_login(owner)
+        self.assertEqual(self.client.get(url).status_code,200)
+        self.assertEqual(self.client.get(f"/documents/{doc.pk}/").status_code,403)
+        self.client.force_login(User.objects.create_user("other"))
+        for path in (url,"/renewals/",f"/documents/{doc.pk}/view/"):
+            self.assertEqual(self.client.get(path).status_code,403)
+
+    def test_invalid_file_or_dates_do_not_create_vehicle(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        fields={"registration":"TN01","model":"Truck","Insurance-expiry":self.today}
+        for extra in ({"Permit-number":"123"},{"Insurance-issued":self.future},
+                      {"Permit-expiry":self.today,"Permit-scan":SimpleUploadedFile("bad.pdf",b"invalid")}):
+            self.assertEqual(self.client.post("/vehicles/new/",{**fields,**extra}).status_code,200)
+            self.assertFalse(Vehicle.objects.exists())
+        self.assertEqual(self.client.post("/vehicles/new/",dict(registration="AP01",model="Van")).status_code,302)
+
+    def test_alert_boundaries(self):
+        from datetime import timedelta
+        from .models import Document
+        v=Vehicle.objects.create(registration="TEST",model="Van")
+        for kind,days in (("Insurance",-1),("Tax",0),("Permit",30),("Fitness",31)):
+            Document.objects.create(vehicle=v,kind=kind,expiry=self.today+timedelta(days=days))
+        page=self.client.get("/renewals/")
+        for label in ("Expired 1 day ago","Expires today","30 days left"):
+            self.assertContains(page,label)
+        self.assertNotContains(page,"31 days left")
+        self.assertContains(self.client.get("/vehicles/"),"Expired")
+        counts=self.client.get("/renewals/?count=1").json()
+        self.assertEqual((counts["count"],counts["expired"]),(3,1))

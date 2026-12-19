@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block content %}
+<a href="/renewals/">← Expiry alerts</a>
+<header><h1>{{doc.vehicle}} · {{doc.kind}}</h1>{% if perms.fleet.change_document %}<a class="btn" href="/documents/{{doc.pk}}/">Renew / upload</a>{% endif %}</header>
+<article>
+<h2>{{status}}</h2>
+<p>{{doc.number}} {{doc.issuer}}</p>
+<p>{% if doc.issued %}Valid from {{doc.issued}} · {% endif %}Expiry {{doc.expiry}}</p>
+<h2>File history</h2>
+{% for scan in scans %}
+<div class="row"><div>Uploaded {{scan.uploaded}}<br>{{scan.number}} · Expiry {{scan.expiry}}</div><a href="/scans/{{scan.pk}}/download/">Download {{scan.extension|upper}}</a></div>
+{% empty %}<p>No file uploaded.</p>{% endfor %}
+</article>
+{% endblock %}
