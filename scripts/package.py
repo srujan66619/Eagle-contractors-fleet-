@@ -13,7 +13,7 @@ tracked=subprocess.check_output(["git","ls-files"],cwd=root,text=True).splitline
 files={}
 for name in tracked:
     path=root/name
-    if name in ("manage.py","office.py","requirements-office.txt","Start-Eagle.cmd","Backup-Eagle.cmd") or (
+    if name in ("manage.py","office.py","prepare_office.py","requirements-office.txt","Start-Eagle.cmd","Backup-Eagle.cmd") or (
         name.startswith(("fleet/","eagle/","templates/","static/")) and
         path.suffix in (".py",".html",".css",".js",".png") and name not in ("fleet/tests.py","fleet/test_suite.py")):
         files[name]=path.read_bytes()
