@@ -184,3 +184,10 @@ class SuiteTest(TestCase):
         self.assertEqual(sum(row[1] for row in context["trend"]),context["net"])
         self.assertEqual(sum(row[4] for row in context["bars"]),context["gross"])
         self.assertContains(self.client.get("/owner/?csv=1"),"Approved costs,Parts,Margin")
+
+    def test_activity_period_and_access(self):
+        week=self.client.get("/").context["activity"]
+        self.assertEqual((week["days"],week["total"],week["completed"]),(7,22,19))
+        self.assertEqual(self.client.get("/?days=14").context["activity"]["total"],24)
+        self.client.force_login(User.objects.create_user("restricted"))
+        self.assertNotContains(self.client.get("/"),"Trip activity")

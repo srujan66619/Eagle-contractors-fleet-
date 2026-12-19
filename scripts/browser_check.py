@@ -30,6 +30,13 @@ class UI(StaticLiveServerTestCase):
             page.fill('#id_password',pword)
             page.click('button')
             page.wait_for_selector('h1:text("Welcome, owner")')
+            page.click("#contrast")
+            assert page.locator("body.solid").count()==1
+            page.click("#contrast")
+            page.click(".range a:text('14 days')")
+            assert page.locator(".axis a").count()==14
+            page.locator(".axis a").last.click()
+            page.wait_for_url("**/trips/?start=*")
             page.keyboard.press("Control+k")
             page.fill("#finder input","payslips")
             page.keyboard.press("Enter")

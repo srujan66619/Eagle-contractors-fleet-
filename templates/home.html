@@ -1,11 +1,11 @@
 {% extends 'base.html' %}
 {% block content %}
 <header class="heading"><div><h1>{% if key %}Fleet overview{% else %}Welcome, {{user.first_name|default:user.username}}{% endif %}</h1>
-<p>{{today|date:"l, j F Y"}}{% if practice %} · Sample records{% endif %}</p></div>
+<p>{{today|date:"l, j F Y"}}</p></div>
 {% if perms.fleet.add_trip %}<a class="btn" href="/trips/new/">＋ New trip</a>{% endif %}</header>
 {% if not key %}
 <div class="launch">
-{% for panel in panels %}<a href="/{{panel.slug}}/"><i>{% include "icon.html" %}</i><strong>{{panel.short}}</strong><span>{{panel.caption}}</span></a>{% endfor %}
+{% for panel in panels %}<a class="{{panel.slug}}" href="/{{panel.slug}}/"><i>{% include "icon.html" %}</i><strong>{{panel.short}}</strong><span>{{panel.caption}}</span></a>{% endfor %}
 </div>
 {% else %}{% for panel in panels %}{% if panel.active %}{% include "links.html" %}{% endif %}{% endfor %}{% endif %}
 {% if perms.fleet.view_vehicle or perms.fleet.view_trip or brand.finance and perms.fleet.view_expense %}
@@ -17,6 +17,7 @@
 </section>
 {% endif %}
 <div class="boards dispatch">
+{% if activity %}{% include "activity.html" %}{% endif %}
 {% if perms.fleet.view_trip %}
 <article><header><h2>Dispatch board</h2><a href="/trips/">All trips →</a></header>
 {% for t in active %}{% include "dispatch.html" %}{% endfor %}
@@ -24,7 +25,7 @@
 {% if not active and not upcoming %}<p>No trips on the road or scheduled.</p>{% endif %}</article>
 {% endif %}
 {% if perms.fleet.view_document or perms.fleet.view_driver or perms.fleet.view_maintenance or brand.finance and perms.fleet.view_expense %}
-<article><header><h2>Needs attention</h2></header>
+<article class="attention"><header><h2>Needs attention</h2></header>
 {% if brand.finance and pending %}<div class="row"><strong>{{pending}} pending expense{{pending|pluralize}}</strong><a href="{% if perms.fleet.review_expense %}/manager/{% else %}/expenses/?state=Pending{% endif %}">Review →</a></div>{% endif %}
 {% for date,label,url in alerts %}<div class="row"><strong>{{label}}</strong><span class="{% if date < today %}warn{% endif %}">{{date|date:"j M Y"}}{% if date < today %} · Overdue{% endif %}</span></div>{% endfor %}
 {% if not alerts and not pending %}<p>All caught up. No upcoming renewals or service due within 30 days.</p>{% endif %}</article>{% endif %}

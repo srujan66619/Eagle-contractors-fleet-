@@ -48,3 +48,16 @@ if(document.querySelector('.dispatch')){
      !window.getSelection().toString())location.reload()
  },60000)
 }
+const contrast=document.getElementById('contrast')
+if(contrast){
+ function setOpacity(solid){
+  document.body.classList.toggle('solid',solid)
+  contrast.setAttribute('aria-pressed',String(solid))
+ }
+ setOpacity(localStorage.getItem('transparency')==='reduced')
+ contrast.onclick=()=>{
+  const solid=!document.body.classList.contains('solid')
+  setOpacity(solid)
+  localStorage.setItem('transparency',solid?'reduced':'glass')
+ }
+}

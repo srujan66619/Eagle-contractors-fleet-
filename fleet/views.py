@@ -52,6 +52,8 @@ def home(request):
     vehicles=Vehicle.objects.count() if request.user.has_perm("fleet.view_vehicle") else None
     overview={}
     if request.user.has_perm("fleet.view_trip"):
+        from .activity import activity
+        overview["activity"]=activity(trips,today,request.GET.get("days"))
         overview["upcoming"]=trips.filter(status="Scheduled").order_by("date","scheduled_time")[:6]
     if request.user.has_perm("fleet.view_attendance"):
         from django.db.models import Count
