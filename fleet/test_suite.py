@@ -318,13 +318,15 @@ class LiveRunTest(TestCase):
         url=f"/trips/new/?request={booking.pk}"
         self.assertEqual(self.client.get(url).status_code,404)
         review=f"/requests/{booking.pk}/review/"
-        self.assertEqual(self.client.post(review,{"action":"approve"}).status_code,403)
+        from .views import review_token
+        token=review_token(booking)
+        self.assertEqual(self.client.post(review,{"action":"approve","token":token}).status_code,403)
         supervisor=User.objects.create_user("review")
         supervisor.groups.add(Group.objects.get(name="Eagle Supervisor"))
         self.client.force_login(supervisor)
-        self.assertRedirects(self.client.post(review,{"action":"approve"}),"/live/")
+        self.assertRedirects(self.client.post(review,{"action":"approve","token":token}),"/live/")
         self.client.force_login(User.objects.get(username="ops"))
-        self.assertEqual(self.client.post(review,{"action":"approve"}).status_code,409)
+        self.assertEqual(self.client.post(review,{"action":"approve","token":token}).status_code,409)
         self.assertContains(self.client.get(url),"Store")
         data.update(driver=Driver.objects.first().pk,vehicle=Vehicle.objects.first().pk,base_fare=300,per_km=10)
         self.assertEqual(self.client.post(url,data).status_code,302)
@@ -394,13 +396,15 @@ class RulesTest(TestCase):
         self.assertEqual(self.client.post("/requests/new/",data).status_code,302)
         booking=Booking.objects.latest("pk")
         approve=f"/requests/{booking.pk}/review/"
+        from .views import review_token
+        token=review_token(booking)
         assign=f"/trips/new/?request={booking.pk}"
         self.assertEqual(self.client.post("/trips/new/",data).status_code,403)
-        self.assertEqual(self.client.post(approve,{"action":"approve"}).status_code,403)
+        self.assertEqual(self.client.post(approve,{"action":"approve","token":token}).status_code,403)
         self.assertEqual(self.client.get(assign).status_code,404)
         self.client.force_login(supervisor)
         self.assertContains(self.client.get("/live/"),"Approve")
-        self.assertEqual(self.client.post(approve,{"action":"approve"}).status_code,302)
+        self.assertEqual(self.client.post(approve,{"action":"approve","token":token}).status_code,302)
         self.client.force_login(staff)
         data.update(vehicle=vehicle.pk,driver=Driver.objects.first().pk,origin="Tampered",status="Completed")
         self.assertEqual(self.client.post(assign,data).status_code,302)
@@ -544,3 +548,84 @@ class RulesTest(TestCase):
         self.assertEqual(part.stock_value,Decimal("30.01"))
         self.assertEqual(part.available,3)
         call_command("checkbooks",stdout=StringIO())
+
+
+class ParityRegressionTest(TestCase):
+    def setUp(self):
+        from .models import Booking, Trip
+        seed()
+        self.client.force_login(User.objects.create_superuser("regression"))
+        self.booking=Booking.objects.get(stage="Draft")
+        self.trip=Trip.objects.get(status="Scheduled")
+
+    def test_review_requires_current_request(self):
+        from .views import review_token
+        old=review_token(self.booking)
+        self.booking.destination="New destination"
+        self.booking.save()
+        url=f"/requests/{self.booking.pk}/review/"
+        self.assertEqual(self.client.post(url,dict(token=old,action="approve")).status_code,409)
+        self.booking.refresh_from_db()
+        self.assertEqual(self.booking.stage,"Draft")
+        self.assertContains(self.client.get("/live/"),review_token(self.booking))
+
+    def test_request_and_trip_search(self):
+        from .models import Trip
+        self.assertEqual(self.client.get("/live/",{"q":str(self.booking)}).context["rows"],[self.booking])
+        trip=Trip.objects.first()
+        self.assertEqual(self.client.get("/live/",{"q":str(trip)}).context["rows"],[trip])
+
+    def test_request_reference_survives_assignment(self):
+        self.trip.booking=self.booking
+        self.trip.save()
+        self.booking.stage="Assigned"
+        self.booking.save()
+        self.assertEqual(self.client.get("/live/",{"q":str(self.booking)}).context["rows"],[self.trip])
+
+    def test_payment_cannot_move_to_another_trip(self):
+        from .models import Trip, Receipt
+        original=Trip.objects.get(fare_override=10000)
+        other=self.trip
+        other.status="Completed"
+        other.base_fare=500
+        other.save()
+        url=f"/receipts/new/?trip={original.pk}"
+        data=dict(trip=other.pk,date=localdate(),method="Cash",reference="WRONG",amount=100)
+        self.assertEqual(self.client.post(url,data).status_code,409)
+        self.assertFalse(Receipt.objects.filter(reference="WRONG").exists())
+
+    def test_expense_cannot_leave_linked_trip(self):
+        other=Vehicle.objects.exclude(pk=self.trip.vehicle_id).first()
+        self.assertEqual(self.client.post(f"/expenses/new/?trip={self.trip.pk}",
+            dict(vehicle=other.pk,trip="",category="Fuel",amount=50,date=localdate())).status_code,409)
+
+    def test_each_role_can_open_its_visible_tools(self):
+        for group in Group.objects.filter(name__startswith="Eagle "):
+            user=User.objects.create_user(f"role-{group.pk}")
+            user.groups.add(group)
+            self.client.force_login(user)
+            overview=self.client.get("/?overview=1")
+            self.assertEqual(overview.status_code,200)
+            for panel in overview.context["panels"]:
+                for path,_ in [(panel["slug"],"")]+panel["links"]:
+                    with self.subTest(role=group.name,path=path):
+                        self.assertEqual(self.client.get(f"/{path}/").status_code,200)
+
+    def test_linked_receipt_and_expense_without_disabled_fields(self):
+        from .models import Trip,Receipt,Expense
+        original=Trip.objects.get(fare_override=10000)
+        url=f"/receipts/new/?trip={original.pk}"
+        self.assertContains(self.client.get(url),"Amount due ₹3000.00")
+        self.assertEqual(self.client.post(url,dict(date=localdate(),method="Cash",amount=30,reference="LOCKED")).status_code,302)
+        self.assertEqual(Receipt.objects.get(reference="LOCKED").trip,original)
+        self.assertEqual(self.client.post(f"/expenses/new/?trip={original.pk}",
+            dict(date=localdate(),category="Fuel",amount=75,reference="FUEL15")).status_code,302)
+        expense=Expense.objects.get(reference="FUEL15")
+        self.assertEqual((expense.vehicle,expense.trip),(original.vehicle,original))
+
+    def test_half_paisa_fare(self):
+        from decimal import Decimal
+        self.trip.base_fare=Decimal("500")
+        self.trip.per_km=Decimal("2.01")
+        self.trip.manual_distance=Decimal("0.50")
+        self.assertEqual(self.trip.fare,Decimal("501.01"))

@@ -144,3 +144,4 @@ body:not(.dark) main>p,body:not(.dark) main>a:first-child{color:var(--ink)}
 .run-actions button{padding:8px;font-size:12px}
 .run-actions .cancel-request{color:var(--ink);background:transparent;box-shadow:none}
 @media(max-width:1000px){.run{grid-template-columns:1fr 1fr}.run-actions{grid-column:1/-1}.stages{grid-template-columns:repeat(3,1fr)}.stages a{padding:10px}}
+.editor button.service-choice[aria-pressed=true]{background:var(--accent);color:white}

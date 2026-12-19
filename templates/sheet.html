@@ -9,6 +9,7 @@
 {% elif trip.stage == "Completed" %}<a href="/trips/{{trip.pk}}/action/close/">Close trip</a><a href="/trips/{{trip.pk}}/action/reopen/">Reopen trip</a>{% endif %}
 {% endif %}</div>
 <h1>{{trip.origin}} → {{trip.destination}}</h1>
+{% if trip.booking_id %}<p>Request {{trip.booking}} · Approved by {{trip.booking.approved_by|default:"—"}}</p>{% endif %}
 <p>{{trip.date}} {{trip.scheduled_time|default:""}} · {{trip.vehicle}} · {{trip.driver}} · {{trip.client}}</p>
 <p>{% if trip.emergency %}Emergency · {% endif %}{{trip.services}}</p>
 {% include "expired.html" %}<section>

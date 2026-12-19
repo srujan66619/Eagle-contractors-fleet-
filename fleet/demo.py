@@ -9,7 +9,8 @@ from .models import Vehicle, Driver, Trip, Expense, Receipt, Overhead, Document
 def seed():
     if Vehicle.objects.exists():
         return
-    from .models import AdditionalService
+    from .models import AdditionalService, Rate
+    Rate.objects.create(name="Practice standard",base_fare=300,per_km=10,is_default=True)
     for name in ("Driver Tip","Parking","Nursing","Oxygen","Technician","Ventilator","Waiting Time","Water Service"):
         AdditionalService.objects.get_or_create(name=name, defaults={"charges":100})
     today = localdate()
@@ -18,7 +19,7 @@ def seed():
     Booking.objects.create(origin="Depot",destination="Airport",client="Demo Logistics")
     Booking.objects.create(origin="Office",destination="Station",stage="Approved")
     OrganizationEntry.objects.create(kind="Position",name="Dispatcher",code="OPS")
-    van = Vehicle.objects.create(registration="DEMO01", model="Truck")
+    van = Vehicle.objects.create(registration="DEMO01", model="Truck", category="AC")
     driver = Driver.objects.create(name="Ravi (Demo)",phone="0000000000",
                                     licence="DEMO1",expiry=today+timedelta(days=120))
     trip = Trip.objects.create(vehicle=van,driver=driver,date=today,status="Completed",
@@ -64,7 +65,7 @@ def seed():
     Transaction.objects.create(reference=posting.reference,kind="Revenue",head="Rental",account="Bank",amount=1500,posting=posting)
     # A week of practice dispatches. Closed training runs have no billable fare.
     for n in range(1,6):
-        vehicle=Vehicle.objects.create(registration=f"DEMO0{n+1}",model="Tipper")
+        vehicle=Vehicle.objects.create(registration=f"DEMO0{n+1}",model="Tipper",category="Non AC")
         operator=Driver.objects.create(name=["Kiran","Arun","Raju","Siva","Mani"][n-1]+" (Demo)",
             phone="0000000000",licence=f"TRAIN{n}",expiry=today+timedelta(days=100))
         for offset,volume in enumerate([3,5,2,4,1,3,2],1):

@@ -39,7 +39,7 @@ for action in ("Start","Backup"):
     client[f"{action}-Fleet.cmd"]=client.pop(f"{action}-Eagle.cmd").replace(b"Eagle",b"Fleet")
 client["GETTING-STARTED.txt"]=(root/"CLIENT.txt").read_bytes()
 files["client-base.zip"]=bundle(client)
-for name in ("Try-Demo.cmd","START-HERE.txt","READ-ME-FIRST.txt","SELLER.txt","CLIENT.txt","README.md","scripts/package.py","fleet/tests.py","fleet/test_suite.py"):
+for name in ("Try-Demo.cmd","START-HERE.txt","V15-CHECKLIST.md","READ-ME-FIRST.txt","SELLER.txt","CLIENT.txt","README.md","scripts/package.py","fleet/tests.py","fleet/test_suite.py"):
     files[name]=(root/name).read_bytes()
 target.write_bytes(bundle(files))
 print(target,target.stat().st_size)

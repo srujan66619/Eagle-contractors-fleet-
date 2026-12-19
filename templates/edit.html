@@ -1,6 +1,19 @@
 {% extends 'base.html' %}
-{% block content %}{% if key == "requests" or booking %}<a href="/live/">← Live trips</a>{% else %}<a href="/{{key}}/">← {{page_title}}</a>{% endif %}<h1>{% if booking %}Assign {{booking}} · {% endif %}{% if pk %}Edit{% else %}Add{% endif %} {{kind|lower}}</h1>
+{% block content %}{% if key == "requests" or booking %}<a href="/live/">← Live trips</a>{% else %}<a href="/{{key}}/">← {{page_title}}</a>{% endif %}<h1>{% if booking %}Assign {{booking}}{% else %}{% if pk %}Edit{% else %}Add{% endif %} {{kind|lower}}{% endif %}</h1>
 <article class="editor {% if sections %}wide{% endif %}"><form method="post" enctype="multipart/form-data">{% csrf_token %}
+{% if booking %}
+<h2>{{booking.origin}} → {{booking.destination}}</h2>
+<p>{{booking.date}} {{booking.scheduled_time|default:""}} · {{booking.client|default:"Approved request"}} {% if booking.emergency %} · Emergency{% endif %}</p>
+<details class="vehicle-paper"><summary>Approved request details</summary>
+<div class="trip-form">
+{% for field in form %}{% if field.field.disabled and field.name != "completed_on" and field.name != "manual_distance" and field.name != "start_km" and field.name != "end_km" and field.name != "waiting_minutes" %}
+<div>{{field.label_tag}}{{field}}{{field.errors}}</div>{% endif %}{% endfor %}
+</div></details>
+{% endif %}
+{% if linked_trip %}
+<p>{{linked_trip}} · {{linked_trip.origin}} → {{linked_trip.destination}} · {{linked_trip.vehicle}}</p>
+{% if key == "receipts" %}<h2>Amount due ₹{{form.initial.amount}}</h2>{% endif %}
+{% endif %}
 {% if sections %}
 {{form.non_field_errors}}
 {% if key == "transactions" %}<p>Use only for separate income and costs. Do not repeat trips, overheads, payroll or stock here.</p>{% endif %}
@@ -8,17 +21,23 @@
 {% for title, fields in sections %}
 <h2>{{title}}</h2>
 {% if title == "Additional services" and extras %}
-<small>Select a service to copy its name and charge. Edit the totals below as needed.</small>
-<div style="grid-column:1/-1">{% for extra in extras %}<button type="button" class="service-choice" data-name="{{extra.name}}" data-price="{{extra.charges}}">+ {{extra.name}} · ₹{{extra.charges}}</button> {% endfor %}</div>
+<small>Select a service to add its charge. Select it again to undo. You can also edit the totals below.</small>
+<div style="grid-column:1/-1">{% for extra in extras %}<button type="button" class="service-choice" aria-pressed="false" data-name="{{extra.name}}" data-price="{{extra.charges}}">+ {{extra.name}} · ₹{{extra.charges}}</button> {% endfor %}</div>
 {% elif title == "Distance & waiting" %}<small>Manual distance takes priority over odometer readings.</small>
 {% elif title == "Pricing · INR" %}<small>Fare override replaces the calculated total including services.</small>
 {% if rates %}{{rates|json_script:"cards"}}<label>Copy prices from rate card<select id="rate"><option value="">Manual prices</option>{% for rate in rates %}<option value="{{forloop.counter0}}">{{rate.name}} {{rate.vehicle_type}}{% if rate.is_default %} · Default{% endif %}</option>{% endfor %}</select></label>{% endif %}
 {% endif %}
-{% for field in fields %}<div>{{field.label_tag}}{{field}}{{field.errors}}{% if field.help_text %}<small>{{field.help_text}}</small>{% endif %}</div>{% endfor %}
+{% for field in fields %}
+{% if title == "Dispatch" and field.name == "vehicle" %}
+<label>Vehicle category<select id="category-filter"><option value="">All vehicles</option><option>AC</option><option>Non AC</option></select></label>
+{% endif %}
+<div>{{field.label_tag}}{{field}}{{field.errors}}{% if field.help_text %}<small>{{field.help_text}}</small>{% endif %}</div>{% endfor %}
 {% endfor %}
 </div>
 {% if key == "trips" %}
 {{warning_dates|json_script:"document-dates"}}
+{{vehicle_categories|json_script:"categories"}}
+<script src="/static/fare.js"></script>
 <p><output id="preview"></output></p>
 <script>
 const form=document.querySelector('.editor form');
@@ -31,20 +50,45 @@ function estimate(){
  const day=[form.elements.date.value,'{{today|date:"Y-m-d"}}'].sort().pop();
  const expired=documentDates.filter(d=>String(d.vehicle_id)===form.elements.vehicle.value && d.expiry<day);
  warning.textContent=expired.length?'Expired by dispatch date · '+expired.map(d=>d.kind+' '+d.expiry).join(', '):'';
- const value=name=>Number(form.elements[name].value);
- const filled=name=>form.elements[name].value!=='';
- const km=filled('manual_distance')?value('manual_distance'):filled('end_km')&&filled('start_km')?value('end_km')-value('start_km'):null;
- const fare=filled('fare_override')?value('fare_override'):value('service_charges')+value('base_fare')+km*value('per_km')+value('waiting_minutes')*value('per_minute_waiting');
- document.querySelector('#preview').textContent=km<0?'Check odometer readings':(km===null?'Distance pending':km.toFixed(2)+' km')+' · Estimated fare ₹'+fare.toFixed(2);
+ document.querySelector('#preview').textContent=tripEstimate(form);
 }
+const categories=JSON.parse(document.getElementById('categories').textContent);
+const typeFilter=document.getElementById('category-filter');
+typeFilter.onchange=()=>{
+ const select=form.elements.vehicle;
+ for (const option of select.options){
+   option.hidden=option.disabled=!!(option.value && typeFilter.value && categories[option.value]!==typeFilter.value);
+ }
+ if(select.selectedOptions[0]?.disabled)select.value='';
+ estimate();
+};
 document.querySelector('#rate')?.addEventListener('change',event=>{if(event.target.value==='')return;const rate=JSON.parse(document.querySelector('#cards').textContent)[event.target.value];for(const field of ['base_fare','per_km','per_minute_waiting'])form.elements[field].value=rate[field]??'';form.elements.fare_override.value='';estimate()});
-for(const button of document.querySelectorAll('.service-choice')){
+const serviceButtons=document.querySelectorAll('.service-choice');
+const names=form.elements.services, charges=form.elements.service_charges;
+function manualServices(){
+ for(const button of serviceButtons)button.setAttribute('aria-pressed','false');
+}
+names.oninput=charges.oninput=manualServices;
+for(const button of serviceButtons){
  button.onclick=()=>{
-  const names=form.elements.services, charges=form.elements.service_charges;
-  const next=[names.value.trim(),button.dataset.name].filter(Boolean).join(', ');
+  const undo=button.getAttribute('aria-pressed')==='true';
+  const name=button.dataset.name;
+  const current=names.value.trim();
+  const price=Math.round(Number(button.dataset.price)*100);
+  let next=current;
+  if(undo){
+    const offset=(', '+current+', ').lastIndexOf(', '+name+', ');
+    if(offset<0)return;
+    next=((', '+current).slice(0,offset)+(', '+current).slice(offset+name.length+2)).slice(2);
+  }else{
+    next=[current,name].filter(Boolean).join(', ');
+  }
   if(next.length>names.maxLength){alert('Service names exceed the field limit.');return}
+  const amount=Math.round(Number(charges.value)*100)+(undo?-price:price);
+  if(amount<0 || amount>999999999999){alert('Check the service charge amount.');return}
   names.value=next;
-  charges.value=(Number(charges.value)+Number(button.dataset.price)).toFixed(2);
+  charges.value=(amount/100).toFixed(2);
+  button.setAttribute('aria-pressed',String(!undo));
   estimate();
  };
 }
@@ -74,5 +118,18 @@ if(!document.querySelector('.errorlist'))selectFields();
 {% endif %}
 {% if key == "vehicles" %}{% include "vehicle_papers.html" %}{% endif %}
 {% if key == "documents" %}<p>PDF, JPG or PNG up to 5 MB. Each upload is saved with its expiry date. {% if pk %}<a href="/documents/{{pk}}/view/">View previous files</a>{% endif %}</p>{% endif %}
+{% if key == "receipts" %}
+{{payment_methods|json_script:"payment-methods"}}
+<script>
+const methods=JSON.parse(document.getElementById('payment-methods').textContent);
+const method=document.getElementById('id_method'), account=document.getElementById('id_payment_account');
+function filterAccounts(){
+ for(const option of account.options){
+  option.hidden=option.disabled=!!(method.value && option.value && methods[option.value]!==method.value);
+ }
+ if(account.selectedOptions[0]?.disabled)account.value='';
+}
+method.onchange=filterAccounts;filterAccounts();
+</script>{% endif %}
 {% include "formextras.html" %}
 <button>{% if booking %}Assign trip{% elif key == "requests" %}Save draft{% else %}Save {{kind|lower}}{% endif %}</button></form></article>{% endblock %}

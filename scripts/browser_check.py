@@ -13,7 +13,7 @@ class UI(StaticLiveServerTestCase):
     def test_ui(self):
         pword=secrets.token_hex(20)
         User.objects.create_superuser("owner",password=pword)
-        v=Vehicle.objects.create(registration="DEMO 01",model="Tipper")
+        v=Vehicle.objects.create(registration="DEMO 01",model="Tipper",category="AC")
         d=Driver.objects.create(name="Demo driver",phone="1234",licence="D01",expiry=localdate()+timedelta(days=5))
         Trip.objects.create(vehicle=v,driver=d,origin="Hyderabad",destination="Vijayawada",status="On road")
         Maintenance.objects.create(vehicle=v,work="Oil change",due=localdate(),status="Scheduled")
@@ -57,11 +57,22 @@ class UI(StaticLiveServerTestCase):
                 page.get_by_text("Download PDF").click()
             assert Path(download.value.path()).read_bytes().startswith(b"%PDF")
             page.goto(base+'/trips/new/')
+            page.select_option('#id_vehicle',str(v.pk))
+            page.select_option('#category-filter','Non AC')
+            assert not page.input_value('#id_vehicle')
+            page.select_option('#category-filter','AC')
+            page.select_option('#id_vehicle',str(v.pk))
             page.select_option('#rate','0')
             assert page.input_value('#id_per_km')=='10.00'
             page.click("button.service-choice")
             assert page.input_value("#id_services")=="Parking"
             assert "555.00" in page.inner_text("#preview")
+            page.click("button.service-choice")
+            assert not page.input_value("#id_services")
+            assert page.input_value("#id_service_charges")=="0.00"
+            page.fill("#id_manual_distance","0.50")
+            page.fill("#id_per_km","2.01")
+            assert "501.01" in page.inner_text("#preview")
             page.fill("#id_fare_override","420")
             assert "420.00" in page.inner_text("#preview")
             page.goto(base+'/checkins/')
@@ -84,9 +95,15 @@ class UI(StaticLiveServerTestCase):
             page.goto(base+'/ledger/')
             page.get_by_text('Post',exact=True).click()
             page.wait_for_selector('summary:text("Reverse")')
+            from fleet.views import modules
+            routes=sorted(set(page.locator("nav a").evaluate_all("links=>links.map(a=>a.pathname.split('/')[1])"))-{'','admin'})
+            routes += [key+'/new' for key in modules]+['requests/new','']
+            print('Checking',len(routes),'pages per viewport',flush=True)
+            errors=[]
+            page.on("pageerror",lambda error:errors.append(str(error)))
             for width in (390,1366):
                 page.set_viewport_size({'width':width,'height':900})
-                for route in ['orchestration','live','requests/new','driverboard','tripreport','trial','vehicles','drivers','ledger','sites','checkins','tickets','maintenance','trips','cashbook','rates','attendance','expenses','invoices','manager','receipts','documents','']:
+                for route in routes:
                     assert page.goto(base+'/'+(route+'/' if route else '')).ok,route
                     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),route
                 page.screenshot(animations="disabled",path=f"{os.getenv('EAGLE_SCREENSHOTS', '/workspace')}/Eagle-{width}.png",full_page=True)
@@ -95,6 +112,7 @@ class UI(StaticLiveServerTestCase):
                     page.click('nav summary:text("Finance")')
                     page.click('nav a:text("General ledger")')
                     assert 'ledger' in page.url
+            assert not errors,errors
             browser.close()
     def test_staff(self):
         from django.contrib.auth.models import Group

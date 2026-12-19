@@ -242,9 +242,28 @@ def editor(request,key,pk=None):
                           ("cost_center","Cost center"),("shift","Shift"),("documents","Document")):
             suggestions[name]=OrganizationEntry.objects.filter(kind=kind,active=True)
             form.fields[name].widget.attrs["list"]="choices-"+name
+    linked_trip=None
+    if model in (Receipt,Expense) and not pk and "trip" in request.GET:
+        access(request,"trips")
+        number=request.GET["trip"]
+        if not number.isascii() or not number.isdigit() or len(number)>18:
+            raise Http404
+        linked_trip=get_object_or_404(Trip.objects.select_for_update(),pk=number)
+        fixed={"trip":linked_trip.pk}
+        if model is Expense:
+            fixed["vehicle"]=linked_trip.vehicle_id
+        for name,value in fixed.items():
+            if name in request.POST and request.POST[name]!=str(value):
+                return HttpResponse("Trip or vehicle changed. Reopen the entry from the correct trip.",status=409)
+            form.initial[name]=value
+            form.fields[name].disabled=True
+        if model is Receipt:
+            if linked_trip.status!="Completed" or linked_trip.closed or linked_trip.fare<=linked_trip.paid:
+                return HttpResponse("No open balance on this trip.",status=409)
+            form.initial["amount"]=linked_trip.fare-linked_trip.paid
     if model is Receipt:
         form.fields["payment_account"].queryset=PaymentAccount.objects.filter(active=True)
-        if request.method=="POST" and request.POST.get("trip","").isdigit():
+        if request.method=="POST" and not linked_trip and request.POST.get("trip","").isdigit() and len(request.POST["trip"])<=18:
             Trip.objects.select_for_update().filter(pk=request.POST["trip"]).first()
     if booking:
         form.initial.update({name:getattr(booking,name) for name in form.fields if hasattr(booking,name)})
@@ -256,11 +275,15 @@ def editor(request,key,pk=None):
         form.instance.booking=booking
     from .entry import configure
     sections = configure(form, model)
-    if model in (Receipt,Expense) and not pk and request.GET.get("trip","").isdigit() and request.user.has_perm("fleet.view_trip"):
-        trip=get_object_or_404(Trip,pk=request.GET["trip"])
-        form.initial.update(trip=trip.pk,vehicle=trip.vehicle_id)
-        if model is Receipt:
-            form.initial["amount"]=trip.fare-trip.paid
+    if booking:
+        # Assignment reuses the approved booking. Readings belong to start and finish.
+        for name in ("start_km","end_km","waiting_minutes","manual_distance","completed_on"):
+            form.fields[name].disabled=True
+        sections=[
+            ("Dispatch",[form["driver"],form["vehicle"],form["tracker"]]),
+            ("Additional services",[form["services"],form["service_charges"]]),
+            ("Pricing · INR",[form[n] for n in ("base_fare","per_km","per_minute_waiting","fare_override")]),
+        ]
     if model is Trip:
         from django.contrib.auth.models import User
         form.fields["tracker"].queryset=User.objects.filter(is_active=True,is_staff=False)
@@ -330,7 +353,10 @@ def editor(request,key,pk=None):
             if model in (Expense,Receipt) and form.instance.trip_id and request.user.has_perm("fleet.view_trip"):
                 return redirect(f"/trips/{form.instance.trip_id}/sheet/")
             return redirect(f"/{key}/")
-    return render(request,"edit.html",dict(nav=modules,key=key,form=form,pk=pk,rates=rates,booking=booking,warning_dates=warning_dates,today=localdate(),suggestions=suggestions,existing=existing,papers=papers,kind=model._meta.verbose_name, sections=sections,
+    return render(request,"edit.html",dict(nav=modules,key=key,form=form,pk=pk,rates=rates,booking=booking,linked_trip=linked_trip,
+        vehicle_categories=dict(Vehicle.objects.values_list("id","category")) if model is Trip else {},
+        payment_methods=dict(PaymentAccount.objects.filter(active=True).values_list("id","method")) if model is Receipt else {},
+        warning_dates=warning_dates,today=localdate(),suggestions=suggestions,existing=existing,papers=papers,kind=model._meta.verbose_name, sections=sections,
         extras=AdditionalService.objects.filter(active=True) if model is Trip else [],
         parties=Party.objects.filter(active=True) if request.user.has_perm("fleet.view_party") else [],
         accounts=Account.objects.filter(active=True) if model is Transaction else [],

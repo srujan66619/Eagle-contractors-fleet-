@@ -7,13 +7,13 @@
 <p>Manual distance takes priority. Fare override replaces the total.</p>{% elif action == "close" %}<p>Closing locks the trip after collection.</p>{% elif action == "reopen" %}<p>The vehicle and driver will be marked on the road.</p>{% endif %}
 <form method="post">{% csrf_token %}{{form.as_p}}
 {% if action == "complete" %}<p><output id="total"></output></p>
+<script src="/static/fare.js"></script>
 <script>
 const f=document.querySelector('.editor form');
-function recalc(){
- const km=f.manual_distance.value!==''?Number(f.manual_distance.value):f.end_km.value!==''?Number(f.end_km.value)-Number('{{trip.start_km|default:0}}'):0;
- const total=f.fare_override.value!==''?Number(f.fare_override.value):Number('{{trip.base_fare|default:0}}')+Number('{{trip.service_charges|default:0}}')+km*Number('{{trip.per_km|default:0}}')+Number(f.waiting_minutes.value)*Number('{{trip.per_minute_waiting|default:0}}');
- document.querySelector('#total').textContent=km.toFixed(2)+' km · Estimated fare ₹'+total.toFixed(2);
-}
+const saved={start_km:'{{trip.start_km|default_if_none:""}}',base_fare:'{{trip.base_fare|default:0}}',
+ service_charges:'{{trip.service_charges|default:0}}',per_km:'{{trip.per_km|default:0}}',
+ per_minute_waiting:'{{trip.per_minute_waiting|default:0}}'};
+function recalc(){document.querySelector('#total').textContent=tripEstimate(f,saved)}
 f.addEventListener('input',recalc);recalc();
 </script>{% endif %}
 <button>Confirm {{action}}</button></form></article>{% endblock %}

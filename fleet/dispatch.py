@@ -25,19 +25,29 @@ EDIT = "fleet.change_trip"
 
 @permission_required(VIEW, raise_exception=True)
 def live(request):
-    from .views import Period
+    from .views import Period, review_token
     period = Period(request.GET)
     q = request.GET.get("q","").strip()
     stage = request.GET.get("stage","")
-    requests = period.restrict(Booking.objects.exclude(stage="Assigned"))
-    trips = period.restrict(Trip.objects.select_related("driver","vehicle"))
+    requests = period.restrict(Booking.objects.exclude(stage="Assigned").select_related("requested_by"))
+    trips = period.restrict(Trip.objects.select_related("driver","vehicle","booking"))
     if q:
         common = Q(origin__icontains=q)|Q(destination__icontains=q)|Q(client__icontains=q)
-        number = q.upper().removeprefix("TRP-").removeprefix("REQ-")
-        if number.isascii() and number.isdigit() and len(number)<16:
-            common |= Q(pk=int(number))
-        requests = requests.filter(common)
-        trips = trips.filter(common|Q(driver__name__icontains=q)|Q(vehicle__registration__icontains=q))
+        prefix,_,digits=q.upper().partition("-")
+        if prefix in ("TRP","REQ") and digits.isascii() and digits.isdigit() and len(digits)<16:
+            if prefix=="REQ":
+                requests=requests.filter(pk=int(digits))
+                trips=trips.filter(booking_id=int(digits))
+            else:
+                requests=requests.none()
+                trips=trips.filter(pk=int(digits))
+        else:
+            if q.isascii() and q.isdigit() and len(q)<16:
+                common |= Q(pk=int(q))
+            requests = requests.filter(common)
+            trips = trips.filter(common|Q(driver__name__icontains=q)|Q(vehicle__registration__icontains=q))
+    for booking in requests:
+        booking.review_token=review_token(booking)
     rows = sorted([*requests,*trips],key=lambda row:(row.date,row.pk),reverse=True)
     totals = Counter(row.stage for row in rows)
     totals["Active"] = sum(totals[k] for k in ("Draft","Approved","Assigned","Started","Reopened"))
@@ -63,6 +73,8 @@ def live(request):
 @transaction.atomic
 def review(request,pk):
     booking=get_object_or_404(Booking.objects.select_for_update(),pk=pk)
+    from .views import review_token
+    expected=review_token(booking)
     action=request.POST.get("action")
     if action=="approve" and booking.stage=="Draft":
         if not request.user.has_perm("fleet.approve_trip") or (
@@ -78,6 +90,8 @@ def review(request,pk):
         booking.stage="Cancelled"
     else:
         return HttpResponse("Request changed. Refresh Live trips.",status=409)
+    if request.POST.get("token")!=expected:
+        return HttpResponse("Request changed. Reload Live trips and review the latest details.",status=409)
     booking.save()
     return redirect("/live/")
 
