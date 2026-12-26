@@ -1,3 +1,23 @@
+# V18 attendance and location review
+
+[Release 1515b7e](https://github.com/srujan66619/Eagle-contractors-fleet-/commit/1515b7e) · [Windows runner](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/51953116078) · [Mobile screenshots](downloads/attendance18.jpg)
+
+The recording shows screens, including several empty lists. It cannot establish all validation rules or behaviour under real GPS conditions.
+
+| Approximate time in srujan.mp4 | Eagle workflow | Remaining differences |
+|---|---|---|
+| 06:20–06:30 | Monthly calendar, timesheets, attendance approvals and mobile assignments | Approval uses assigned accounts. One non-rejected shift per employee per start date. |
+| 06:35 | Geofences & sites with code, description, address, coordinates, radius and device position | Historical links are preserved. The UI does not delete linked sites. |
+| 06:40 | Employee live locations with 5/10/30 minute filters, refresh, zone toggle and device location | Employee starts sharing explicitly. Only the latest point is shown. Street tiles require a separate action. No employee day-route replay. Trip routes are separate. |
+| 06:50–07:10 | Leave records, policies, payroll and payslips | Separate leave credit requests, credit approvals and monthly hours compensation are not equivalent to the reference. |
+| 07:25 | Punch details by employee, dates and status with CSV and mobile cards | Covers mobile shifts. Manual timesheets do not contain device punch times. |
+
+## Checks and handover
+
+71 Django tests covered invalid GPS inputs, boundary accuracy, uncertain checkout, a missing-GPS exception, duplicate punches, review, shift ownership, position recency and stop/checkout removal. Chromium tested location denial, granting simulated location, camera capture, employee and reviewer logins, rendering points on the map, stopping, approving and displaying the punch. The route smoke test opened 98 pages at each of 390 and 1366 pixels. The two revised mobile layouts were also checked separately with a simulated employee. V13 through V17 migration checks preserved seeded records.
+
+Before using attendance for payroll, verify a real office site with a measured radius and employee consent. Test inside and outside the zone on actual Android and iPhone devices over public HTTPS. Test GPS disabled, poor accuracy, camera denied, interrupted connectivity and overnight checkout. Verify location visibility with an authorised reviewer and a denied account. Check the final timesheet against the approved duration and stop location sharing. Validate the chosen tile service and privacy requirements before deployment.
+
 # V17 production checks
 
 [Release 2420350](https://github.com/srujan66619/Eagle-contractors-fleet-/commit/2420350) · [Windows test](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/51950966719) · [Deployment guide](LAUNCH.md)
