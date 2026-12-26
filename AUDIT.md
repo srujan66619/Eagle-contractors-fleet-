@@ -1,3 +1,15 @@
+# V17 production checks
+
+[Release 2420350](https://github.com/srujan66619/Eagle-contractors-fleet-/commit/2420350) · [Windows test](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/51950966719) · [Deployment guide](LAUNCH.md)
+
+The release passed testing with synthetic records. Keep production cutover on hold until the host, public HTTPS, business data and access controls are verified.
+
+- 68 Django tests passed in source and in the extracted bundle. Browser checks opened 96 routes at each of 390 and 1366 pixels. The Windows runner launched demo and office modes with test accounts.
+- The private Compose test verified the certificate chain against a temporary private CA, HTTP redirect, secure session cookies, rejection of a missing CSRF token and authenticated owner access. It caught an upstream proxy routing error. The fixed proxy contacts the internal web service directly.
+- The isolated strict HSTS test passed Django deployment checks. The default host-only configuration retains W005 and W021. Public DNS, TLS issuance, renewal, SMTP delivery and real device access remain unverified.
+- A verified snapshot restored all 24 sample trip rows. Internal accounting checks passed before and after restoration with five journals, four stock items and two drafts. V13 through V16 upgrade checks preserved existing sample rows.
+- Statement tests covered duplicate counts, equal closing totals with different entries, invalid amounts, incorrect closing balances and access denial. No real bank, cash or UPI records were reconciled. Confirm openings, inventory, payroll, taxes, reversals and source completeness with an accountant before launch.
+
 # V16 verification record
 
 [Release e612f51](https://github.com/srujan66619/Eagle-contractors-fleet-/commit/e612f51) · [Windows runner](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/51949993115) · [Live launch checklist](LAUNCH.md)
