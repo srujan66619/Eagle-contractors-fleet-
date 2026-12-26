@@ -18,7 +18,7 @@ An approval checks the exact draft the supervisor viewed. Reload Live trips if t
 
 When you open an expense or payment from a trip, its trip link is locked. The payment screen shows the outstanding amount and filters accounts by method. Open the standalone entry screen to start with a different trip.
 
-[Regression checklist and limits](V15-CHECKLIST.md)
+[V16 verification results and limits](AUDIT.md) · [V15 regression checklist](V15-CHECKLIST.md)
 
 ## V16 business rules
 

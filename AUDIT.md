@@ -1,4 +1,26 @@
-# Eagle Suite pilot review
+# V16 verification record
+
+[Release e612f51](https://github.com/srujan66619/Eagle-contractors-fleet-/commit/e612f51) · [Windows runner](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/51949993115) · [Live launch checklist](LAUNCH.md)
+
+The packaged build passed the checks below with synthetic data. Live deployment and financial cutover remain pending.
+
+| Check | Evidence and scope |
+|---|---|
+| Django | 64 tests passed in source and in the extracted Windows bundle on Linux. No pending model migrations. |
+| Browser | Chromium opened 96 routes at 390 and 1366 pixels. This covers page loading and horizontal overflow. Selected workflows also exercise form submission. |
+| Windows | Both CMD launchers served login pages on a Windows runner. The offline test withheld office-wheels, used pre-created test accounts and checked database integrity and demo separation. |
+| Release workflow | Document upload, reminder and download, request approval, assignment, mobile dispatch and payment, return and transfer passed. Demo and office mode started separately. |
+| Upgrades | Seeded V13, V14 and V15 databases preserved records across 40, 42 and 42 original fleet tables respectively. |
+| Web | Isolated Gunicorn container checked redirect, login and JS with simulated proxy headers. Before and after snapshot restore, internal checks passed with five journals, four stock items and two drafts. All 24 sample trip rows matched. |
+
+## Recording review and remaining checks
+
+The historical findings below describe V7. Later versions include configurable party types and stop suggestions, organization catalogs, salary structures, batch payslips, route plots, manual account heads, date ranges and client exports. Party types and locations are suggestions. Existing records retain text. Client balances group by spelling. The recording does not establish every calculation, permission or error condition. Inventory rules follow the supplied office requirements.
+
+Before launch verify real mobile devices, public DNS, HTTPS renewal, reminder delivery, off-host recovery, user roles and opening balances. The two deployment warnings concern HSTS subdomain coverage and preload. Review domain ownership and HTTPS coverage before enabling either. No independent penetration test or statutory accounting certification has been performed.
+
+## Historical V7 review
+
 
 **Release decision — hold production use.** Scope covers the V7 source, changes in this branch, extracted bundles and synthetic records. No production host, external books or client information were used.
 
