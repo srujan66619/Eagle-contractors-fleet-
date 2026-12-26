@@ -31,6 +31,9 @@ def write_hours(shift):
         sheet.save()
         shift.timesheet=sheet
     shift.save()
+    if shift.departed or shift.status == "Rejected":
+        from .models import EmployeePosition
+        EmployeePosition.objects.filter(shift=shift).delete()
 
 
 @login_required
@@ -54,6 +57,25 @@ def mobile(request):
                         return HttpResponse("Invalid shift.",status=400)
                     shift=get_object_or_404(MobileShift.objects.select_for_update(),profile=profile,
                         user=request.user,departed=None,pk=request.POST["close"],status__in=["Approved","Pending"])
+                    if "exception" in request.POST:
+                        reason = request.POST["exception"].strip()
+                        if not 1 <= len(reason) <= 140:
+                            raise ValidationError("Provide a reason for missing GPS.")
+                        shift.status = "Pending"
+                        shift.reason = "Missing checkout GPS: " + reason
+                        shift.reviewer = ""
+                    else:
+                        fix = Punch(request.POST)
+                        if not fix.is_valid():
+                            raise ValidationError("Check your location again before checking out.")
+                        distance = distance_metres(shift.site, fix.cleaned_data)
+                        accuracy = fix.cleaned_data["accuracy"]
+                        shift.exit_distance = round(distance)
+                        shift.exit_accuracy = math.ceil(accuracy)
+                        if distance + accuracy > shift.radius:
+                            shift.status = "Pending"
+                            shift.reason = "Checkout outside zone or GPS uncertain."
+                            shift.reviewer = ""
                     shift.departed=now()
                     if (shift.departed-shift.arrived).total_seconds()>86400:
                         shift.status="Pending"
@@ -74,7 +96,7 @@ def mobile(request):
                         raise ValidationError("Approved leave covers today.")
                     distance=distance_metres(site,data)
                     shift=MobileShift(profile=profile,employee=profile.employee,user=request.user,site=site,
-                        arrived=now(),date=today,distance=round(distance),accuracy=math.ceil(data["accuracy"]),
+                        shift_name=profile.employee.shift, arrived=now(),date=today,distance=round(distance),accuracy=math.ceil(data["accuracy"]),
                         radius=site.radius_metres,photo=data["photo"],
                         status="Approved" if distance+data["accuracy"]<=site.radius_metres else "Pending")
                     shift.save()

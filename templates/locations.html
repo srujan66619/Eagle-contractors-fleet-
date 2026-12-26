@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<header><h1>Employee live locations</h1><a href="/sites/">Geofences &amp; sites →</a></header>
+<article><form class="search" id="geoFilters">
+<label>Last update<select id="minutes"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="30">30 minutes</option></select></label>
+<label><input type="checkbox" id="refresh" checked> Auto refresh</label>
+<label><input type="checkbox" id="zones" checked> Geofences</label>
+<button>Refresh now</button></form>
+<p id="geoState" role="status">Loading…</p>
+{% include "geomap.html" %}
+<div id="points"></div>
+</article>{% endblock %}

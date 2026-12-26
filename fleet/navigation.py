@@ -9,7 +9,7 @@ def navigation(request):
         "HRM":[("mobileprofiles","Mobile assignments","mobileprofile"),("shiftreview","Attendance approvals","mobileshift"),("organization","Organization","organizationentry"),("salaries","Salary structures","salaryplan"),("policies","Leave policies","leavepolicy"),("holidays","Holidays","holiday"),("payslips","Payslips","payroll"),("departments","Departments","department"),("employees","Employees","employee"),
                ("timesheets","Timesheets","timesheet"),("calendar","Monthly calendar","employee","timesheet","leave"),("leaves","Leave requests","leave"),
                ("payroll","Payroll","payroll"),("attendance","Driver attendance","attendance"),
-               ("sites","Sites","site"),("checkins","Site check-in","checkin")],
+               ("sites","Geofences & sites","site"),("locations","Employee live locations","employeeposition","site"),("punches","Punch details","mobileshift"),("checkins","Site check-in","checkin")],
         "Inventory Management":[("warehouses","Warehouses","warehouse"),("suppliers","Suppliers","supplier"),
                ("items","Stock levels","item"),("movements","Stock movements","movement")],
         "Simple Finance Operations":[("orchestration","Orchestration","posting","receipt","expense"),("paymentaccounts","Payment accounts","paymentaccount"),("trial","Trial balance","posting"),("tripreport","Trip finance report","trip","expense","receipt"),("accounts","Chart of accounts","account"),("analysis","Profit & party reports","posting","trip","expense","receipt"),("transactions","Manual entries","transaction"),("overheads","Overheads","overhead"),("expenses","Expenses","expense"),("invoices","Invoices","invoice"),

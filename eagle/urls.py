@@ -13,7 +13,11 @@ from django.urls import path
 from fleet.views import home, records, editor, manager, sheet, cashbook, invoice, performance
 from fleet import dispatch
 from fleet import mobile_attendance
+from fleet import geolocation
 urlpatterns=[
+    path("locations/", geolocation.locations),
+    path("mobileattendance/<int:pk>/position/", geolocation.position),
+    path("punches/", geolocation.punches),
     path("mobileattendance/",mobile_attendance.mobile),
     path("shiftreview/",mobile_attendance.reviews),
     path("shiftreview/<int:pk>/",mobile_attendance.decide),

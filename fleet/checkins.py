@@ -65,7 +65,10 @@ def checkins(request):
         if "close" in request.POST:
             if not user.has_perm("fleet.change_checkin"):
                 raise PermissionDenied
-            entry=get_object_or_404(Checkin,pk=request.POST["close"],departed=None)
+            code = request.POST["close"]
+            if not code.isascii() or not code.isdigit() or len(code)>18:
+                return HttpResponse("Invalid shift.",status=400)
+            entry=get_object_or_404(Checkin,pk=code,departed=None)
             entry.departed=now()
             entry.save(update_fields=["departed"])
             return redirect("/checkins/")

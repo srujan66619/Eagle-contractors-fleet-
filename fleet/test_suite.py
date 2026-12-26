@@ -460,6 +460,80 @@ class RulesTest(TestCase):
         self.client.force_login(worker)
         return MobileProfile.objects.create(user=worker,employee=person,site=site)
 
+    def test_employee_live_location_scope(self):
+        from .models import MobileShift, EmployeePosition
+        from datetime import timedelta
+        from django.utils.timezone import now
+        profile = self.mobile_setup()
+        punch = dict(latitude=17,longitude=78,accuracy=5)
+        self.client.post("/mobileattendance/",punch)
+        shift = MobileShift.objects.get()
+        url = f"/mobileattendance/{shift.pk}/position/"
+        point = dict(action="share", **punch)
+        self.assertFalse(EmployeePosition.objects.exists())
+        self.assertEqual(self.client.post(url,dict(point,latitude=91)).status_code,400)
+        self.assertEqual(self.client.post(url,point).status_code,204)
+        self.assertEqual(self.client.post(url,dict(point,accuracy=11)).status_code,204)
+        self.assertEqual(EmployeePosition.objects.count(),1)
+        feed = "/locations/?minutes=5"
+        self.assertEqual(self.client.get(feed).status_code,403)
+        viewer = self.role("Employee Locations")
+        self.client.force_login(viewer)
+        self.assertEqual(self.client.post(url,point).status_code,404)
+        self.assertEqual(self.client.get(feed).json()["people"][0]["radius"],11)
+        EmployeePosition.objects.update(updated=now()-timedelta(minutes=6))
+        self.assertEqual(self.client.get(feed).json()["people"],[])
+        self.assertEqual(len(self.client.get("/locations/?minutes=10").json()["people"]),1)
+        self.client.force_login(profile.user)
+        self.assertEqual(self.client.post(url,{"action":"stop"}).status_code,204)
+        self.assertFalse(EmployeePosition.objects.exists())
+        self.client.post(url,point)
+        self.assertEqual(self.client.post("/mobileattendance/",dict(close=shift.pk,**punch)).status_code,302)
+        self.assertFalse(EmployeePosition.objects.exists())
+        self.assertEqual(self.client.post(url,point).status_code,404)
+        self.assertEqual(self.client.post("/mobileattendance/",dict(close=shift.pk,**punch)).status_code,404)
+
+    def test_checkout_uncertain_and_missing(self):
+        from .models import MobileShift
+        from django.core.exceptions import ValidationError
+        profile = self.mobile_setup()
+        path = "/mobileattendance/"
+        for bad in ("nan", "inf", "91", ""):
+            self.client.post(path,dict(latitude=bad,longitude=78,accuracy=5))
+            self.assertFalse(MobileShift.objects.exists())
+        self.client.post(path,dict(latitude=17,longitude=78,accuracy=100))
+        shift=MobileShift.objects.get()
+        self.assertEqual(shift.status,"Approved")
+        profile.site.radius_metres = 15
+        with self.assertRaises(ValidationError):
+            profile.site.full_clean()
+        self.assertContains(self.client.post(path,dict(close=shift.pk)), "Check your location again")
+        self.client.post(path,dict(close=shift.pk, latitude=17,longitude=78,accuracy=101))
+        shift.refresh_from_db()
+        self.assertEqual(shift.status,"Pending")
+        self.assertIsNone(shift.timesheet_id)
+        self.assertEqual(shift.exit_distance,0)
+        self.assertEqual(self.client.get("/punches/").status_code,403)
+        self.client.force_login(self.role("Mobile HR"))
+        self.assertContains(self.client.get("/punches/?csv=1&q=E77&status=Pending"),"E77")
+        self.assertNotContains(self.client.get("/punches/?status=Approved"),"E77")
+
+    def test_manual_checkout_requires_review(self):
+        from .models import MobileShift
+        self.mobile_setup()
+        path="/mobileattendance/"
+        self.client.post(path,dict(latitude=17,longitude=78,accuracy=5))
+        shift=MobileShift.objects.get()
+        self.client.post(path,dict(close=shift.pk,exception="GPS offline"))
+        shift.refresh_from_db()
+        self.assertEqual(shift.status,"Pending")
+        self.assertIsNone(shift.timesheet_id)
+        self.assertIn("GPS offline",shift.reason)
+        self.client.force_login(self.role("Mobile HR"))
+        self.client.post(f"/shiftreview/{shift.pk}/",dict(reason="Confirmed",decision="Approved"))
+        shift.refresh_from_db()
+        self.assertTrue(shift.timesheet_id)
+
     def test_offsite_review(self):
         from .models import MobileShift, Timesheet
         from datetime import timedelta
@@ -473,7 +547,7 @@ class RulesTest(TestCase):
         self.assertEqual(shift.status,"Pending")
         self.assertContains(self.client.post(page,punch),"already exists")
         MobileShift.objects.update(arrived=now()-timedelta(hours=4))
-        self.assertEqual(self.client.post(page,{"close":shift.pk}).status_code,302)
+        self.assertEqual(self.client.post(page,{"close":shift.pk, **punch}).status_code,302)
         self.assertFalse(Timesheet.objects.filter(employee=profile.employee).exists())
         decision=f"/shiftreview/{shift.pk}/"
         data={"reason":"Field duty","decision":"Approved"}
@@ -501,7 +575,7 @@ class RulesTest(TestCase):
         shift=MobileShift.objects.get()
         self.assertEqual(shift.status,"Approved")
         self.assertEqual(self.client.get(f"/shiftreview/{shift.pk}/photo/").status_code,403)
-        self.assertEqual(self.client.post("/mobileattendance/",{"close":shift.pk}).status_code,302)
+        self.assertEqual(self.client.post("/mobileattendance/",{"close":shift.pk, "latitude":17,"longitude":78,"accuracy":5}).status_code,302)
         shift.refresh_from_db()
         self.assertTrue(shift.timesheet_id)
 

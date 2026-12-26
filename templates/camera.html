@@ -1,24 +1,40 @@
 <input type="hidden" name="latitude"><input type="hidden" name="longitude"><input type="hidden" name="accuracy"><input type="hidden" name="photo">
 {% if form.errors %}<p>Recheck the form and request a fresh location.</p>{% endif %}
 <button type="button" id="locate">Check location</button>
-<button type="button" id="snap">{% if profile.require_selfie %}Take selfie{% else %}Optional selfie{% endif %}</button>
+<button type="button" id="snap" {% if checkout %}hidden{% endif %}>{% if profile.require_selfie %}Take selfie{% else %}Optional selfie{% endif %}</button>
 <p id="state" role="status"></p>
 <video muted playsinline width="240" hidden></video><canvas width="240" height="180" hidden></canvas>
 <button type="button" hidden id="discard">Remove photo</button>
-<button disabled id="submitArrival">Check in</button>
+<button disabled id="submitArrival">{% if checkout %}Check out{% else %}Check in{% endif %}</button>
 </form></article>
 <script>
 const f=document.querySelector('#arrival'), info=document.querySelector('#state'), save=document.querySelector('#submitArrival');
+const requirePhoto={% if profile.require_selfie and not checkout %}true{% else %}false{% endif %};
+let expires=0, attempt=0, timeout;
+function validate(){save.disabled=Date.now()>=expires || (requirePhoto && !f.elements.photo.value)}
+function clearFix(){
+ expires=0;clearTimeout(timeout);
+ for(const key of ['latitude','longitude','accuracy'])f.elements[key].value='';
+ validate();
+}
 document.querySelector('#locate').onclick=()=>{
- save.disabled=true;
- if(!navigator.geolocation){info.textContent='Location unavailable. Use manual attendance.';return}
+ const id=++attempt;clearFix();
+ if(!navigator.geolocation){info.textContent='Location unavailable. Use HTTPS and allow GPS.';return}
  info.textContent='Checking location…';
  navigator.geolocation.getCurrentPosition(pos=>{
+ if(id!==attempt)return;
  for(const key of ['latitude','longitude','accuracy'])f.elements[key].value=pos.coords[key];
  info.textContent='Location ready · accuracy '+Math.ceil(pos.coords.accuracy)+' m';
- save.disabled=false;
- },()=>info.textContent='Location unavailable. Check permissions or use manual attendance.',{enableHighAccuracy:true,timeout:15000});
+ expires=Date.now()+60000;
+ validate();
+ timeout=setTimeout(()=>{clearFix();info.textContent='Location expired. Check location again.'},60000);
+ },error=>{
+ if(id!==attempt)return;
+ info.textContent=error.code===1?'Location denied. Allow location in browser settings and retry.':'GPS unavailable. Check your signal and try again.';
+ },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
 };
+f.onsubmit=e=>{validate();if(save.disabled)e.preventDefault();else save.disabled=true};
+window.addEventListener('pageshow',()=>{attempt++;clearFix()});
 const video=f.querySelector('video'),canvas=f.querySelector('canvas'),snap=f.querySelector('#snap'),discard=f.querySelector('#discard');
 function stopCamera(){video.srcObject?.getTracks().forEach(track=>track.stop());video.srcObject=null;video.hidden=true;snap.textContent='{% if profile.require_selfie %}Take selfie{% else %}Optional selfie{% endif %}'}
 snap.onclick=async()=>{
@@ -27,9 +43,9 @@ snap.onclick=async()=>{
  catch{stopCamera();info.textContent='Camera unavailable. Check camera permissions.'}
  }else{
  canvas.getContext('2d').drawImage(video,0,0,240,180);canvas.hidden=false;
- f.elements.photo.value=canvas.toDataURL('image/jpeg',0.8).split(',')[1];stopCamera();
+ f.elements.photo.value=canvas.toDataURL('image/jpeg',0.8).split(',')[1];stopCamera();validate();
  }
 };
-discard.onclick=()=>{stopCamera();canvas.hidden=true;discard.hidden=true;f.elements.photo.value=''};
+discard.onclick=()=>{stopCamera();canvas.hidden=true;discard.hidden=true;f.elements.photo.value='';validate()};
 window.addEventListener('pagehide',stopCamera);
 </script>

@@ -342,6 +342,13 @@ class Posting(m.Model):
 
 
 class Site(m.Model):
+    code = m.CharField(max_length=32, blank=True)
+    description = m.CharField(max_length=180, blank=True)
+    address = m.CharField(max_length=240, blank=True)
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["code"], condition=~m.Q(code=""), name="unique_site_code")]
+
     name = m.CharField(max_length=80,unique=True)
     latitude = m.DecimalField(max_digits=9,decimal_places=6)
     longitude = m.DecimalField(max_digits=9,decimal_places=6)
@@ -351,6 +358,10 @@ class Site(m.Model):
         return self.name
 
     def clean(self):
+        if self.pk and Site.objects.filter(pk=self.pk).exclude(
+                latitude=self.latitude, longitude=self.longitude, radius_metres=self.radius_metres
+        ).exists() and MobileShift.objects.filter(site=self, departed=None).exclude(status="Rejected").exists():
+            raise ValidationError("Close open shifts before moving this geofence.")
         for key,limit in (("latitude",90),("longitude",180)):
             value=getattr(self,key)
             if value is not None and abs(value)>limit:
@@ -802,6 +813,10 @@ class MobileProfile(m.Model):
 
 
 class MobileShift(m.Model):
+    exit_distance = m.PositiveIntegerField(null=True)
+    exit_accuracy = m.PositiveIntegerField(null=True)
+    shift_name = m.CharField(max_length=100, blank=True)
+
     profile = m.ForeignKey(MobileProfile, on_delete=m.PROTECT)
     employee = m.ForeignKey(Employee, on_delete=m.PROTECT)
     site = m.ForeignKey(Site, on_delete=m.PROTECT)
@@ -843,3 +858,14 @@ class RouteStop(NamedRecord):
     class Meta:
         verbose_name = "route stop"
         ordering = ["name"]
+
+
+class EmployeePosition(m.Model):
+    shift = m.OneToOneField(MobileShift, on_delete=m.CASCADE)
+    latitude = m.DecimalField(max_digits=9, decimal_places=6)
+    longitude = m.DecimalField(max_digits=9, decimal_places=6)
+    accuracy = m.PositiveIntegerField()
+    updated = m.DateTimeField(auto_now=True)
+
+    class Meta:
+        default_permissions = ("view",)

@@ -131,5 +131,6 @@ function filterAccounts(){
 }
 method.onchange=filterAccounts;filterAccounts();
 </script>{% endif %}
+{% if key == "sites" %}<p>Tap the map to set the site centre or enter coordinates above.</p>{% include "geomap.html" %}{% endif %}
 {% include "formextras.html" %}
 <button>{% if booking %}Assign trip{% elif key == "requests" %}Save draft{% else %}Save {{kind|lower}}{% endif %}</button></form></article>{% endblock %}

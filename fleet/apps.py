@@ -45,6 +45,8 @@ def create_roles(sender, using, **kwargs):
     roles["Eagle Organization"] = edit("organizationentry")
     roles["Eagle Payment Setup"] = edit("paymentaccount")
     roles["Eagle Mobile HR"] = edit("mobileprofile","mobileshift") + ["view_site","view_employee"]
+    roles["Eagle Geofences"] = edit("site")
+    roles["Eagle Employee Locations"] = ["view_employeeposition","view_site"]
     roles["Eagle Tracking"] = ["view_trackpoint","view_trip"]
     for name,codes in roles.items():
         from django.conf import settings

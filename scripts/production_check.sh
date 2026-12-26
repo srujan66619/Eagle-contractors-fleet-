@@ -2,7 +2,7 @@
 # Exercise only the shipped archive in a disposable, disconnected container.
 set -euo pipefail
 cd "$(dirname "$0")/../downloads"
-archive=Eagle-Web-v17.zip
+archive=Eagle-Web-v18.zip
 grep "  $archive$" SHA256SUMS | sha256sum -c -
 work=$(mktemp -d)
 container=""

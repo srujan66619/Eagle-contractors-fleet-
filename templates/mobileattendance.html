@@ -6,9 +6,16 @@
 <article class="editor">
 <h2>{{profile.employee}}</h2><p>{{profile.site}} · {{profile.site.radius_metres}} m radius · {{profile.employee.shift}}</p>
 {% if active %}<p>Checked in {{active.arrived}} · {{active.status}}</p>
-<form method="post">{% csrf_token %}<button name="close" value="{{active.pk}}">Check out</button></form></article>
+{% include "share.html" %}
+<p>Check location again to leave. Outside or uncertain GPS requires HR review.</p>
+<form method="post" id="arrival">{% csrf_token %}<input type="hidden" name="close" value="{{active.pk}}">
+{% include "camera.html" with checkout=True %}
+<details><summary>GPS unavailable?</summary><form method="post">{% csrf_token %}
+<input type="hidden" name="close" value="{{active.pk}}">
+<input name="exception" required maxlength="140" placeholder="Reason for missing GPS" aria-label="Reason for missing GPS">
+<button>Request checkout review</button></form></details>
 {% else %}
-<p>GPS is checked once. Distance, accuracy and any photo are saved. Outside or uncertain locations need approval. {% if profile.require_selfie %}A selfie is required.{% endif %}</p>
+<p>GPS is checked at check-in and checkout. Distance, accuracy and any photo are saved. Outside or uncertain locations need approval. {% if profile.require_selfie %}A selfie is required.{% endif %}</p>
 <form method="post" id="arrival">{% csrf_token %}
 {% include "camera.html" %}
 {% endif %}

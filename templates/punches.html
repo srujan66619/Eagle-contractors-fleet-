@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<header><h1>Employee punch details</h1><button onclick="window.print()">Print / PDF</button></header>
+<p>Mobile shifts by check-in date · India time · Duration in hours and minutes. Only approved, completed shifts count towards timesheets.</p>
+<form class="search">{{period.as_p}}<input name="q" value="{{q}}" placeholder="Employee name or code" aria-label="Employee name or code">
+<select name="status" aria-label="Status"><option value="">All statuses</option>{% for item in statuses %}<option {% if status == item %}selected{% endif %}>{{item}}</option>{% endfor %}</select>
+<button>Load punch details</button><button name="csv">Export CSV</button></form>
+<article><table><thead><tr>{% for head in headers %}<th>{{head}}</th>{% endfor %}</tr></thead>
+{% for row in rows %}<tr>{% for cell in row %}<td>{{cell}}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="13">No matching punches.</td></tr>{% endfor %}</table></article>
+{% endblock %}
