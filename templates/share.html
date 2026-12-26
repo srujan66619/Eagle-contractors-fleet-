@@ -1,8 +1,8 @@
-<section id="sharing" data-url="/mobileattendance/{{active.pk}}/position/">
+<div id="sharing" style="border-block:1px solid var(--line);padding:12px 0;margin:16px 0" data-url="/mobileattendance/{{active.pk}}/position/">
 <h3>Optional live location</h3>
-<p>Share your latest GPS point with authorised location viewers while this page is open. No route history. A last point may appear for up to 30 minutes after disconnecting. Backups can retain older points.</p>
+<p>Authorised viewers can see your latest GPS point. Hiding this page stops sharing. If disconnected, your point may show for 30 minutes. Backups may retain it.</p>
 <button type="button" id="shareStart">Start sharing</button>
 <button type="button" id="shareStop">Stop sharing</button>
 <p id="shareState" role="status"></p>
-</section>
+</div>
 <script defer src="/static/share.js"></script>

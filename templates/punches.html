@@ -5,6 +5,24 @@
 <form class="search">{{period.as_p}}<input name="q" value="{{q}}" placeholder="Employee name or code" aria-label="Employee name or code">
 <select name="status" aria-label="Status"><option value="">All statuses</option>{% for item in statuses %}<option {% if status == item %}selected{% endif %}>{{item}}</option>{% endfor %}</select>
 <button>Load punch details</button><button name="csv">Export CSV</button></form>
-<article><table><thead><tr>{% for head in headers %}<th>{{head}}</th>{% endfor %}</tr></thead>
+<style>
+#punchCards{display:none}
+@media screen and (max-width:760px){
+ #punchTable{display:none}
+ #punchCards{display:block}
+ #punchCards article{margin-block:12px;overflow-wrap:anywhere}
+ #punchCards dl{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;margin-bottom:0}
+ #punchCards dd{margin:0;text-align:right;font-weight:600}
+}
+</style>
+<div id="punchCards">
+{% for r in rows %}
+<article><strong>{{r.0}} · {{r.1}}</strong><p>{{r.3}}, {{r.2}} · {{r.7}} · {{r.10}}</p>
+<dl><dt>Check in</dt><dd>{{r.4}} · {{r.11}}</dd>
+<dt>Check out</dt><dd>{{r.5|default:"—"}} {% if r.12 %}· {{r.12}}{% endif %}</dd>
+<dt>Duration</dt><dd>{{r.6|default:"—"}}</dd><dt>{{r.9}}</dt><dd>{{r.8}}</dd></dl></article>
+{% empty %}<article>No matching punches.</article>{% endfor %}
+</div>
+<article id="punchTable"><table><thead><tr>{% for head in headers %}<th>{{head}}</th>{% endfor %}</tr></thead>
 {% for row in rows %}<tr>{% for cell in row %}<td>{{cell}}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="13">No matching punches.</td></tr>{% endfor %}</table></article>
 {% endblock %}

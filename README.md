@@ -6,6 +6,8 @@ Manage trips, staff, stock and payments in one workspace. Owners can review dail
 
 ## V18 GPS attendance
 
+[Mobile attendance, employee map and punch report screenshots](downloads/attendance18.jpg)
+
 Assign **Eagle Geofences** to site administrators and **Eagle Mobile HR** to attendance reviewers. Set the site centre, radius, address and code under HRM → Geofences & sites. Link each employee to a separate login and site under Mobile assignments.
 
 - Mobile attendance asks for a fresh location for both punches. A selfie can be required at arrival. An uncertain or outside punch, or a checkout with a missing GPS reason, needs separate review. HRM → Punch details filters mobile shifts by employee, date and status with CSV export.
