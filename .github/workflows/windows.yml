@@ -6,7 +6,7 @@ on:
     paths:
       - '.github/workflows/windows.yml'
       - 'scripts/windows_check.py'
-      - 'downloads/Eagle-Suite-v16.zip'
+      - 'downloads/Eagle-Suite-v17.zip'
 permissions:
   contents: read
 jobs:
@@ -14,10 +14,10 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: python scripts/windows_check.py

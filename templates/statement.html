@@ -11,4 +11,17 @@
 <article><h2>Credit balances &amp; earnings</h2>{% for name,value in debt.items %}<div class="row">{{name}} <strong>₹{{value}}</strong></div>{% endfor %}<div class="row">Retained earnings <strong>₹{{net}}</strong></div><div class="row">Total <strong>₹{{right}}</strong></div></article>
 <article><h2>Posted profit &amp; loss</h2><div class="row">Income <strong>₹{{income}}</strong></div><div class="row">Expenses <strong>₹{{expenses}}</strong></div><div class="row">Net <strong>₹{{net}}</strong></div></article>
 <article><h2>{{form.cleaned_data.account}} reconciliation</h2><div class="row">Book closing <strong>₹{{book}}</strong></div>{% if variance != None %}<div class="row">Statement less book <strong class="{% if variance %}warn{% endif %}">₹{{variance}}</strong></div>{% else %}<p>Enter statement closing balance above to check the difference.</p>{% endif %}<a href="/daybook/">Review daily balances →</a></article>
-</div>{% endif %}{% endblock %}
+</div>{% endif %}<article>
+<h2>Match statement transactions</h2>
+<p>Compare one channel at a time. Upload UTF-8 CSV with <code>date,reference,amount</code> as the first line. For example, <code>2026-01-10,Fuel #23,-500.00</code>. Use the journal reference, positive inflows and negative outflows. Combine all accounts in the channel. Maximum 1 MB and 10,000 rows.</p>
+<form method="post" enctype="multipart/form-data" class="search">{% csrf_token %}{{comparison.as_p}}<button>Match entries</button></form>
+<p>Uses the opening you enter. Checks posted transactions only. The file is not saved to your records.</p>
+{% if result %}
+<h3>{{comparison.cleaned_data.channel}} · {{result.matches}} matched</h3>
+<p>Closing less calculated balance · Statement ₹{{result.statement_gap|floatformat:2}} · Journal ₹{{result.book_gap|floatformat:2}}</p>
+{% if result.differences or result.statement_gap or result.book_gap %}<p class="warn">Review differences before closing this period.</p>
+{% else %}<p>Posted entries and supplied statement agree for this period.</p>{% endif %}
+{% if result.differences %}<table><tr><th>Difference</th><th>Date</th><th>Reference</th><th>Amount</th><th>Count</th></tr>
+{% for row in result.differences %}<tr>{% for cell in row %}<td>{{cell}}</td>{% endfor %}</tr>{% endfor %}</table>{% endif %}
+{% endif %}</article>
+{% endblock %}

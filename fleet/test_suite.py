@@ -695,3 +695,47 @@ class CatalogAndReportTest(TestCase):
         self.assertEqual(first["count"], second["count"])
         self.assertNotEqual(first["revision"], second["revision"])
         self.assertEqual(second, self.client.get(path).json())
+
+
+class ReconcileTest(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_superuser("reviewer"))
+        self.today = localdate()
+        for _ in range(2):
+            Posting.objects.create(date=self.today, debit="Bank", credit="Trip revenue",
+                                   reference="Sale", amount=25, operator="test")
+        Posting.objects.create(date=self.today, debit="Expense · Fuel", credit="Bank",
+                               reference="Fuel", amount=10, operator="test")
+
+    def upload(self, values, closing="140.00"):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        text = "date,reference,amount\n" + "".join(f"{self.today},{v}\n" for v in values)
+        return self.client.post("/statement/", dict(channel="Bank", start=self.today,
+            end=self.today, opening="100", closing=closing,
+            statement=SimpleUploadedFile("bank.csv", text.encode())))
+
+    def test_exact_matches_and_duplicate_references(self):
+        page = self.upload(["Sale,25","Fuel,-10.00","Sale,25.00"])
+        self.assertContains(page, "3 matched")
+        self.assertFalse(page.context["result"]["differences"])
+        self.assertEqual(Posting.objects.count(), 3)
+
+    def test_same_balance_different_transactions(self):
+        page = self.upload(["Sale,25","Fuel,-10","Other,25"])
+        self.assertContains(page, "Only in journal")
+        self.assertContains(page, "Only on statement")
+        self.assertEqual(page.context["result"]["matches"], 2)
+        self.assertEqual(page.context["result"]["book_gap"], 0)
+
+    def test_bad_input_and_wrong_closing(self):
+        for value in ["Sale,NaN", "Sale,1.001", "Sale,1,2", "Sale,1e5", ",25"]:
+            self.assertNotIn("result", self.upload([value]).context)
+        page = self.upload(["Sale,25","Fuel,-10","Sale,25"], "141")
+        self.assertEqual(page.context["result"]["statement_gap"], 1)
+        self.assertContains(page, "Review differences")
+
+    def test_dispatch_cannot_compare(self):
+        user = User.objects.create_user("dispatch")
+        user.groups.add(Group.objects.get(name="Eagle Dispatch"))
+        self.client.force_login(user)
+        self.assertEqual(self.upload(["Sale,25"]).status_code, 403)

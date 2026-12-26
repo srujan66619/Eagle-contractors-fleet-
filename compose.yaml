@@ -1,25 +1,52 @@
+x-app: &app
+  build: .
+  restart: unless-stopped
+  read_only: true
+  tmpfs: ["/tmp:mode=1777,size=128m"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  init: true
 services:
   web:
-    build: .
-    restart: unless-stopped
+    <<: *app
     environment:
       PRODUCTION: "1"
+      FLEET_HSTS: ${FLEET_HSTS:-host}
       DOMAIN: fleet.eaglecontractors.in
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
     volumes:
       - fleet:/data
+    healthcheck:
+      test: ["CMD", "python", "manage.py", "ready"]
+      interval: 30s
+      timeout: 12s
+      retries: 3
+      start_period: 60s
+      start_interval: 3s
   backup:
-    build: .
-    restart: unless-stopped
+    <<: *app
     command: ["python","-u","manage.py","snapshot","--daily"]
-    depends_on: [web]
+    depends_on:
+      web:
+        condition: service_healthy
     volumes:
       - fleet:/data:ro
       - snapshots:/backups
+    healthcheck:
+      test: ["CMD", "python", "-c", "import pathlib,time,sys; sys.exit(time.time()-max((p.stat().st_mtime for p in pathlib.Path('/backups').glob('snapshot-*.sqlite3')),default=0)>93600)"]
+      interval: 5m
+      timeout: 10s
+      start_period: 60s
+      start_interval: 3s
   proxy:
     image: caddy:2-alpine
+    environment:
+      NO_PROXY: web,localhost,127.0.0.1
+      no_proxy: web,localhost,127.0.0.1
     restart: unless-stopped
-    depends_on: [web]
+    depends_on:
+      web:
+        condition: service_healthy
     ports: ["80:80","443:443"]
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro

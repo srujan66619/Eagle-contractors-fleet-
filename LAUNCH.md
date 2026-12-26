@@ -1,4 +1,4 @@
-# V16 launch checklist
+# V17 launch checklist
 
 Use a dedicated Linux VPS with persistent disk, Docker Engine and Compose v2. Point the Hostinger DNS A record for fleet to the VPS public IPv4 address. Publish an AAAA record only with working IPv6. Allow inbound TCP 80 and 443. Restrict SSH to administrators. Keep port 8000 private.
 
@@ -22,3 +22,17 @@ docker compose exec -T -e FLEET_SMTP_HOST -e FLEET_SMTP_USER -e FLEET_SMTP_PASSW
 ```
 
 Verify delivery and monitor scheduler errors. This is email only, separate from browser notifications.
+
+## V17 deployment checks
+
+Use current Docker Engine 25+ and Compose v2.24.4+ with openssl and curl. Schedule a maintenance window before upgrades. The installer builds and runs system checks before stopping traffic. It stops writers before taking the pre-migration snapshot. If an upgrade fails after shutdown, keep writes stopped, preserve the volumes, and restore the previous release and verified data together before reopening.
+
+The web and backup containers use read-only application files and writable data volumes. The web health check requires database access and the login page. The backup check fails when no verified snapshot filename has a modification time within 26 hours. Monitor health externally. Docker health alone does not notify an administrator or guarantee recovery.
+
+Default FLEET_HSTS=host enforces HTTPS on the app host for one day. Django flags W005 and W021 under this policy. Only after validating HTTPS for all child hosts of fleet.eaglecontractors.in, use FLEET_HSTS=subdomains in .env to include them. Use FLEET_HSTS=preload only after authorizing a one-year HTTPS commitment for the host and all descendants. This sends the preload directive. It does not enroll a domain in any browser list. Recreate web after policy changes. Avoid preload on a trial deployment.
+
+Run bash scripts/https_check.sh from the extracted web folder to test a disposable Compose project with a private CA, no published ports, and the strict policy. This does not verify public DNS, certificate issuance or production data.
+
+## Statement review
+
+Finance → Balance sheet → Match statement transactions checks one combined channel at a time. Select a period and supply separate opening and closing figures. Use a UTF-8 CSV with the header date,reference,amount. Use YYYY-MM-DD dates, journal references, positive inflows and negative outflows. Keep the original statement separately. Investigate unmatched references, timing differences, duplicate counts, unposted drafts and either closing variance. A match does not establish the opening balance, completeness of the source, tax treatment or statutory compliance.

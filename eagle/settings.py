@@ -135,7 +135,15 @@ LOGOUT_REDIRECT_URL = LOGIN_URL
 if PROD:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO","https")
     SECURE_SSL_REDIRECT = SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
-    SECURE_HSTS_SECONDS = 86400
+    from django.core.exceptions import ImproperlyConfigured
+    policy = os.getenv("FLEET_HSTS", "host")
+    if policy not in ("host", "subdomains", "preload"):
+        raise ImproperlyConfigured("FLEET_HSTS must be host, subdomains or preload.")
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = policy != "host"
+    SECURE_HSTS_PRELOAD = policy == "preload"
+    SECURE_HSTS_SECONDS = 31536000 if SECURE_HSTS_PRELOAD else 86400
+    if os.getenv("FLEET_SELLER") == "1":
+        raise ImproperlyConfigured("Seller tools cannot run in production.")
 TEMPLATES[0]["OPTIONS"]["context_processors"].append("fleet.navigation.navigation")
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 SESSION_COOKIE_AGE = 28800

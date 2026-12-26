@@ -3,7 +3,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 base=Path(tempfile.mkdtemp(prefix="eagle-release-"))
-archive=Path(os.getenv("EAGLE_BUNDLE",root/"downloads"/"Eagle-Suite-v16.zip")).resolve()
+archive=Path(os.getenv("EAGLE_BUNDLE",root/"downloads"/"Eagle-Suite-v17.zip")).resolve()
 os.environ.pop("EAGLE_HOME",None)
 print(base,flush=True)
 os.environ.update(HOME=str(base),EAGLE_NO_BROWSER='1')
@@ -58,14 +58,14 @@ for demo in [True,False]:
                 for w in [390,1366]:
                     page.set_viewport_size(dict(width=w,height=844))
                     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-                    page.screenshot(path=str(base)+'/owner16-'+str(w)+'.png',full_page=True)
+                    page.screenshot(path=str(base)+'/owner17-'+str(w)+'.png',full_page=True)
                 for w in [390,1366]:
                     page.set_viewport_size(dict(width=w,height=850))
                     for path in ['live','mobileprofiles/new','mobileattendance','shiftreview','movements/new','items','routes','owner']:
                         assert page.goto(url+'/'+(path+'/' if path else '')).ok,path
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(path,w)
                         if not path: assert page.locator('.launch a').count()==4
-                        page.screenshot(path=str(base)+'/suite16'+path.replace('/','-')+str(w)+'.png',full_page=True)
+                        page.screenshot(path=str(base)+'/suite17'+path.replace('/','-')+str(w)+'.png',full_page=True)
                 page.goto(url+'/manager/')
                 page.get_by_role('button',name='Approve',exact=True).click()
                 page.goto(url+'/owner/?period=month')
@@ -98,7 +98,7 @@ for demo in [True,False]:
                 page.select_option("#rate","0")
                 assert page.input_value("#id_base_fare")=="300.00"
                 assert page.input_value("#id_per_km")=="10.00"
-                page.screenshot(path=str(base)+"/assign16.png",full_page=True)
+                page.screenshot(path=str(base)+"/assign17.png",full_page=True)
                 click("Assign trip")
                 click("Start trip")
                 page.fill("#id_start_km","200")
@@ -116,11 +116,11 @@ for demo in [True,False]:
                 page.select_option("#id_payment_account",index=1)
                 page.fill("#id_reference","PAY-DEMO-13")
                 page.set_input_files("#id_proof",dict(name="proof.pdf",mimeType="application/pdf",buffer=b"%PDF-1.7\n%%EOF"))
-                page.screenshot(path=str(base)+"/collection16.png",full_page=True)
+                page.screenshot(path=str(base)+"/collection17.png",full_page=True)
                 click("Save receipt")
                 page.locator('main a[href$="/print/"]').click()
                 assert '500.00' in page.inner_text("main")
-                page.screenshot(path=str(base)+"/payment16.png",full_page=True)
+                page.screenshot(path=str(base)+"/payment17.png",full_page=True)
                 with page.expect_download() as dl:
                     click("Download payment proof")
                 assert Path(dl.value.path()).read_bytes().startswith(b"%PDF")
@@ -139,7 +139,7 @@ for demo in [True,False]:
                         page.select_option("#id_original_issue",index=1)
                     else:
                         page.select_option("#id_destination",label="BR-TYRE · Tyre · Branch")
-                    page.screenshot(path=str(base)+"/"+kind+"16.png",full_page=True)
+                    page.screenshot(path=str(base)+"/"+kind+"17.png",full_page=True)
                     click("Save movement")
                     page.wait_for_url("**/movements/")
                     assert ref in page.inner_text("main")
@@ -152,4 +152,4 @@ for demo in [True,False]:
     finally:
         s.terminate(force=True)
 
-subprocess.run([py,"manage.py","checkbooks"],env=dict(os.environ,DATABASE_PATH=str(base/"EagleFleetPracticeV16"/"fleet.sqlite3")),check=True)
+subprocess.run([py,"manage.py","checkbooks"],env=dict(os.environ,DATABASE_PATH=str(base/"EagleFleetPracticeV17"/"fleet.sqlite3")),check=True)

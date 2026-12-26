@@ -3,7 +3,7 @@ EAGLE FLEET | START HERE
 1. Windows 10/11 laptop lo Python 3.12 install cheyyi.
    https://www.python.org/downloads/windows/
    Installer lo Add Python to PATH select cheyyi.
-2. Eagle-Suite-v16.zip meeda right click > Extract All. Extract chesina folder open cheyyi.
+2. Eagle-Suite-v17.zip meeda right click > Extract All. Extract chesina folder open cheyyi.
    ZIP lopala nunchi launch cheyyaku. client-base.zip ni extract cheyyalsina avasaram ledu.
 3. Try-Demo.cmd double click cheyyi. Username, email (optional), strong password create
    cheyyi. Password type chesthe characters kanapadavu. Repeat cheyyi.
@@ -50,7 +50,7 @@ iPhone Safari > Share > Add to Home Screen. Server connection required.
 Server and office PC databases do not sync. Choose one system for business records.
 Owner ZIP lo Seller mode undi. Customers ki share cheyyaku. See SELLER.txt.
 
-V16 lo employee create chese mundu Departments, Salaries, Policies add cheyyi.
+V17 lo employee create chese mundu Departments, Salaries, Policies add cheyyi.
 Payroll lo employee select chesi Apply employee salary structure nokku.
 Payslips lo records tick chesi Download PDF nokku. English names use cheyyi.
 Finance > Chart of accounts lo first revenue and expense heads rendu add cheyyi.
@@ -60,7 +60,7 @@ Tracker field lo aa user ni select cheyyi. Phone lo HTTPS site open chesi
 Share trip location > Start sharing location nokki browser permission ivvali.
 Page open unchali. Stop sharing nokkithe updates aaguthayi.
 
-V16 forms
+V17 forms
 Fleet > New trip lo Schedule & route, Patient details, Dispatch, Additional services untayi.
 Fleet > Trip additional services lo mee charges set cheyyi. Demo prices examples maatrame.
 Service button okasari nokkithe charge add avuthundi. Fare override final amount.
@@ -70,7 +70,7 @@ HRM > Employees > Add employee lo personal details, office, previous employment 
 Finance > Manual entries > Add transaction lo description untundi.
 Practice lo dummy data maatrame vaadu. Office upgrade mundu Backup-Eagle.cmd run cheyyi.
 
-V16 vehicle documents
+V17 vehicle documents
 Fleet > Vehicles > Add vehicle open cheyyi. Registration, model, type, AC/Non AC, seats pettu.
 Insurance, RC, Permit, Fitness, PUC, Tax lo kavalsina section open cheyyi.
 Document details isthe expiry date kuda ivvali. PDF/JPG/PNG okko file 5 MB varaku upload cheyyachu.
@@ -78,7 +78,7 @@ Bell icon > Review > Renew / upload lo kottha expiry date, file petti save cheyy
 Browser reminders kosam Enable browser reminders nokki Allow ivvu. App open unchali.
 Database backup lo documents kuda untayi. Backup ni safe ga unchu.
 
-V16 live trips
+V17 live trips
 Fleet > Live trips > Add live trip lo pickup, drop details ichi Save draft nokku.
 Approve > Assign > vehicle, driver, rates select chesi Assign trip nokku.
 Start trip lo odometer ivvu. Complete trip lo end reading pettu.
@@ -86,7 +86,7 @@ Record payment lo method, reference, amount, optional proof ichi Save receipt no
 Print receipt link lo PDF save chesukovachu. Balance zero ayyaka Close trip nokku.
 Finance > General ledger lo entries verify chesi post cheyyi.
 
-V16 rules
+V17 rules
 Eagle Dispatch > Live trips > Add live trip > Save draft. Eagle Supervisor separate login lo approve cheyyali.
 Appudu dispatcher Assign nokki driver, vehicle select chestharu. Eagle Owner ki Quick entry undi.
 Normal staff ki superuser ivvaku. Admin practice lo anni steps okare test cheyyachu.
@@ -98,16 +98,23 @@ Employee tana login tho HRM > Mobile attendance lo Check in, Check out chestharu
 Site bayata unte Eagle Mobile HR role unna vere person Attendance approvals lo review cheyyali.
 App closed unnapudu email ravali ante LAUNCH.md lo SMTP setup avasaram.
 
-V16 updates
+V17 updates
 Supervisor open chesaka draft details maarithe malli Live trips refresh chesi review cheyyali.
 REQ number tho assign ayina trip kuda search cheyyachu.
 Vehicle category lo AC, Non AC filter undi. Service rendu saarlu nokkithe aa selection undo avuthundi.
 Trip nunchi open chesina expense, receipt ade trip ki save avuthayi.
 
-V16 lo kottha options
+V17 lo kottha options
 - Fleet > Party masters > Manage types lo mee company ki kavalsina types add cheyyi.
 - Fleet > Pickup & drop locations lo location, landmark save cheyyi. Pickup, Drop
   leda Both select cheyyi. Draft, Quick entry lo location type chesthe suggestions vasthayi.
 - Finance > Trip finance report > Balances by client lo due amount chusi CSV download cheyyi.
-- V15 office ni close chesi Backup-Eagle.cmd run chesaka V16 separate folder lo extract cheyyi.
+- V16 office ni close chesi Backup-Eagle.cmd run chesaka V17 separate folder lo extract cheyyi.
   Office data ade PC lo ade Windows user ki kanipisthundi. Demo kosam kottha login create cheyyi.
+
+V17 finance check
+Finance > Balance sheet > Match statement transactions open cheyyi.
+Bank, Cash leda UPI select chesi dates, opening, closing enter cheyyi.
+CSV first line date,reference,amount undali. Sample row 2026-01-10,Fuel #23,-500.00
+Journal reference same undali. Money vachinappudu positive, kharchu ayithe negative.
+Difference kanipisthe original statement tho verify cheyyi. Upload valla entries maaravu.

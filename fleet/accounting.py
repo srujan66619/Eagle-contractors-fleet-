@@ -55,7 +55,11 @@ class Statement(forms.Form):
 @permission_required(["fleet.view_posting","fleet.view_receipt","fleet.view_expense"], raise_exception=True)
 def statement(request):
     form = Statement(request.GET or {"date":localdate(),"account":"Bank"})
-    context = dict(form=form,key="statement")
+    from .reconciliation import Reconcile
+    comparison = Reconcile(request.POST if request.method == "POST" else None, request.FILES, auto_id="compare_%s")
+    context = dict(form=form, key="statement", comparison=comparison)
+    if comparison.is_valid():
+        context["result"] = comparison.compare()
     if form.is_valid():
         end = form.cleaned_data["date"]
         balances = defaultdict(Decimal)
