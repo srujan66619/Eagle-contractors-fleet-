@@ -629,3 +629,69 @@ class ParityRegressionTest(TestCase):
         self.trip.per_km=Decimal("2.01")
         self.trip.manual_distance=Decimal("0.50")
         self.assertEqual(self.trip.fare,Decimal("501.01"))
+
+
+class CatalogAndReportTest(TestCase):
+    def setUp(self):
+        seed()
+        self.client.force_login(User.objects.create_superuser("catalog-admin"))
+
+    def login_role(self, role):
+        user = User.objects.create_user(role)
+        user.groups.add(Group.objects.get(name="Eagle " + role))
+        self.client.force_login(user)
+
+    def test_stop_choices_and_permissions(self):
+        from .models import RouteStop
+        self.login_role("Masters")
+        for kind in ("Pickup", "Drop", "Both"):
+            response = self.client.post("/stops/new/", {"name":kind+" site", "kind":kind, "active":"on"})
+            self.assertRedirects(response, "/stops/")
+        RouteStop.objects.create(name="Old depot", active=False)
+        for role, path in (("Dispatch", "/requests/new/"), ("Owner", "/trips/new/")):
+            self.login_role(role)
+            self.assertEqual(self.client.get("/stops/new/").status_code, 403)
+            page = self.client.get(path)
+            for field, kind in (("origin", "Pickup"), ("destination", "Drop")):
+                self.assertContains(page, f'list="choices-{field}"')
+                self.assertEqual({stop.name for stop in page.context["suggestions"][field]},
+                                 {"Both site", kind+" site"})
+            self.assertNotContains(page, "Old depot")
+
+    def test_party_type_directory(self):
+        self.login_role("Masters")
+        self.assertRedirects(self.client.post("/partytypes/new/", {"name":"Quarry", "active":"on"}), "/partytypes/")
+        self.assertContains(self.client.get("/parties/new/"), 'value="Quarry"')
+        for name, kind in (("Alpha Works","Quarry"), ("Beta Works","Vendor")):
+            self.assertRedirects(self.client.post("/parties/new/", {"name":name, "kind":kind, "active":"on"}), "/parties/")
+        page = self.client.get("/parties/?kind=Quarry&state=Active&q=works")
+        self.assertContains(page, "Alpha Works")
+        self.assertNotContains(page, "Beta Works")
+        self.assertNotIn("Beta Works", self.client.get("/parties/?kind=Quarry&csv=1").content.decode())
+
+    def test_receivables_by_client(self):
+        from .models import Trip
+        import csv
+        trips = Trip.objects.filter(status="Completed")
+        trips.update(client="=Customer")
+        detail = self.client.get("/tripreport/").context
+        page = self.client.get("/tripreport/?group=client&client=customer")
+        self.assertEqual(page.context["rows"], [["=Customer", trips.count(), *detail["totals"]]])
+        exported = self.client.get("/tripreport/?group=client&csv=1")
+        self.assertEqual(list(csv.reader(exported.content.decode().splitlines()))[1][0], "'=Customer")
+        self.assertEqual(self.client.get("/tripreport/?start=bad&csv=1").status_code, 400)
+        self.login_role("Dispatch")
+        self.assertEqual(self.client.get("/tripreport/?group=client&csv=1").status_code, 403)
+
+    def test_alert_replaced_at_same_count(self):
+        from .models import Document
+        from datetime import timedelta
+        path = "/renewals/?count=1"
+        first = self.client.get(path).json()
+        doc = Document.objects.order_by("expiry").first()
+        doc.expiry = localdate() + timedelta(days=27)
+        doc.save()
+        second = self.client.get(path).json()
+        self.assertEqual(first["count"], second["count"])
+        self.assertNotEqual(first["revision"], second["revision"])
+        self.assertEqual(second, self.client.get(path).json())

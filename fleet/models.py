@@ -823,3 +823,23 @@ class MobileShift(m.Model):
             m.UniqueConstraint(fields=["employee","date"],condition=~m.Q(status="Rejected"),name="mobile_day"),
             m.UniqueConstraint(fields=["employee"],condition=m.Q(departed=None)&~m.Q(status="Rejected"),name="mobile_open"),
         ]
+
+
+class PartyType(NamedRecord):
+    name = m.CharField(max_length=30, unique=True)
+    active = m.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "party type"
+        ordering = ["name"]
+
+
+class RouteStop(NamedRecord):
+    name = m.CharField("Location", max_length=80, unique=True)
+    kind = m.CharField(max_length=8, choices=choices("Both", "Pickup", "Drop"), default="Both")
+    code = m.CharField("Landmark", max_length=100, blank=True)
+    active = m.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "route stop"
+        ordering = ["name"]

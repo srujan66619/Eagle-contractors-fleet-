@@ -3,7 +3,7 @@ def navigation(request):
     if not user.is_authenticated:
         return {}
     groups = {
-        "Fleet":[("live","Live trips","trip"),("driverboard","Driver dashboard","trip","driver"),("parties","Party masters","party"),("routes","Live routes","trackpoint","trip"),("tickets","Support","ticket"),("trips","Trips","trip"),("vehicles","Vehicles","vehicle"),
+        "Fleet":[("live","Live trips","trip"),("driverboard","Driver dashboard","trip","driver"),("parties","Party masters","party"),("partytypes","Party types","partytype"),("stops","Pickup & drop locations","routestop"),("routes","Live routes","trackpoint","trip"),("tickets","Support","ticket"),("trips","Trips","trip"),("vehicles","Vehicles","vehicle"),
                       ("drivers","Drivers","driver"),("maintenance","Maintenance","maintenance"),
                       ("documents","Documents","document"),("renewals","Expiry alerts","document"),("rates","Rate cards","rate"),("services","Trip additional services","additionalservice"),("expenses","Vehicle expenses","expense")],
         "HRM":[("mobileprofiles","Mobile assignments","mobileprofile"),("shiftreview","Attendance approvals","mobileshift"),("organization","Organization","organizationentry"),("salaries","Salary structures","salaryplan"),("policies","Leave policies","leavepolicy"),("holidays","Holidays","holiday"),("payslips","Payslips","payroll"),("departments","Departments","department"),("employees","Employees","employee"),

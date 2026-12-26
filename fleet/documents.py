@@ -1,4 +1,5 @@
 from datetime import timedelta
+from hashlib import sha256
 from pathlib import Path
 
 from django import forms
@@ -95,7 +96,14 @@ def notifications(request):
     today = localdate()
     docs = upcoming()
     if "count" in request.GET:
-        return JsonResponse({"count":docs.count(), "expired":docs.filter(expiry__lt=today).count(),
+        # Changing which policy is due must refresh the reminder even at equal counts.
+        revision = sha256()
+        total = expired = 0
+        for pk, vehicle, kind, expiry in docs.values_list("pk", "vehicle_id", "kind", "expiry").iterator():
+            revision.update(f"{pk}:{vehicle}:{kind}:{expiry};".encode())
+            total += 1
+            expired += expiry < today
+        return JsonResponse({"count":total, "expired":expired, "revision":revision.hexdigest(),
                              "today":today.isoformat()})
     rows = [(doc,status(doc.expiry,today)) for doc in docs.select_related("vehicle")]
     return render(request,"renewals.html",dict(rows=rows,today=today,key="renewals"))

@@ -38,7 +38,9 @@ def create_roles(sender, using, **kwargs):
     roles["Eagle Suite Reports"] = ["view_"+name for name in
         ("department","employee","timesheet","leave","payroll","warehouse","supplier","item","movement","transaction")]
     roles["Eagle HR Setup"] = edit("salaryplan","leavepolicy","holiday")
-    roles["Eagle Masters"] = edit("party","account")
+    roles["Eagle Masters"] = edit("party","account","partytype","routestop")
+    for role in ("Eagle Owner", "Eagle Dispatch"):
+        roles[role] += ["view_partytype", "view_routestop"]
     roles["Eagle Services"] = edit("additionalservice")
     roles["Eagle Organization"] = edit("organizationentry")
     roles["Eagle Payment Setup"] = edit("paymentaccount")

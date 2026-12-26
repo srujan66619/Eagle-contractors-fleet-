@@ -18,8 +18,8 @@ modules={"vehicles":Vehicle,"drivers":Driver,"trips":Trip,"expenses":Expense,"do
 
 from .models import Department, Employee, Timesheet, Leave, Payroll, Warehouse, Supplier, Item, Movement, Transaction, Posting
 
-from .models import Party, SalaryPlan, Holiday, LeavePolicy, Account
-modules.update(mobileprofiles=MobileProfile, paymentaccounts=PaymentAccount, organization=OrganizationEntry, services=AdditionalService, parties=Party, salaries=SalaryPlan, holidays=Holiday, policies=LeavePolicy, accounts=Account)
+from .models import PartyType, RouteStop, Party, SalaryPlan, Holiday, LeavePolicy, Account
+modules.update(stops=RouteStop, partytypes=PartyType, mobileprofiles=MobileProfile, paymentaccounts=PaymentAccount, organization=OrganizationEntry, services=AdditionalService, parties=Party, salaries=SalaryPlan, holidays=Holiday, policies=LeavePolicy, accounts=Account)
 modules.update(departments=Department, employees=Employee, timesheets=Timesheet,
                leaves=Leave, payroll=Payroll, warehouses=Warehouse, suppliers=Supplier,
                items=Item, movements=Movement, transactions=Transaction)
@@ -118,7 +118,7 @@ def records(request,key):
         items = items.filter(vehicle=vehicle_filter)
     options=[]
     state=request.GET.get("state","")
-    if model in (Vehicle,Driver,AdditionalService,Rate,Party,Account,OrganizationEntry,PaymentAccount):
+    if model in (Vehicle,Driver,AdditionalService,Rate,Party,PartyType,RouteStop,Account,OrganizationEntry,PaymentAccount):
         options=["Active","Inactive"]
         if state in options:
             items=items.filter(active=state=="Active")
@@ -140,6 +140,12 @@ def records(request,key):
             period=Period(request.GET)
             items=period.restrict(items,field)
             break
+    kinds = []
+    if model is Party:
+        kinds = sorted(set(Party.objects.values_list("kind", flat=True)) |
+                       set(PartyType.objects.filter(active=True).values_list("name", flat=True)))
+        if request.GET.get("kind"):
+            items = items.filter(kind=request.GET["kind"])
     query=request.GET.get("q","").lower().strip()
     rows=[]
     for obj in items:
@@ -166,7 +172,7 @@ def records(request,key):
         for _,row in rows:
             writer.writerow(["'"+v if v.lstrip().startswith(("=","+","-","@")) else v for v in row])
         return response
-    return render(request,"list.html",dict(nav=modules,key=key,vehicle_filter=vehicle_filter,record_name=model._meta.verbose_name,fields=fields,rows=rows,q=query,period=period,state=state,options=options,
+    return render(request,"list.html",dict(nav=modules,key=key,vehicle_filter=vehicle_filter,record_name=model._meta.verbose_name,fields=fields,rows=rows,q=query,period=period,state=state,options=options,kinds=kinds,
         add=request.user.has_perm("fleet.add_"+model._meta.model_name),
         edit=model not in locked and request.user.has_perm("fleet.change_"+model._meta.model_name)))
 
@@ -237,6 +243,10 @@ def editor(request,key,pk=None):
         ids=[request.POST.get(k,"") for k in ("item","destination")]
         list(Item.objects.select_for_update().filter(pk__in=[int(i) for i in ids if i.isascii() and i.isdigit() and len(i)<18]).order_by("pk"))
 
+    if model in (Trip, Booking) and not booking and request.user.has_perm("fleet.view_routestop"):
+        for name, kind in (("origin", "Pickup"), ("destination", "Drop")):
+            suggestions[name] = RouteStop.objects.filter(active=True, kind__in=["Both", kind])
+            form.fields[name].widget.attrs["list"] = "choices-" + name
     if model is Employee and request.user.has_perm("fleet.view_organizationentry"):
         for name,kind in (("designation","Position"),("grade","Grade"),("location","Location"),
                           ("cost_center","Cost center"),("shift","Shift"),("documents","Document")):
@@ -358,6 +368,7 @@ def editor(request,key,pk=None):
         payment_methods=dict(PaymentAccount.objects.filter(active=True).values_list("id","method")) if model is Receipt else {},
         warning_dates=warning_dates,today=localdate(),suggestions=suggestions,existing=existing,papers=papers,kind=model._meta.verbose_name, sections=sections,
         extras=AdditionalService.objects.filter(active=True) if model is Trip else [],
+        party_types=PartyType.objects.filter(active=True) if model in (Party, Booking, Trip) and request.user.has_perm("fleet.view_partytype") else [],
         parties=Party.objects.filter(active=True) if request.user.has_perm("fleet.view_party") else [],
         accounts=Account.objects.filter(active=True) if model is Transaction else [],
         plans=list(Employee.objects.filter(salary_plan__isnull=False).values("id","salary_plan__basic","salary_plan__allowance","salary_plan__deductions")) if model is Payroll else []))

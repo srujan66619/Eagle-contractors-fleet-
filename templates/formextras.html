@@ -2,7 +2,7 @@
 <datalist id="party-list">{% for p in parties %}<option value="{{p.name}}">{{p.kind}}</option>{% endfor %}</datalist>
 <datalist id="account-list">{% for a in accounts %}<option value="{{a.name}}">{{a.code}} · {{a.kind}}</option>{% endfor %}</datalist>
 {% if key == "accounts" %}<p>Set up both revenue and expense heads. After the first account is saved, manual entries must use active heads. Cash, Bank, UPI and automatic journals remain fixed.</p>{% endif %}
-<datalist id="party-types"><option value="Agent"><option value="Hospital"><option value="Vendor"><option value="Employee"><option value="Customer"></datalist>
+<datalist id="party-types">{% for type in party_types %}<option value="{{type.name}}"></option>{% endfor %}</datalist>
 {% if plans %}
 {{plans|json_script:"plans"}}
 <button type="button" id="fillpay">Apply employee salary structure</button>

@@ -17,8 +17,12 @@
      if(!response.ok)return;
      const data=await response.json();
      badge.textContent=data.count;
-     if(!enabled() || !data.count)return;
-     const stamp=[data.today,data.count,data.expired].join('/');
+     if(!enabled())return;
+     if(!data.count){
+       localStorage.removeItem(key+'-last');
+       return;
+     }
+     const stamp=[data.today,data.count,data.expired,data.revision].join('/');
      if(localStorage.getItem(key+'-last')===stamp)return;
      const worker=await navigator.serviceWorker.ready;
      await worker.showNotification('Vehicle document reminders',{

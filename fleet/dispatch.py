@@ -221,6 +221,9 @@ def trip_totals(request):
     from .owner import csv_row
     period=Period(request.GET)
     trips=period.restrict(Trip.objects.filter(status="Completed").select_related("driver","vehicle"))
+    client = request.GET.get("client", "").strip()[:100]
+    if client:
+        trips = trips.filter(client__icontains=client)
     rows=[]
     for trip in trips.prefetch_related("expense_set__posting__reversal","receipt_set__posting__reversal").order_by("-date"):
         def valid(item):
@@ -231,14 +234,28 @@ def trip_totals(request):
                      cost,trip.fare-cost,paid,trip.fare-paid])
     heads=["Trip","Dispatch","Driver","Vehicle","Client","Fare","Approved cost","Margin","Received","Due"]
     totals=[sum(row[i] for row in rows) for i in range(5,10)]
+    grouped = request.GET.get("group") == "client"
+    if grouped:
+        by_client = {}
+        for row in rows:
+            name = row[4].strip()
+            summary = by_client.setdefault(name, [name or "Unassigned", 0, 0, 0, 0, 0, 0])
+            summary[1] += 1
+            for i, value in enumerate(row[5:], 2):
+                summary[i] += value
+        rows = sorted(by_client.values(), key=lambda row: (-row[-1], row[0]))
+        heads = ["Client", "Trips"] + heads[5:]
     if "csv" in request.GET:
-        response=HttpResponse(content_type="text/csv",headers={"Content-Disposition":"attachment; filename=trip-report.csv"})
+        if not period.is_valid():
+            return HttpResponse("Check the report dates.", status=400)
+        filename = "client-balances" if grouped else "trip-report"
+        response=HttpResponse(content_type="text/csv",headers={"Content-Disposition":f"attachment; filename={filename}.csv"})
         writer=csv.writer(response)
         writer.writerow(heads)
         for row in rows:
             writer.writerow(csv_row(row))
         return response
-    return render(request,"trip_totals.html",dict(key="tripreport",period=period,rows=rows,heads=heads,totals=totals))
+    return render(request,"trip_totals.html",dict(key="tripreport",period=period,rows=rows,heads=heads,totals=totals,grouped=grouped,client=client))
 
 
 @permission_required(["fleet.view_posting","fleet.view_receipt","fleet.view_expense"],raise_exception=True)
