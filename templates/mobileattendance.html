@@ -4,7 +4,7 @@
 {% if error %}<p class="warn" role="alert">{{error}}</p>{% endif %}
 {% if profile %}
 <article class="editor">
-<h2>{{profile.employee}}</h2><p>{{profile.site}} · {{profile.site.radius_metres}} m radius · {{profile.employee.shift}}</p>
+{% include "identity_link.html" with person=profile.employee card_url="/myid/" %}<p>{{profile.site}} · {{profile.site.radius_metres}} m radius · {{profile.employee.shift}}</p>
 {% if active %}<p>Checked in {{active.arrived}} · {{active.status}}</p>
 {% include "share.html" %}
 <p>Check location again to leave. Outside or uncertain GPS requires HR review.</p>

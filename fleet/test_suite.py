@@ -813,3 +813,71 @@ class ReconcileTest(TestCase):
         user.groups.add(Group.objects.get(name="Eagle Dispatch"))
         self.client.force_login(user)
         self.assertEqual(self.upload(["Sale,25"]).status_code, 403)
+
+
+class EmployeeCardTest(TestCase):
+    def setUp(self):
+        from .models import Employee, Department, Site, MobileProfile
+        self.person = Employee.objects.create(code="EC-102", name="Anil Kumar", designation="Operator",
+            department=Department.objects.create(name="Operations"), phone="PRIVATE-PHONE")
+        self.other = Employee.objects.create(code="EC-103", name=self.person.name, designation="Driver",
+            department=self.person.department)
+        self.user = User.objects.create_user("operator")
+        self.link = MobileProfile.objects.create(user=self.user, employee=self.person,
+            site=Site.objects.create(name="Depot",latitude=17,longitude=78))
+        self.url = f"/employees/{self.person.pk}/id/"
+        self.client.force_login(self.user)
+
+    def test_identity_and_brand(self):
+        page = self.client.get("/myid/")
+        self.assertContains(page,"EC-102")
+        self.assertContains(page,">AK<")
+        self.assertNotContains(page,"PRIVATE-PHONE")
+        self.assertNotContains(page,"EC-103")
+        self.assertIn("no-store",page["Cache-Control"])
+        self.person.name = "Meena Rao"
+        self.person.save()
+        Company.objects.filter(pk=1).update(name="Example Freight")
+        page = self.client.get("/myid/")
+        self.assertContains(page,"Meena Rao")
+        self.assertContains(page,">MR<")
+        self.assertContains(page,"Example Freight")
+        self.assertEqual(self.client.get(f"/employees/{self.other.pk}/id/").status_code,403)
+        self.assertEqual(self.client.get(self.url+"photo/").status_code,403)
+        self.assertEqual(self.client.post("/myid/",{"action":"remove"}).status_code,403)
+
+    def test_revoked_and_unlinked(self):
+        self.link.active=False
+        self.link.save()
+        self.assertEqual(self.client.get("/myid/").status_code,404)
+        self.link.active=True
+        self.link.save()
+        self.person.active=False
+        self.person.save()
+        self.assertEqual(self.client.get("/myid/").status_code,404)
+        self.assertEqual(self.client.get("/myid/photo/").status_code,404)
+        self.client.logout()
+        self.assertEqual(self.client.get("/myid/").status_code,302)
+
+    def test_hr_upload_and_remove(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        import struct, zlib
+        hr = User.objects.create_user("hr")
+        hr.groups.add(Group.objects.get(name="Eagle HRM"))
+        self.client.force_login(hr)
+        self.assertContains(self.client.get("/employees/"),self.url.split("/employees/")[1])
+        self.assertContains(self.client.get(f"/employees/{self.person.pk}/"),self.url)
+        def chunk(tag, data):
+            return struct.pack(">I",len(data))+tag+data+struct.pack(">I",zlib.crc32(tag+data))
+        # Browser canvas sends an 8-bit RGB or RGBA PNG.
+        photo = (b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,2,0,0,0))
+                 +chunk(b"IDAT",zlib.compress(b"\x00\x11\x22\x33"))+chunk(b"IEND",b""))
+        self.assertRedirects(self.client.post(self.url,dict(portrait=SimpleUploadedFile("a.png",photo))),self.url)
+        self.assertContains(self.client.post(self.url,dict(portrait=SimpleUploadedFile("bad.png",b"bad"))),"Choose a PNG")
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get("/myid/photo/").content,photo)
+        self.client.force_login(hr)
+        self.assertRedirects(self.client.post(self.url,dict(action="remove")),self.url)
+        self.assertEqual(self.client.get(self.url+"photo/").status_code,404)
+        Company.objects.filter(pk=1).update(hr=False)
+        self.assertEqual(self.client.get(self.url).status_code,403)

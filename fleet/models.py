@@ -869,3 +869,12 @@ class EmployeePosition(m.Model):
 
     class Meta:
         default_permissions = ("view",)
+
+
+class EmployeePortrait(m.Model):
+    employee = m.OneToOneField(Employee, on_delete=m.CASCADE, related_name="portrait")
+    image = m.BinaryField()
+    updated = m.DateTimeField(auto_now=True)
+
+    class Meta:
+        default_permissions = ()

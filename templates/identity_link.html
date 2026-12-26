@@ -1,0 +1,6 @@
+<link rel="stylesheet" href="/static/identity.css">
+<a class="id-summary" href="{{card_url}}">
+{% if person.portrait %}<img src="{{card_url}}photo/" alt="">{% else %}<b>{{person.name|first|upper}}</b>{% endif %}
+<span><small>EMPLOYEE ID · {{person.code}}</small><strong>{{person.name}}</strong>{{person.designation}} · {{person.department}}</span>
+<span>View ID →</span>
+</a>

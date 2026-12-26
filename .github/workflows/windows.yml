@@ -6,7 +6,7 @@ on:
     paths:
       - '.github/workflows/windows.yml'
       - 'scripts/windows_check.py'
-      - 'downloads/Eagle-Suite-v18.zip'
+      - 'downloads/Eagle-Suite-v19.zip'
 permissions:
   contents: read
 jobs:

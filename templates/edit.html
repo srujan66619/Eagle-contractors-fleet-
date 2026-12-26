@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% block content %}{% if key == "requests" or booking %}<a href="/live/">← Live trips</a>{% else %}<a href="/{{key}}/">← {{page_title}}</a>{% endif %}<h1>{% if booking %}Assign {{booking}}{% else %}{% if pk %}Edit{% else %}Add{% endif %} {{kind|lower}}{% endif %}</h1>
+{% if key == "employees" and pk and perms.fleet.view_employee %}{% url "employee_card" pk=pk as card_url %}{% include "identity_link.html" with person=form.instance %}{% endif %}
 <article class="editor {% if sections %}wide{% endif %}"><form method="post" enctype="multipart/form-data">{% csrf_token %}
 {% if booking %}
 <h2>{{booking.origin}} → {{booking.destination}}</h2>

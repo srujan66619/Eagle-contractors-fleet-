@@ -17,7 +17,10 @@ def navigation(request):
                    ("performance","Fleet performance","trip","expense"),("statement","Balance sheet","posting","receipt","expense"),("daybook","Daily balances","posting","receipt","expense"),("ledger","General ledger","posting","receipt","expense")],
     }
     from .models import MobileProfile
-    if user.has_perm("fleet.view_mobileprofile") or MobileProfile.objects.filter(user=user,active=True,employee__active=True).exists():
+    linked = MobileProfile.objects.filter(user=user,active=True,employee__active=True).exists()
+    if linked:
+        groups["HRM"].insert(0, ("myid","My profile & ID"))
+    if user.has_perm("fleet.view_mobileprofile") or linked:
         groups["HRM"].insert(0,("mobileattendance","Mobile attendance"))
     from .branding import MODULES
     disabled={page for flag,pages in MODULES.items() if not getattr(request.brand,flag) for page in pages}

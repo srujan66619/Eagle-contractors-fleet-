@@ -14,7 +14,12 @@ from fleet.views import home, records, editor, manager, sheet, cashbook, invoice
 from fleet import dispatch
 from fleet import mobile_attendance
 from fleet import geolocation
+from fleet import identity
 urlpatterns=[
+    path("myid/",identity.card),
+    path("myid/photo/",identity.portrait),
+    path("employees/<int:pk>/id/",identity.card,name="employee_card"),
+    path("employees/<int:pk>/id/photo/",identity.portrait),
     path("locations/", geolocation.locations),
     path("mobileattendance/<int:pk>/position/", geolocation.position),
     path("punches/", geolocation.punches),

@@ -3,7 +3,7 @@ EAGLE FLEET | START HERE
 1. Windows 10/11 laptop lo Python 3.12 install cheyyi.
    https://www.python.org/downloads/windows/
    Installer lo Add Python to PATH select cheyyi.
-2. Eagle-Suite-v18.zip meeda right click > Extract All. Extract chesina folder open cheyyi.
+2. Eagle-Suite-v19.zip meeda right click > Extract All. Extract chesina folder open cheyyi.
    ZIP lopala nunchi launch cheyyaku. client-base.zip ni extract cheyyalsina avasaram ledu.
 3. Try-Demo.cmd double click cheyyi. Username, email (optional), strong password create
    cheyyi. Password type chesthe characters kanapadavu. Repeat cheyyi.
@@ -131,3 +131,11 @@ V18 GPS attendance setup
    Authorised manager ki Eagle Employee Locations role ivvu. HRM > Employee live locations.
    Phone GPS kosam HTTPS site kavali. Localhost demo aa PC lone work avuthundi.
 5. HRM > Punch details lo employee code, status, dates filter chesi CSV export cheyyi.
+
+V19 virtual employee ID
+- HRM > Employees lo employee pakkana Virtual ID click cheyyi. Edit profile lo kuda mini card untundi.
+- JPG/PNG photo select chesi preview chudu. Save photo click cheyyi. Photo lekapothe initials vasthayi.
+- Employee ki separate login create chesi HRM > Mobile assignments lo login, employee, site link cheyyi.
+- Employee login lo HRM > My profile & ID open cheyyi. Mobile attendance lo mini ID tap chesina open avuthundi.
+- Print / Save PDF tho copy save chesukovachu. PDF paatha data tho untundi. Latest details kosam app lo card open cheyyi.
+- Upgrade mundu V18 office close chesi Backup-Eagle.cmd run cheyyi. V19 fresh folder lo extract cheyyi.

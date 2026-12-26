@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<link rel="stylesheet" href="/static/identity.css">
+<div class="id-tools">
+{% if personal %}<a href="/mobileattendance/">← Mobile attendance</a>{% else %}<a href="/employees/">← Employees</a>{% endif %}
+<button onclick="window.print()">Print / Save PDF</button>
+</div>
+<div class="id-layout">
+<div class="staff-card" aria-label="Virtual employee ID">
+<div class="staff-band">
+<div class="staff-brand">{% if brand.logo %}<img src="/brand/1/logo/" alt="">{% else %}<b>{{brand.name|first|upper}}</b>{% endif %}<strong>{{brand.name}}</strong></div>
+<svg viewBox="0 0 400 95" preserveAspectRatio="none" aria-hidden="true">
+<path fill="#087f78" d="M0 18 Q140 111 400 5 V95 H0Z"/>
+<path fill="#14ac9c" d="M0 39 Q200 105 400 18 V95 H0Z"/>
+<path fill="white" d="M0 48 Q210 123 400 35 V95 H0Z"/>
+</svg>
+</div>
+<div class="staff-face" id="portrait">{% if has_photo %}<img src="photo/" alt="{{employee.name}}">{% else %}{{initials}}{% endif %}</div>
+<div class="staff-body">
+<div class="staff-tag">Employee ID</div>
+<h1>{{employee.name}}</h1>
+<div class="staff-role">{{employee.designation}}</div>
+<div class="staff-number"><strong>{{employee.code}}</strong>
+{% if not employee.active %}<span class="id-off">Inactive</span>{% else %}<span>Active</span>{% endif %}</div>
+<dl>
+<div><dt>Department</dt><dd>{{employee.department}}</dd></div>
+<div><dt>Joined</dt><dd>{{employee.joined|date:"d M Y"}}</dd></div>
+{% if employee.location %}<div><dt>Location</dt><dd>{{employee.location}}</dd></div>{% endif %}
+</dl>
+</div>
+<div class="staff-end">Internal use only{% if practice %} · Practice{% endif %}</div>
+</div>
+{% if can_edit %}
+<article class="id-edit">
+<h2>Profile photo</h2>
+<p>Choose a clear, centred photo. It will be cropped to a square. Without a photo the card shows initials.</p>
+{% if error %}<p class="warn" role="alert">{{error}}</p>{% endif %}
+<form method="post" enctype="multipart/form-data" id="photoForm">{% csrf_token %}
+<label>JPG or PNG · up to 8 MB<input type="file" name="portrait" accept="image/jpeg,image/png" required></label>
+<p id="photoNote" role="status"></p>
+<button id="savePhoto" disabled>Save photo</button>
+{% if has_photo %}<button name="action" value="remove" formnovalidate>Remove photo</button>{% endif %}
+</form>
+<p><a href="/employees/{{employee.pk}}/">Edit employee details →</a></p>
+</article>
+<script defer src="/static/identity.js"></script>
+{% endif %}
+</div>
+{% endblock %}
