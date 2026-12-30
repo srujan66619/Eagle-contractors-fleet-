@@ -1,0 +1,45 @@
+Eagle V22 | Windows 11 office PC | Fresh setup
+
+1. Windows Updates complete cheyyi. Python 3.12 (64 bit) launcher tho install cheyyi.
+   https://www.python.org/downloads/windows/
+2. ZIP right-click > Extract All. Mee private Windows account lo local folder use cheyyi.
+   OneDrive, shared folders avoid cheyyi. 4 GB RAM kabatti unused apps close cheyyi.
+3. Start-Office-Server.cmd double-click cheyyi. First time admin username,
+   12+ characters unique password enter cheyyi. Typing screen lo kanipinchadu.
+   Office server ready vachaka window open ga unchali. Local URL lo 403 normal.
+   Idi fresh server. Demo/Start-Eagle data sync avvadu.
+4. https://dash.cloudflare.com/ lo account create chesi MFA enable cheyyi.
+   eaglecontractors.in domain add chesi Free plan select cheyyi.
+   Hostinger DNS export teesuko. Existing website, email MX, TXT, SPF, DKIM,
+   DMARC, verification, subdomain records anni Cloudflare lo match ayyaka proceed avvu.
+   DNSSEC active unte Cloudflare migration guide follow avvu. Old DS record active
+   unte nameservers marchaku. Existing fleet record unte overwrite cheyyaku.
+   https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/
+   Hostinger Domains > eaglecontractors.in > DNS / Nameservers lo Cloudflare ichina
+   rendu nameservers enter cheyyi. Domain registration Hostinger lone untundi.
+   Cloudflare Active status, HTTPS certificate active ayye varaku wait cheyyi.
+   Website and mail test cheyyi. DNSSEC ni kottha provider instructions prakaram restore cheyyi.
+5. Cloudflare dashboard lo Tunnels search cheyyi. Create tunnel > Cloudflared >
+   EagleOffice. Windows 64-bit select chesi official installer and service command
+   instructions follow avvu. Command lo token untundi. Administrator terminal lo
+   office PC meeda maatrame run cheyyi. Chat, screenshots, GitHub lo share cheyyaku.
+   https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/
+6. Healthy connector lo Published application route add cheyyi.
+   Subdomain = fleet | Domain = eaglecontractors.in | Path = blank
+   Type = HTTP | URL = 127.0.0.1:8787
+   HTTP Host Header override blank ga unchali. Cloudflare lo fleet hostname ki
+   HTTP to HTTPS redirect and bypass cache rule set cheyyi. Router ports open cheyyaku.
+   8765/8776 demo or office ports publish cheyyaku.
+7. Phone Wi-Fi off chesi https://fleet.eaglecontractors.in/login/ open cheyyi.
+   Admin tho login ayyi staff ki separate least-privilege logins create cheyyi.
+   Android V22 app lo https://fleet.eaglecontractors.in enter cheyyi.
+   HRM > Geofences & sites, Employees, Mobile assignments configure cheyyi.
+   Test staff login tho attendance, GPS off, recovery, checkout and owner report verify cheyyi.
+8. Windows Settings > System > Power lo plugged-in sleep Never pettu. Screen lock ok.
+   Restart tarvatha sign in chesi launcher malli open cheyyi. Automatic login enable cheyyaku.
+   PC off, sleep, internet down ayithe remote access undadu. UPS recommended.
+9. Data: %USERPROFILE%\EagleOfficeServer. Verified snapshots backups folder lo
+   startup lo and every 24 hours, latest 30 copies. Separate encrypted drive lo
+   snapshots and server.key private copy pettu. Restore test chesi real records start cheyyi.
+   4 GB PC meeda first small pilot run cheyyi. Memory usage, disk and GPS load check cheyyi.
+   Stop: Ctrl+C. Public access disable cheyyadaniki Cloudflare published route remove cheyyi.

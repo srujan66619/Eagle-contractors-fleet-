@@ -1,0 +1,25 @@
+name: Office PC verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/office-pc.yml'
+      - 'scripts/check_pc.py'
+      - 'downloads/Eagle-Office-PC-v22.zip'
+      - "office-pc/**"
+      - "scripts/package_pc.py"
+permissions:
+  contents: read
+jobs:
+  launch:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python scripts/check_pc.py

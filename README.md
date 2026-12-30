@@ -4,6 +4,12 @@ Manage trips, staff, stock and payments in one workspace. Owners can review dail
 
 **[Download the Windows demo and office ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Suite-v22.zip)** · [Roman Telugu setup guide](START-HERE.txt) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Web-v22.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
 
+## Option A · Windows office server
+
+[Download the standalone Office PC ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Office-PC-v22.zip) · [Roman Telugu instructions](office-pc/READ-FIRST.txt)
+
+For a fresh installation extract the full package locally and run **Start-Office-Server.cmd**. Requires Python 3.12 and a dedicated, trusted Windows user. Use a small pilot on a 4 GB machine. The production origin listens only on 127.0.0.1:8787. Connect a local Cloudflare Tunnel to that port after the administrator account is ready. Never forward ports on the router. The origin trusts local processes to supply Cloudflare headers. Keep untrusted users off this PC. Keep the PC awake, restart the launcher after reboot and keep encrypted backups off-device. Confirm employee privacy and data processing terms before using the tunnel for live records.
+
 ## V22 · Android driver attendance
 
 [Download Eagle Shift for Android 8+ (pilot APK)](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Shift-v22.apk)
