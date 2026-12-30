@@ -5,6 +5,8 @@ import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.*;
 import android.view.*;
@@ -36,17 +38,21 @@ public class MainActivity extends Activity {
         checking=true;
         startActivityForResult(verify,action);
     }
+    private static final String[] THEMES={"Company","Ocean","Indigo","Forest","Amber"};
     private void applyTheme(){
         String theme=getPreferences(0).getString("theme","Company");
-        if(!Arrays.asList("Ocean","Indigo","Amber","Forest").contains(theme))return;
-        web.evaluateJavascript("document.body.classList.remove('Ocean','Amber','Forest','Indigo');document.body.classList.add('"+theme+"')",null);
+        if(!Arrays.asList(THEMES).contains(theme)||web==null||!trusted(web.getUrl()))return;
+        web.evaluateJavascript("(()=>{const b=document.body;if(!b)return;"+
+            "const colors=['Ocean','Indigo','Amber','Forest'];"+
+            "if(!b.dataset.originalTheme)b.dataset.originalTheme=colors.find(c=>b.classList.contains(c))||'Ocean';"+
+            "b.classList.remove(...colors);b.classList.add('"+theme+"'==='Company'?b.dataset.originalTheme:'"+theme+"')})()",null);
     }
     private void chooseTheme(){
-        String[] themes={"Company","Ocean","Indigo","Forest","Amber"};
-        new AlertDialog.Builder(this).setTitle("Workspace theme on this phone")
-            .setItems(themes,(dialog,i)->{
-                getPreferences(0).edit().putString("theme",themes[i]).apply();
-                if(i==0)web.reload();else applyTheme();
+        int selected=Arrays.asList(THEMES).indexOf(getPreferences(0).getString("theme","Company"));
+        new AlertDialog.Builder(this).setTitle("Workspace colour on this phone")
+            .setSingleChoiceItems(THEMES,selected,(dialog,i)->{
+                getPreferences(0).edit().putString("theme",THEMES[i]).apply();
+                applyTheme();dialog.dismiss();
             }).show();
     }
     private void printPage(){
@@ -85,6 +91,26 @@ public class MainActivity extends Activity {
         });
     }
     private Button sharing;
+    private LinearLayout problem;
+    private TextView explanation;
+    private boolean failed;
+    private void connectionError(String message){
+        failed=true;
+        if(problem==null||web==null)return;
+        web.setVisibility(View.GONE);
+        explanation.setText(origin+"\n\n"+message);
+        problem.setVisibility(View.VISIBLE);
+    }
+    private void changeServer(){
+        if(ShiftService.running){toast("Stop sharing before changing servers.");return;}
+        key=shift="";required=auto=false;files.cancel();
+        WebView old=web;
+        web=null;sharing=null;problem=null;
+        old.stopLoading();((ViewGroup)old.getParent()).removeView(old);old.destroy();
+        getPreferences(0).edit().remove("server").apply();
+        CookieManager.getInstance().removeAllCookies(null);
+        setup();
+    }
     private TextView status;
     private Runnable permissionResult;
     private final Handler ui=new Handler(Looper.getMainLooper());
@@ -111,7 +137,9 @@ public class MainActivity extends Activity {
     }
     private Button button(String s, View.OnClickListener click){
         Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(Color.WHITE);
-        b.setBackgroundColor(0xff087f78);b.setOnClickListener(click);return b;
+        b.setBackground(panel(0xff087f78,12));b.setTextSize(14);b.setMinWidth(0);b.setMinimumWidth(0);
+        b.setPadding(dp(14),dp(9),dp(14),dp(9));b.setMinHeight(dp(46));
+        b.setOnClickListener(click);return b;
     }
     public void onCreate(Bundle state){
         super.onCreate(state);
@@ -119,15 +147,44 @@ public class MainActivity extends Activity {
         if(origin.isEmpty())setup();else open();
         if(getPreferences(0).getBoolean("protect",false))lock();
     }
+    private GradientDrawable panel(int color,int radius){
+        GradientDrawable bg=new GradientDrawable();
+        bg.setColor(color);bg.setCornerRadius(dp(radius));return bg;
+    }
+    private LinearLayout content(LinearLayout root){
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout stack=new LinearLayout(this);
+        stack.setOrientation(LinearLayout.VERTICAL);stack.setGravity(Gravity.CENTER);
+        stack.setPadding(dp(22),dp(28),dp(22),dp(28));
+        scroll.addView(stack,new ScrollView.LayoutParams(-1,-2));
+        return stack;
+    }
+    private TextView title(String s){
+        TextView heading=text(s,26);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        heading.setLetterSpacing(-.03f);heading.setGravity(Gravity.CENTER);return heading;
+    }
     private void setup(){
-        LinearLayout root=layout();
-        root.setGravity(Gravity.CENTER_VERTICAL);
-        root.addView(text("EAGLE  /  SHIFT",14));
-        root.addView(text("Connect your office",28));
-        root.addView(text("Enter your company’s Eagle V21 HTTPS address. Confirm the hostname with your administrator before signing in.",16));
-        EditText field=new EditText(this);field.setTextColor(Color.WHITE);field.setSingleLine();
+        LinearLayout shell=layout();
+        shell.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[]{0xff102540,0xff102540,0xff104550}));
+        LinearLayout root=content(shell);
+        ImageView mark=new ImageView(this);mark.setImageResource(R.drawable.eagle);
+        mark.setBackground(panel(0xff102540,18));mark.setClipToOutline(true);
+        root.addView(mark,dp(68),dp(68));
+        TextView brand=text("EAGLE SHIFT",13);brand.setLetterSpacing(.16f);
+        brand.setTextColor(0xff80e6da);root.addView(brand);
+        root.addView(title("Connect your office"));
+        TextView intro=text("Enter the secure address provided by your office. The server must be online.",15);
+        intro.setGravity(Gravity.CENTER);intro.setTextColor(0xffcedeef);root.addView(intro);
+        TextView label=text("Office address",14);root.addView(label,-1,-2);
+        EditText field=new EditText(this);field.setTextColor(0xff102540);field.setSingleLine();
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        field.setId(View.generateViewId());label.setLabelFor(field.getId());
+        field.setTextSize(15);field.setPadding(dp(14),dp(16),dp(14),dp(16));field.setBackground(panel(Color.WHITE,12));
         field.setText(origin.isEmpty()?"https://fleet.eaglecontractors.in":origin);
-        root.addView(field);
+        root.addView(field,-1,-2);
+        root.addView(new Space(this),1,dp(14));
         root.addView(button("Connect",v->{
             try{
                 URI uri=new URI(field.getText().toString().trim());
@@ -137,7 +194,9 @@ public class MainActivity extends Activity {
                 origin="https://"+uri.getHost().toLowerCase(Locale.ROOT);
                 getPreferences(0).edit().putString("server",origin).apply();open();
             }catch(Exception e){field.setError("Enter an HTTPS hostname without a path.");}
-        }));
+        }),-1,-2);
+        TextView tip=text("Use HTTPS. A Windows demo address works only on that PC.",13);
+        tip.setTextColor(0xffbed0e3);tip.setGravity(Gravity.CENTER);root.addView(tip);
     }
     private boolean trusted(String url){
         return url!=null&&(url.equals(origin)||url.startsWith(origin+"/"));
@@ -156,11 +215,25 @@ public class MainActivity extends Activity {
     private void open(){
         LinearLayout root=layout();
         LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);
-        status=text("",13);
-        status.setOnClickListener(v->startActivity(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)));
+        bar.setPadding(dp(2),dp(5),dp(6),dp(5));
+        status=text("Eagle Shift",14);status.setMaxLines(2);status.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        status.setOnClickListener(v->{
+            if(ShiftService.running||!shift.isEmpty())startActivity(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+            else menu(v);
+        });
         bar.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         sharing=button("Shift GPS",v->toggle());bar.addView(sharing);
-        bar.addView(button("⋮",v->menu(v)));root.addView(bar);
+        Button more=button("⋮",this::menu);more.setTextSize(21);more.setContentDescription("Office menu");
+        more.setBackground(panel(0xff102540,8));bar.addView(more,dp(48),dp(48));root.addView(bar);
+        problem=new LinearLayout(this);problem.setOrientation(LinearLayout.VERTICAL);
+        root.addView(problem,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout help=content(problem);help.addView(title("Office unavailable"));
+        explanation=text("",15);explanation.setGravity(Gravity.CENTER);help.addView(explanation);
+        help.addView(button("Try again",v->web.loadUrl(origin+ATTENDANCE)),-1,-2);
+        help.addView(new Space(this),1,dp(12));
+        Button address=button("Change server",v->changeServer());
+        address.setBackground(panel(0xff253f5b,12));help.addView(address,-1,-2);
+        problem.setVisibility(View.GONE);
         files=new OfficeFiles(this,origin);
         web=new WebView(this);
         web.setDownloadListener((url,agent,disposition,type,size)->{
@@ -182,30 +255,49 @@ public class MainActivity extends Activity {
                 return !trusted(r.getUrl().toString());
             }
             public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){
-                shift="";key="";auto=false;
+                if(view!=web)return;
+                failed=false;problem.setVisibility(View.GONE);view.setVisibility(View.VISIBLE);
+                shift="";key="";auto=required=false;
                 if(url.startsWith(origin+"/login/")||url.startsWith(origin+"/logout/"))stopTracking();
             }
             public void onReceivedHttpError(WebView view,WebResourceRequest r,WebResourceResponse response){
-                if(r.isForMainFrame()&&response.getStatusCode()==403&&r.getUrl().toString().equals(origin+ATTENDANCE)){
+                if(view!=web||!r.isForMainFrame())return;
+                if(response.getStatusCode()>=500){
+                    connectionError("The server returned "+response.getStatusCode()+". Check that the office PC is awake, the server window is open and the tunnel is connected.");
+                }else if(response.getStatusCode()==403&&"GET".equals(r.getMethod())&&r.getUrl().toString().equals(origin+ATTENDANCE)){
                     stopTracking();view.loadUrl(origin+"/?overview=1");
                 }
             }
             public void onReceivedError(WebView view,WebResourceRequest r,WebResourceError e){
-                if(r.isForMainFrame())toast("Office unavailable. Check connection or choose Server in the menu.");
+                if(view!=web||!r.isForMainFrame())return;
+                connectionError(e.getErrorCode()==ERROR_FAILED_SSL_HANDSHAKE?
+                    "Secure connection failed. Confirm the address and certificate with your office.":
+                    "Check your internet and the office address. The office PC and its HTTPS tunnel must both be running.");
+            }
+            public void onReceivedSslError(WebView view,SslErrorHandler handler,android.net.http.SslError error){
+                handler.cancel();
+                if(view==web&&error.getUrl().equals(view.getUrl()))
+                    connectionError("The certificate is not valid. Ask your office to fix HTTPS before signing in.");
             }
             public void onPageFinished(WebView view,String url){
-                if(view!=web||!trusted(url)||!url.equals(view.getUrl()))return;
+                if(view!=web||failed||!trusted(url)||!url.equals(view.getUrl()))return;
+                if(url.startsWith(origin+"/login/")){stopTracking();view.clearHistory();}
+                if(attendance())view.clearHistory();
                 applyTheme();
                 view.evaluateJavascript("window.print=()=>location.href='eagle://print';if(location.pathname==='/payslips/'){let f=document.querySelector('main form[method=post]');if(f)f.onsubmit=e=>{e.preventDefault();location.href='eagle://payslips'}}",null);
                 if(!attendance())return;
                 view.evaluateJavascript("(()=>{const d=document.querySelector('#duty'),e=document.querySelector('#arrival input[name=close]');return d?[d.dataset.person,d.dataset.required,e?e.value:0,document.querySelector('#arrival input[name=csrfmiddlewaretoken]').value].join(':'):''})()",value->{
-                    if(!attendance()||web!=view)return;
+                    if(!attendance()||web!=view||!url.equals(view.getUrl())||failed)return;
                     String info=value.replace("\"","");
-                    if(!info.matches("[0-9]+-[0-9]+:[01]:[0-9]+:[a-zA-Z0-9]+")){stopTracking();return;}
+                    if(!info.matches("[0-9]+-[0-9]+:[01]:[0-9]+:[a-zA-Z0-9]+")){
+                        stopTracking();
+                        if(value.equals("\"\""))view.loadUrl(origin+"/?overview=1");
+                        return;
+                    }
                     String[] fields=info.split(":");
                     csrf=fields[3];shift=fields[2];required=fields[1].equals("1");
                     key=origin+":"+fields[0];
-                    if(ShiftService.running&&!shift.equals(ShiftService.current))stopTracking();
+                    if(ShiftService.running&&(!key.equals(ShiftService.account)||!shift.equals(ShiftService.current)))stopTracking();
                     auto=required&&!shift.equals("0")&&!ShiftService.running;
                     attempt();
                     update();
@@ -236,7 +328,7 @@ public class MainActivity extends Activity {
                 if(allowed(Manifest.permission.CAMERA))done.run();else ask(new String[]{Manifest.permission.CAMERA},done);
             }
         });
-        web.loadUrl(origin+ATTENDANCE);
+        update();web.loadUrl(origin+ATTENDANCE);
     }
     private String[] locationPermissions(){return new String[]{Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION};}
     private void menu(View view){
@@ -254,9 +346,7 @@ public class MainActivity extends Activity {
                 case "Location settings":startActivity(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS));break;
                 case "App permissions":startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));break;
                 default:
-                    if(ShiftService.running){toast("Stop sharing before changing servers.");break;}
-                    key="";files.cancel();web.stopLoading();web.destroy();web=null;sharing=null;
-                    CookieManager.getInstance().removeAllCookies(null);setup();
+                    changeServer();
             }
             return true;
         });popup.show();
@@ -292,7 +382,7 @@ public class MainActivity extends Activity {
         if(!allowed(Manifest.permission.ACCESS_FINE_LOCATION))perms.addAll(Arrays.asList(locationPermissions()));
         if(Build.VERSION.SDK_INT>=33&&!allowed(Manifest.permission.POST_NOTIFICATIONS))perms.add(Manifest.permission.POST_NOTIFICATIONS);
         Runnable start=()->{
-            if(!attendance()||!selected.equals(key)||!id.equals(shift)||shift.equals("0"))return;
+            if(locked||!attendance()||!selected.equals(key)||!id.equals(shift)||shift.equals("0"))return;
             if(!allowed(Manifest.permission.ACCESS_FINE_LOCATION)||!getSystemService(NotificationManager.class).areNotificationsEnabled()){
                 toast("Turn on precise location and notifications in App settings, then tap Shift GPS.");return;
             }
@@ -307,9 +397,10 @@ public class MainActivity extends Activity {
     }
     private void update(){
         if(sharing==null)return;
+        sharing.setVisibility(ShiftService.running||!shift.isEmpty()?View.VISIBLE:View.GONE);
         boolean armed=shift.equals("0")&&required&&prefs().getBoolean(key,false);
         status.setText(ShiftService.running?ShiftService.message:armed?"GPS starts at check-in":
-            required&&!shift.isEmpty()&&!shift.equals("0")?"Pending · enable GPS":"Eagle Shift  ·  GPS off");
+            required&&!shift.isEmpty()&&!shift.equals("0")?"Pending · enable GPS":shift.isEmpty()?"Eagle Shift":"GPS sharing off");
         sharing.setText(ShiftService.running?"Stop sharing":armed?"Disable auto":"Shift GPS");
     }
     public void onWindowFocusChanged(boolean focused){

@@ -61,7 +61,14 @@ public final class Probe extends Instrumentation {
                 web=(WebView)find(WebView.class,null);
                 if(web.getSettings().getAllowFileAccess()||web.getSettings().getAllowContentAccess())
                     throw new AssertionError("unsafe WebView settings");
-                web.stopLoading();
+            });
+            waitFor("offline recovery visible",()->{
+                boolean[] visible={false};
+                ui(()->visible[0]=find(Button.class,"Try again").isShown()&&find(Button.class,"Change server").isShown());
+                return visible[0];
+            });
+            ui(()->{
+                screen.getPreferences(0).edit().putString("theme","Indigo").apply();
                 CookieManager.getInstance().setCookie(BASE,"sessionid=test; Secure");
                 WebViewClient client=web.getWebViewClient();
                 web.setWebViewClient(new WebViewClient(){
@@ -75,9 +82,12 @@ public final class Probe extends Instrumentation {
                     public void onPageFinished(WebView w,String url){client.onPageFinished(w,url);}
                 });
                 prefs.edit().putBoolean(ACCOUNT,true).apply();
-                web.loadUrl(PAGE+"?first");
+                find(Button.class,"Try again").performClick();
             });
             waitFor("automatic duty start",()->ShiftService.running&&"9".equals(ShiftService.current));
+            java.util.concurrent.atomic.AtomicBoolean themed=new java.util.concurrent.atomic.AtomicBoolean();
+            ui(()->web.evaluateJavascript("document.body.classList.contains('Indigo')",s->themed.set("true".equals(s))));
+            waitFor("theme persisted on retry",themed::get);
             ui(()->screen.startService(new Intent(screen,ShiftService.class).setAction("stop")));
             waitFor("notification stop revokes consent",()->!ShiftService.running&&!prefs.getBoolean(ACCOUNT,true));
             ui(()->web.loadUrl(PAGE+"?declined"));
