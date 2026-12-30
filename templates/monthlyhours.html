@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<header><h1>Monthly hours</h1><button onclick="window.print()">Print / PDF</button></header>
+<p>Compare recorded hours with the target you enter. For a partial month, enter the target for the elapsed period. Select employees individually if schedules differ.</p>
+<form class="search">{{form.as_p}}<button>Load report</button><button name="csv">Export CSV</button></form>
+<article><h2>Hours and pay estimates</h2>
+<p>Present and half-day timesheets contribute actual hours. The hourly rate uses this month’s payroll basic plus allowance divided by target hours. Blank pay figures mean payroll or the optional overtime multiplier is missing.</p>
+<p>Possible loss uses hours below target. Overtime uses hours above target times the hourly rate and multiplier. Alternative credit days use extra hours divided by hours per credit day. This report changes neither payroll nor leave balances.</p>
+{% if form.is_valid %}<table><thead><tr>{% for head in heads %}<th>{{head}}</th>{% endfor %}</tr></thead>
+{% for row in rows %}<tr>{% for value in row %}<td>{{value}}</td>{% endfor %}</tr>
+{% empty %}<tr><td colspan="11">No matching records.</td></tr>{% endfor %}</table>{% endif %}
+</article>{% endblock %}

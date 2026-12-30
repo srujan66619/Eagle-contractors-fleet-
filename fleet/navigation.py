@@ -7,7 +7,7 @@ def navigation(request):
                       ("drivers","Drivers","driver"),("maintenance","Maintenance","maintenance"),
                       ("documents","Documents","document"),("renewals","Expiry alerts","document"),("rates","Rate cards","rate"),("services","Trip additional services","additionalservice"),("expenses","Vehicle expenses","expense")],
         "HRM":[("mobileprofiles","Mobile assignments","mobileprofile"),("shiftreview","Attendance approvals","mobileshift"),("organization","Organization","organizationentry"),("salaries","Salary structures","salaryplan"),("policies","Leave policies","leavepolicy"),("holidays","Holidays","holiday"),("payslips","Payslips","payroll"),("departments","Departments","department"),("employees","Employees","employee"),
-               ("timesheets","Timesheets","timesheet"),("calendar","Monthly calendar","employee","timesheet","leave"),("leaves","Leave requests","leave"),
+               ("timesheets","Timesheets","timesheet"),("calendar","Monthly calendar","employee","timesheet","leave"),("leaves","Leave requests","leave"),("credits","Leave credits","leavecredit","employee","leave"),("monthlyhours","Monthly hours","employee","timesheet","payroll"),
                ("payroll","Payroll","payroll"),("attendance","Driver attendance","attendance"),
                ("sites","Geofences & sites","site"),("locations","Employee live locations","employeeposition","site"),("punches","Punch details","mobileshift"),("checkins","Site check-in","checkin")],
         "Inventory Management":[("warehouses","Warehouses","warehouse"),("suppliers","Suppliers","supplier"),

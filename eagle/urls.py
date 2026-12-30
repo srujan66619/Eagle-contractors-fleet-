@@ -15,7 +15,12 @@ from fleet import dispatch
 from fleet import mobile_attendance
 from fleet import geolocation
 from fleet import identity
+from fleet import staff_reports
 urlpatterns=[
+    path("credits/",staff_reports.credits),
+    path("credits/<int:pk>/review/",staff_reports.decide),
+    path("credits/<int:pk>/proof/",staff_reports.proof),
+    path("monthlyhours/",staff_reports.monthly),
     path("myid/",identity.card),
     path("myid/photo/",identity.portrait),
     path("employees/<int:pk>/id/",identity.card,name="employee_card"),

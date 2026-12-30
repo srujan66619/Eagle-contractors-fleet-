@@ -536,7 +536,7 @@ class Leave(m.Model):
                     raise ValidationError("Split leave requests by calendar year.")
                 prior = Leave.objects.filter(employee_id=self.employee_id,status="Approved",date__year=self.date.year).exclude(pk=self.pk)
                 used = sum(policy.days(row.date,row.until) for row in prior)
-                if used+policy.days(self.date,self.until)>policy.days_per_year:
+                if used+policy.days(self.date,self.until)>LeaveCredit.allowance(self.employee,self.date.year):
                     raise ValidationError("Annual leave allowance exceeded.")
             if self.status != "Rejected" and Leave.objects.exclude(pk=self.pk).exclude(
                     status="Rejected").filter(employee_id=self.employee_id,
@@ -878,3 +878,42 @@ class EmployeePortrait(m.Model):
 
     class Meta:
         default_permissions = ()
+
+
+class LeaveCredit(m.Model):
+    employee = m.ForeignKey(Employee, on_delete=m.PROTECT)
+    policy = m.ForeignKey(LeavePolicy, on_delete=m.PROTECT)
+    kind = m.CharField(max_length=20, choices=options("Comp Off", "Extra Leave"))
+    date = m.DateField("Work date", default=localdate)
+    days = m.PositiveSmallIntegerField(validators=[MinValueValidator(1)])
+    reason = m.CharField(max_length=180)
+    proof = m.BinaryField(null=True)
+    extension = m.CharField(max_length=4, blank=True)
+    requested_by = m.ForeignKey("auth.User", on_delete=m.PROTECT, related_name="+")
+    requested = m.DateTimeField(auto_now_add=True)
+    status = m.CharField(max_length=10, default="Pending", choices=options("Pending","Approved","Rejected"))
+    reviewer = m.ForeignKey("auth.User", on_delete=m.PROTECT, related_name="+", null=True, blank=True)
+    reviewed = m.DateTimeField(null=True, blank=True)
+    decision = m.CharField(max_length=180, blank=True)
+
+    class Meta:
+        default_permissions = ("view","add","change")
+        constraints = [m.UniqueConstraint(fields=["employee","kind","date"],
+            condition=~m.Q(status="Rejected"), name="leave_credit_once")]
+
+    def clean(self):
+        if self.date and self.employee_id:
+            if self.date > localdate() or self.date < self.employee.joined:
+                raise ValidationError("Choose a work date between joining and today.")
+            if not self.employee.active or not self.employee.leave_policy_id:
+                raise ValidationError("Select an active employee with a leave policy.")
+            if self.policy_id and self.employee.leave_policy_id != self.policy_id:
+                raise ValidationError("Leave policy changed. Reject and request again.")
+        if self.kind == "Comp Off" and self.days and self.days != 1:
+            raise ValidationError("Request one compensatory day per work date.")
+
+    @classmethod
+    def allowance(cls, employee, year):
+        credits = cls.objects.filter(employee=employee, policy_id=employee.leave_policy_id,
+            date__year=year, status="Approved").aggregate(total=m.Sum("days"))["total"] or 0
+        return employee.leave_policy.days_per_year + credits

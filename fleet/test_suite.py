@@ -881,3 +881,72 @@ class EmployeeCardTest(TestCase):
         self.assertEqual(self.client.get(self.url+"photo/").status_code,404)
         Company.objects.filter(pk=1).update(hr=False)
         self.assertEqual(self.client.get(self.url).status_code,403)
+
+
+class CreditAndHoursTest(TestCase):
+    def setUp(self):
+        from .models import Employee, Department, LeavePolicy
+        self.employee = Employee.objects.create(name="Asha", code="A01", designation="Driver",
+            department=Department.objects.create(name="Ops"),leave_policy=LeavePolicy.objects.create(
+            name="Annual",days_per_year=0,exclude_sundays=False))
+        self.admin = User.objects.create_superuser("hr")
+        self.reviewer = User.objects.create_user("reviewer")
+        self.reviewer.groups.add(Group.objects.get(name="Eagle Leave Approvals"))
+        self.client.force_login(self.admin)
+        self.data = dict(employee=self.employee.pk, date=localdate(), kind="Comp Off", days=1, reason="Weekend")
+
+    def test_new_forms_do_not_start_with_errors(self):
+        self.assertFalse(self.client.get("/credits/").context["form"].is_bound)
+        self.assertFalse(self.client.get("/statement/").context["comparison"].is_bound)
+
+    def test_leave_balance_and_proof(self):
+        from .models import LeaveCredit
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        data = dict(self.data,attachment=SimpleUploadedFile("sample.pdf", b"%PDF-1.7\n%%EOF"))
+        self.assertEqual(self.client.post("/credits/",data).status_code,302)
+        row = LeaveCredit.objects.get()
+        url = f"/credits/{row.pk}/review/"
+        decision = dict(status="Approved",decision="Confirmed")
+        leave = Leave(employee=self.employee,date=localdate(),until=localdate(),status="Approved",reason="Family")
+        from django.core.exceptions import ValidationError
+        with self.assertRaises(ValidationError):
+            leave.full_clean()
+        self.assertEqual(self.client.post(url,decision).status_code,403)
+        self.assertContains(self.client.post("/credits/",self.data),"Only one")
+        self.client.force_login(self.reviewer)
+        self.assertEqual(self.client.get(f"/credits/{row.pk}/proof/").content,b"%PDF-1.7\n%%EOF")
+        self.assertEqual(self.client.post(url,decision).status_code,302)
+        self.assertEqual(self.client.post(url,decision).status_code,409)
+        leave.full_clean()
+        leave.save()
+        page = self.client.get("/credits/",dict(year=localdate().year,employee=self.employee.pk))
+        self.assertEqual(page.context["balance"]["remaining"],0)
+
+    def test_beneficiary_and_rejection(self):
+        from .models import LeaveCredit, MobileProfile, Site
+        self.assertEqual(self.client.post("/credits/",dict(self.data,kind="Extra Leave",days=2)).status_code,302)
+        row=LeaveCredit.objects.get()
+        url=f"/credits/{row.pk}/review/"
+        MobileProfile.objects.create(employee=self.employee,user=self.reviewer,
+            site=Site.objects.create(name="Office",latitude=17,longitude=78))
+        self.client.force_login(self.reviewer)
+        self.assertEqual(self.client.post(url,dict(status="Approved",decision="Self")).status_code,403)
+        self.assertEqual(self.client.post("/credits/",self.data).status_code,403)
+        self.client.force_login(User.objects.create_superuser("other"))
+        self.assertEqual(self.client.post(url,dict(status="Rejected",decision="Invalid")).status_code,302)
+        self.assertEqual(LeaveCredit.allowance(self.employee,localdate().year),0)
+        self.client.force_login(User.objects.create_user("worker"))
+        for page in ("/credits/",f"/credits/{row.pk}/proof/","/monthlyhours/"):
+            self.assertEqual(self.client.get(page).status_code,403)
+
+    def test_hours_report_read_only(self):
+        from .models import Timesheet, LeaveCredit
+        Payroll.objects.create(employee=self.employee,date=localdate().replace(day=1),basic=800)
+        Timesheet.objects.create(employee=self.employee,date=localdate(),status="Present",hours=10)
+        data=dict(month=localdate().strftime("%Y-%m"),target=8,factor="1.5",day=8)
+        row=self.client.get("/monthlyhours/",data).context["rows"][0]
+        self.assertEqual(row[4:],[0,2,800,0,300,1100,0.25])
+        self.assertContains(self.client.get("/monthlyhours/",dict(data,csv=1)),"Asha")
+        self.assertEqual(self.client.get("/monthlyhours/",dict(data,target=0)).context["rows"],[])
+        self.assertFalse(LeaveCredit.objects.exists())
+        self.assertEqual(Payroll.objects.get().net,800)

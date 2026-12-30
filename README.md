@@ -1,8 +1,15 @@
-# Eagle Contractors Fleet · Business Suite V19
+# Eagle Contractors Fleet · Business Suite V20
 
 Manage trips, staff, stock and payments in one workspace. Owners can review daily and monthly profit estimates while dispatchers, HR staff and accountants work with separate logins.
 
-**[Download the Windows demo and office ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Suite-v19.zip)** · [Roman Telugu setup guide](START-HERE.txt) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Web-v19.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
+**[Download the Windows demo and office ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Suite-v20.zip)** · [Roman Telugu setup guide](START-HERE.txt) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Web-v20.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
+
+## V20 leave credits and monthly hours
+
+- Under **HRM → Leave credits**, select an employee and year to see the leave policy, approved credits, usage and balance. Assign **Eagle Leave Requests** and **Eagle Leave Approvals** to separate trusted HR accounts. Both groups can view staff and leave records. The requester and the beneficiary linked through Mobile assignments cannot decide their own requests.
+- Comp Off accepts one day per work date. Extra Leave accepts positive whole days. Each type allows one pending or approved request per employee and work date. Evidence is optional. A reviewer must verify eligibility and explain the decision. Credits apply to the work date’s calendar year and the assigned policy. No automatic carryover.
+- **HRM → Monthly hours** uses present and half-day timesheets, a target supplied by HR and monthly payroll basic plus allowance. A multiplier enables overtime estimates. Hours per credit day enables an alternative estimate. Approved leave does not adjust the target automatically. This report does not post financial transactions or issue leave credits.
+- Run the previous office backup before upgrading. The new demo has separate practice data. [Review the comparison and limits](AUDIT.md).
 
 ## V19 virtual employee ID
 
@@ -81,14 +88,14 @@ Browser reminders require permission and HTTPS or localhost. They check every mi
 ## Try the Windows demo
 
 1. Install [Python 3.12 for Windows](https://www.python.org/downloads/windows/) and select **Add Python to PATH**.
-2. Download **Eagle-Suite-v19.zip** above. If the download does not start, [open the file on GitHub](downloads/Eagle-Suite-v19.zip) and click **Download raw file**.
+2. Download **Eagle-Suite-v20.zip** above. If the download does not start, [open the file on GitHub](downloads/Eagle-Suite-v20.zip) and click **Download raw file**.
 3. Right-click the ZIP, choose **Extract All**, then double-click **Try-Demo.cmd** in the extracted folder.
 4. Create a practice username and password. The password stays hidden while you type. Keep the command window open.
 5. Open [the demo on this computer](http://127.0.0.1:8776/) if the browser does not start automatically. Look for **PRACTICE ONLY**.
 
 **First test** — Open **Owner report** on the day you first start the demo. The sample trip earns ₹10,000. Fuel costs ₹2,500 and rent costs ₹1,000. The sample rental income and parts issue offset each other. Estimated net starts at **₹6,500**. Approve the pending ₹500 toll in **Approvals**, then refresh the report. The estimate should fall to **₹6,000**.
 
-> If you used GitHub’s **Code → Download ZIP**, extract that archive first. Inside `downloads`, extract `Eagle-Suite-v19.zip` to get the bundled Windows dependencies.
+> If you used GitHub’s **Code → Download ZIP**, extract that archive first. Inside `downloads`, extract `Eagle-Suite-v20.zip` to get the bundled Windows dependencies.
 
 ## Explore the four modules
 
@@ -125,7 +132,7 @@ Office and web installations do **not** sync. Choose one for live records. Befor
 
 ## Deployment and administration
 
-V19 is a pilot build. Shared access requires a server, DNS and HTTPS. The [deployment guide](LAUNCH.md) covers Docker Compose, Caddy, daily snapshots, restore checks and staff roles. Validate the deployment and backup recovery before entering live data.
+V20 is a pilot build. Shared access requires a server, DNS and HTTPS. The [deployment guide](LAUNCH.md) covers Docker Compose, Caddy, daily snapshots, restore checks and staff roles. Validate the deployment and backup recovery before entering live data.
 
 For a separate client installation, review the [seller guide](SELLER.txt) and [client instructions](CLIENT.txt). Keep the seller package, credentials, database files and backups private.
 

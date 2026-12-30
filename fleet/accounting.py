@@ -56,7 +56,7 @@ class Statement(forms.Form):
 def statement(request):
     form = Statement(request.GET or {"date":localdate(),"account":"Bank"})
     from .reconciliation import Reconcile
-    comparison = Reconcile(request.POST if request.method == "POST" else None, request.FILES, auto_id="compare_%s")
+    comparison = Reconcile(request.POST if request.method == "POST" else None, request.FILES or None, auto_id="compare_%s")
     context = dict(form=form, key="statement", comparison=comparison)
     if comparison.is_valid():
         context["result"] = comparison.compare()

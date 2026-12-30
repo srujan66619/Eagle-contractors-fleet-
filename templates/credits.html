@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<header><h1>Leave credits</h1>{% if perms.fleet.view_leave %}<a href="/leaves/">Leave requests →</a>{% endif %}</header>
+<form class="search">{{filters.as_p}}<button>Apply filters</button></form>
+{% if balance %}
+<article><h2>{{selected}} · {{balance.policy}}</h2>
+<div class="row">Annual days <strong>{{balance.policy.days_per_year}}</strong></div>
+<div class="row">Approved credits <strong>{{balance.credits}}</strong></div>
+<div class="row">Approved leave used <strong>{{balance.used}}</strong></div>
+<div class="row">Remaining days <strong>{{balance.remaining}}</strong></div></article>
+{% elif selected %}<p class="warn">Assign a leave policy before requesting credits.</p>
+{% else %}<p>Select an employee and year to see the leave balance.</p>{% endif %}
+{% if perms.fleet.add_leavecredit %}
+<article class="editor">
+<details {% if form.errors %}open{% endif %}><summary>Create leave credit request</summary>
+<p>One Comp Off day per work date. Extra Leave accepts whole days. Credits apply to the work year and assigned policy after independent approval.</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}{{form.as_p}}<button>Submit request</button></form>
+</details></article>
+{% endif %}
+<article><h2>Requests and decisions</h2>
+{% for row in rows %}
+<div class="row"><div><strong>{{row.employee}} · {{row.kind}} · {{row.days}} day{{row.days|pluralize}}</strong>
+<br>{{row.date}} · {{row.policy}} · {{row.reason}}
+{% if row.extension %}<a href="/credits/{{row.pk}}/proof/">Download proof</a>{% endif %}
+<br>Requested by {{row.requested_by}} · {{row.requested}}
+<br><strong>{{row.status}}</strong>{% if row.reviewer %} · {{row.reviewer}} · {{row.reviewed}} · {{row.decision}}{% endif %}</div>
+{% if row.status == "Pending" and perms.fleet.change_leavecredit and user.pk != row.requested_by_id and own != row.employee_id %}
+<form method="post" action="/credits/{{row.pk}}/review/">{% csrf_token %}
+<input name="decision" required maxlength="180" placeholder="Decision reason" aria-label="Decision reason">
+<button name="status" value="Approved">Approve</button> <button name="status" value="Rejected">Reject</button></form>
+{% endif %}</div>{% empty %}<p>No matching requests.</p>{% endfor %}</article>
+{% endblock %}
