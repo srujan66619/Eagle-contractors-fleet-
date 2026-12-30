@@ -1,14 +1,26 @@
-# Eagle Contractors Fleet · Business Suite V21
+# Eagle Contractors Fleet · Business Suite V22
 
 Manage trips, staff, stock and payments in one workspace. Owners can review daily and monthly profit estimates while dispatchers, HR staff and accountants work with separate logins.
 
-**[Download the Windows demo and office ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Suite-v21.zip)** · [Roman Telugu setup guide](START-HERE.txt) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Web-v21.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
+**[Download the Windows demo and office ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Suite-v22.zip)** · [Roman Telugu setup guide](START-HERE.txt) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Web-v22.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
 
-## V21 · Android driver attendance
+## V22 · Android driver attendance
 
-[Download Eagle Shift for Android 8+ (pilot APK)](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Shift-v21.apk)
+[Download Eagle Shift for Android 8+ (pilot APK)](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Shift-v22.apk)
 
-1. Deploy the V21 server with HTTPS. The suggested hostname is a placeholder. The Windows demo runs locally and cannot serve the Android app. Back up before migration. Existing open shifts retain their prior policy.
+### Android workspace
+
+Use **⋮ → Workspace** for the four modules allowed by your role. Use **Theme** to select a palette on this phone. **Enable app lock** asks Android to confirm the device credential when returning to the app. This uses the system lock and does not store a separate PIN. Sharing continues through an app lock. Use the notification to stop sharing.
+
+The app supports document selection, file export and Android printing. Choose **Print / Save PDF** in the app menu for a printable page. For a batch payslip PDF choose records and use **Download PDF**. Confirm saved files before leaving the office. HR and finance documents can contain sensitive details.
+
+- **Mobile attendance → Attendance history** filters your own shifts by date. Open shifts stay available for checkout even when viewing older dates.
+- **Geofences & sites** shows the active assignment count to staff with mobile assignment access. Open **Assignments** for that site's list.
+- **Vehicles** combines Active or Inactive with expiring, expired or missing documents. A vehicle with both expired and expiring records appears in both filters. The summary shows the most urgent status.
+- **Manual entries** filters Revenue or Expense with Posted or Reversed. These entries post immediately. Use Orchestration to review unposted source activity.
+- **Payment accounts** accepts an optional UPI ID on a UPI account. Only authorized administrators should configure it. Verify the beneficiary with your bank. Open a completed trip with an outstanding balance, select **Collect by UPI** and choose the receiving account. The QR is generated locally with qrcode-generator 1.4.4. Staff need receipt viewing and creation rights. The QR requests the current balance. Verify the bank credit before recording a receipt. No automatic bank settlement is assumed.
+
+1. Deploy the V22 server with HTTPS. The suggested hostname is a placeholder. The Windows demo runs locally and cannot serve the Android app. Back up before migration. Existing open shifts retain their prior policy.
 2. In HRM link an employee login to a site under Mobile assignments. A designation containing the word Driver requires GPS. For other employees enable **Require continuous duty GPS** as needed. Grant **Eagle Employee Locations** only to authorized route viewers and **Eagle Mobile HR** to reviewers.
 3. Connect to your verified office hostname. Sign in, check location and check in. Accept automatic on-duty sharing once per account and office, allow precise location while using the app and enable notifications. The visible foreground service requests GPS roughly every 30 seconds including on a locked screen. Stop sharing revokes automatic sharing. Tap Shift GPS to opt in again. Checkout stops collection.
 4. Check **Attendance approvals** and **Employee live locations**. An in-zone driver becomes Present with fresh GPS. GPS off or Stop changes status to Pending on sync. No updates for 150 seconds also means Pending. Views may need a refresh. The app reminds drivers every five minutes while GPS is off or unavailable if the service and notifications are running. Android controls device settings. With permissions denied use the app menu. Without an initial geotag no shift is created.
@@ -101,14 +113,14 @@ Browser reminders require permission and HTTPS or localhost. They check every mi
 ## Try the Windows demo
 
 1. Install [Python 3.12 for Windows](https://www.python.org/downloads/windows/) and select **Add Python to PATH**.
-2. Download **Eagle-Suite-v21.zip** above. If the download does not start, [open the file on GitHub](downloads/Eagle-Suite-v21.zip) and click **Download raw file**.
+2. Download **Eagle-Suite-v22.zip** above. If the download does not start, [open the file on GitHub](downloads/Eagle-Suite-v22.zip) and click **Download raw file**.
 3. Right-click the ZIP, choose **Extract All**, then double-click **Try-Demo.cmd** in the extracted folder.
 4. Create a practice username and password. The password stays hidden while you type. Keep the command window open.
 5. Open [the demo on this computer](http://127.0.0.1:8776/) if the browser does not start automatically. Look for **PRACTICE ONLY**.
 
 **First test** — Open **Owner report** on the day you first start the demo. The sample trip earns ₹10,000. Fuel costs ₹2,500 and rent costs ₹1,000. The sample rental income and parts issue offset each other. Estimated net starts at **₹6,500**. Approve the pending ₹500 toll in **Approvals**, then refresh the report. The estimate should fall to **₹6,000**.
 
-> If you used GitHub’s **Code → Download ZIP**, extract that archive first. Inside `downloads`, extract `Eagle-Suite-v21.zip` to get the bundled Windows dependencies.
+> If you used GitHub’s **Code → Download ZIP**, extract that archive first. Inside `downloads`, extract `Eagle-Suite-v22.zip` to get the bundled Windows dependencies.
 
 ## Explore the four modules
 
@@ -145,7 +157,7 @@ Office and web installations do **not** sync. Choose one for live records. Befor
 
 ## Deployment and administration
 
-V21 is a pilot build. Shared access requires a server, DNS and HTTPS. The [deployment guide](LAUNCH.md) covers Docker Compose, Caddy, daily snapshots, restore checks and staff roles. Validate the deployment and backup recovery before entering live data.
+V22 is a pilot build. Shared access requires a server, DNS and HTTPS. The [deployment guide](LAUNCH.md) covers Docker Compose, Caddy, daily snapshots, restore checks and staff roles. Validate the deployment and backup recovery before entering live data.
 
 For a separate client installation, review the [seller guide](SELLER.txt) and [client instructions](CLIENT.txt). Keep the seller package, credentials, database files and backups private.
 

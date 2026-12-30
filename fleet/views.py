@@ -4,7 +4,7 @@ from django import forms
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
-from django.db.models import Sum
+from django.db.models import Sum, Count, Q
 from django.http import Http404,HttpResponse
 from django.shortcuts import render,redirect,get_object_or_404
 from django.utils.timezone import localdate
@@ -95,6 +95,7 @@ def records(request,key):
         fields = ["code","name","department","designation","location","shift","joined","active"]
     if model is Trip:
         fields = [f for f in fields if f not in ("patient_name","patient_phone","patient_email","notes","reference","pickup_reference","drop_reference","purpose")]
+    if model is MobileProfile: fields[fields.index("duty_gps")]="requires_gps"
     if model is Item: fields.extend(["available","stock_value"])
     if model is Payroll: fields.append("net")
     if model is Transaction:
@@ -105,9 +106,26 @@ def records(request,key):
     if model is Trip:
         fields=["id","date","status","vehicle","driver","origin","destination","client","distance","fare"] + [f for f in fields if f not in ("date","status","vehicle","driver","origin","destination","client")]
     items=model.objects.select_related().order_by("-id")
+    if model is Site and request.user.has_perm("fleet.view_mobileprofile"):
+        items=items.annotate(assigned=Count("mobileprofile",filter=Q(mobileprofile__active=True,
+            mobileprofile__employee__active=True,mobileprofile__user__is_active=True)))
+        fields.append("assigned")
+    if model is MobileProfile and request.GET.get("site"):
+        code=request.GET["site"]
+        if not code.isascii() or not code.isdigit() or len(code)>18:
+            raise Http404
+        items=items.filter(site_id=code)
     compliance = model is Vehicle and request.user.has_perm("fleet.view_document")
     if compliance:
         items = items.prefetch_related("document_set")
+        today=localdate()
+        expiry=request.GET.get("expiry")
+        if expiry=="Expired":
+            items=items.filter(document__expiry__lt=today).distinct()
+        elif expiry=="Expiring":
+            items=items.filter(document__expiry__range=(today,today+timedelta(days=30))).distinct()
+        elif expiry=="Missing":
+            items=items.filter(document__isnull=True)
         fields.insert(2,"compliance")
     if model in (Expense,Receipt):
         items=items.select_related("posting__reversal")
@@ -122,6 +140,11 @@ def records(request,key):
         options=["Active","Inactive"]
         if state in options:
             items=items.filter(active=state=="Active")
+    elif model is Transaction:
+        options=["Posted","Reversed"]
+        if state in options:
+            items=items.filter(posting__reversal__isnull=state=="Posted")
+        items=items.select_related("posting__reversal")
     elif model is Document:
         options=["Expired","Expiring","Current"]
         today=localdate()
@@ -141,6 +164,10 @@ def records(request,key):
             items=period.restrict(items,field)
             break
     kinds = []
+    if model is Transaction:
+        kinds=[value for value,label in model._meta.get_field("kind").choices]
+        if request.GET.get("kind") in kinds:
+            items=items.filter(kind=request.GET["kind"])
     if model is Party:
         kinds = sorted(set(Party.objects.values_list("kind", flat=True)) |
                        set(PartyType.objects.filter(active=True).values_list("name", flat=True)))
@@ -402,6 +429,13 @@ def sheet(request, pk):
     context = dict(nav=modules, key="trips", trip=trip,warnings=dispatch.warnings(trip))
     if request.user.has_perm("fleet.view_receipt"):
         context.update(receipts=trip.receipt_set.filter(posting__reversal__isnull=True), balance=trip.fare-trip.paid)
+        if (request.brand.finance and trip.status=="Completed" and context["balance"]>0
+                and request.user.has_perm("fleet.add_receipt")):
+            from urllib.parse import urlencode, quote
+            context["collection_options"]=[(account,"upi://pay?"+urlencode({
+                "pa":account.upi_id,"pn":request.brand.name,"am":format(context["balance"],".2f"),
+                "cu":"INR","tn":f"Trip {trip.pk}"},quote_via=quote))
+                for account in PaymentAccount.objects.filter(method="UPI",active=True).exclude(upi_id="")]
     if request.user.has_perm("fleet.view_expense"):
         context["costs"]=trip.expense_set.filter(posting__reversal__isnull=True)
     return render(request,"sheet.html",context)

@@ -10,6 +10,60 @@ from datetime import timedelta
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 import secrets
 class UI(StaticLiveServerTestCase):
+    def test_android_webview_contract(self):
+        """Exercise the actual JS strings evaluated by MainActivity against Django HTML."""
+        import re
+        from fleet.demo import seed
+        seed()
+        password=secrets.token_hex(20)
+        owner=User.objects.create_superuser("android",password=password)
+        worker=Employee.objects.get(code="E001")
+        Timesheet.objects.filter(employee=worker,date=localdate()).delete()  # Seed includes a manual punch.
+        MobileProfile.objects.create(employee=worker,user=owner,site=Site.objects.first())
+        PaymentAccount.objects.filter(method="UPI").update(upi_id="example@test")
+        trip=Trip.objects.filter(status="Completed").first()
+        source=Path("android/src/in/eaglecontractors/shift/MainActivity.java").read_text()
+        scripts=re.findall(r'view.evaluateJavascript\("([^"]+)"',source)
+        pay,printing,duty=scripts
+        with sync_playwright() as p:
+            browser=p.chromium.launch(executable_path="/usr/bin/chromium")
+            page=browser.new_page(user_agent="Android EagleShift/1",viewport=dict(width=360,height=800),
+                permissions=["geolocation"],geolocation=dict(latitude=17,longitude=78,accuracy=5))
+            page.set_default_timeout(6000)
+            base=self.live_server_url
+            page.goto(base+"/?overview=1")
+            page.fill("#id_username","android")
+            page.fill("#id_password",password)
+            page.get_by_role("button",name="Sign in").click()
+            page.wait_for_selector(".launch")
+            assert set(page.locator(".launch a").evaluate_all("els=>els.map(a=>a.pathname)"))=={
+                "/fleet/","/hrm/","/inventory/","/finance/"}
+            page.goto(base+f"/trips/{trip.pk}/sheet/")
+            page.locator("summary",has_text="Collect").click()
+            page.select_option("#collectAccount",index=1)
+            page.wait_for_selector("#collectPreview canvas")
+            page.locator("#collectPreview canvas").screenshot(path="/tmp/eagle-qr22.png")
+            page.goto(base+"/payslips/")
+            page.evaluate(printing+";void 0")
+            assert page.evaluate("typeof document.querySelector('main form[method=post]').onsubmit")=="function"
+            page.locator("input[name=selected]").first.check()
+            csrf,selected=page.evaluate(pay).split(":")
+            result=page.request.post(base+"/payslips/",headers={"X-CSRFToken":csrf},form={"selected":selected})
+            assert result.ok and result.body().startswith(b"%PDF")
+            page.goto(base+"/mobileattendance/")
+            assert page.evaluate(duty).startswith(f"{owner.pk}-{worker.pk}:1:0:")
+            page.click("#locate")
+            page.click("#submitArrival")
+            page.wait_for_selector("#dutyState")
+            person,required,shift,csrf=page.evaluate(duty).split(":")
+            assert person==f"{owner.pk}-{worker.pk}" and required=="1" and int(shift)>0
+            endpoint=base+f"/mobileattendance/{shift}/track/"
+            payload={"state":"No fix","points":[]}
+            assert page.request.post(endpoint,data=payload).status==403
+            assert page.request.post(endpoint,data=payload,headers={"X-CSRFToken":csrf}).status==204
+            assert page.inner_text("#dutyState")=="Pending"
+            browser.close()
+
     def test_ui(self):
         pword=secrets.token_hex(20)
         User.objects.create_superuser("owner",password=pword)

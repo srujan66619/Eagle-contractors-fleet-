@@ -52,6 +52,43 @@ class SuiteTest(TestCase):
         self.client.post("/ledger/",dict(kind="reverse",id=entry.pk,reason="Correction"))
         self.assertContains(self.client.get("/finance/"),"Posted net<b>₹0.00")
 
+    def test_upi_collection(self):
+        from .models import Trip,Receipt,PaymentAccount
+        from urllib.parse import urlsplit,parse_qs
+        from django.core.exceptions import ValidationError
+        trip=Trip.objects.filter(status="Completed").first()
+        path=f"/trips/{trip.pk}/sheet/"
+        self.assertNotContains(self.client.get(path),"upi://pay")
+        account=PaymentAccount.objects.get(method="UPI")
+        account.upi_id="fake@bank&am=1"
+        with self.assertRaises(ValidationError):
+            account.full_clean()
+        account.upi_id="example@test"
+        account.full_clean()
+        account.save()
+        before=Receipt.objects.count()
+        response=self.client.get(path)
+        self.assertContains(response,"upi://pay?")
+        uri=response.context["collection_options"][0][1]
+        params=parse_qs(urlsplit(uri).query)
+        self.assertEqual(params["am"],["3000.00"])
+        self.assertEqual(params["pa"],[account.upi_id])
+        self.assertEqual(Receipt.objects.count(),before)
+        account.active=False
+        account.save()
+        self.assertNotContains(self.client.get(path),"upi://pay")
+
+    def test_transaction_filters(self):
+        entry=dict(reference="t22",date=localdate(),kind="Expense",head="Test",account="Bank",amount="23")
+        self.assertEqual(self.client.post("/transactions/new/",entry).status_code,302)
+        def report(kind,state):
+            return self.client.get("/transactions/",dict(kind=kind,state=state,csv="1"))
+        self.assertContains(report("Expense","Posted"),"t22")
+        self.assertNotContains(report("Revenue","Posted"),"t22")
+        self.client.post("/ledger/",dict(kind="reverse",id=Posting.objects.get(reference="t22").pk,reason="Void"))
+        self.assertNotContains(report("Expense","Posted"),"t22")
+        self.assertContains(report("Expense","Reversed"),"t22")
+
     def test_people(self):
         leave=Leave.objects.get()
         data=dict(employee=leave.employee_id,date=leave.date,until=leave.until,reason="Holiday",status="Approved")
@@ -260,6 +297,9 @@ class DocumentFlowTest(TestCase):
               "Registration-expiry":self.future,"Registration-scan":SimpleUploadedFile("rc.jpg",b"\xff\xd8\xfftest")}
         self.assertRedirects(self.client.post("/vehicles/new/",data),"/vehicles/")
         self.assertEqual(Document.objects.count(),2)
+        self.assertContains(self.client.get("/vehicles/?state=Active&expiry=Expiring&csv=1"),"TS01")
+        for params in ("state=Inactive&expiry=Expiring","expiry=Expired","expiry=Missing"):
+            self.assertNotContains(self.client.get("/vehicles/?"+params),"TS01")
         doc=Document.objects.get(kind="Insurance")
         self.assertContains(self.client.get("/renewals/"),"Expires today")
         self.assertContains(self.client.get(f"/vehicles/{doc.vehicle_id}/"),"TS01")
@@ -459,6 +499,24 @@ class RulesTest(TestCase):
         worker=User.objects.create_user("worker")
         self.client.force_login(worker)
         return MobileProfile.objects.create(user=worker,employee=person,site=site)
+
+    def test_personal_history_and_site_assignments(self):
+        from datetime import timedelta
+        profile=self.mobile_setup()
+        url="/mobileattendance/"
+        self.client.post(url,dict(latitude=17,longitude=78,accuracy=5))
+        today=localdate()
+        self.assertContains(self.client.get(url,dict(start=today,end=today)),"Total records: 1")
+        earlier=self.client.get(url,dict(end=today-timedelta(days=1)))
+        self.assertContains(earlier,"Total records: 0")
+        self.assertContains(earlier,'name="close"')
+        self.assertContains(self.client.get(url,dict(start=today,end=today-timedelta(days=1))),"Start must precede end")
+        self.client.force_login(self.role("Mobile HR"))
+        self.assertContains(self.client.get(url),"Total records: 0")
+        self.assertContains(self.client.get("/sites/"),"Assigned")
+        self.assertContains(self.client.get("/mobileprofiles/",dict(site=profile.site_id)),"worker")
+        self.assertNotContains(self.client.get("/mobileprofiles/?site=999999"),"worker")
+        self.assertEqual(self.client.get("/mobileprofiles/?site=no").status_code,404)
 
     def test_driver_continuous_attendance(self):
         from .models import MobileShift, ShiftPoint, ShiftSignal, EmployeePosition

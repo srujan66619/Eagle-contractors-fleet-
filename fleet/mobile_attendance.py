@@ -127,7 +127,11 @@ def mobile(request):
             error=" ".join(exc.messages)
         except IntegrityError:
             error="An open shift or attendance for today already exists."
-    return render(request,"mobileattendance.html",dict(profile=profile,active=active,history=history[:31],
+    from .views import Period
+    from django.core.paginator import Paginator
+    period=Period(request.GET)
+    page=Paginator(period.restrict(history),31).get_page(request.GET.get("page"))
+    return render(request,"mobileattendance.html",dict(profile=profile,active=active,history=page,period=period,
                   key="mobileattendance",error=error))
 
 

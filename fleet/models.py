@@ -216,6 +216,8 @@ class Invoice(m.Model):
 
 
 class PaymentAccount(m.Model):
+    upi_id = m.CharField("UPI ID",max_length=100,blank=True,
+        help_text="Optional for UPI collections. Verify the beneficiary with your bank before use.")
     name = m.CharField(max_length=60,unique=True)
     method = m.CharField(max_length=8,choices=choices("Cash","Bank","UPI"))
     active = m.BooleanField(default=True)
@@ -224,7 +226,10 @@ class PaymentAccount(m.Model):
         return f"{self.name} ({self.method})"
 
     def clean(self):
-        if self.pk and self.receipt_set.exists() and PaymentAccount.objects.filter(pk=self.pk).exclude(name=self.name,method=self.method).exists():
+        import re
+        if self.upi_id and (self.method!="UPI" or not re.fullmatch(r"[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,35}",self.upi_id)):
+            raise ValidationError({"upi_id":"Use a valid address on a UPI account."})
+        if self.pk and self.receipt_set.exists() and PaymentAccount.objects.filter(pk=self.pk).exclude(name=self.name,method=self.method,upi_id=self.upi_id).exists():
             raise ValidationError("Deactivate the used account and create another one.")
 
     class Meta:

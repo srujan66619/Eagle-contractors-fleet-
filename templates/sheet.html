@@ -27,5 +27,13 @@
 {% for item in costs %}<div class="row">{{item.date}} · {{item.category}} · {{item.review}} <strong>₹{{item.amount}}</strong></div>{% empty %}No expenses{% endfor %}</article>{% endif %}
 {% if brand.finance and perms.fleet.view_receipt %}
 <article><header><h2>Receipts</h2>{% if perms.fleet.add_receipt and trip.status == "Completed" and balance > 0 %}<a class="action" href="/receipts/new/?trip={{trip.pk}}">＋ Record payment</a>{% endif %}</header>
+{% if collection_options %}
+<details class="vehicle-paper"><summary>Collect ₹{{balance}} by UPI</summary>
+<p>Refresh the balance before collecting. Confirm the payee and amount in the payment app. Verify bank credit before recording a receipt.</p>
+<label>Receive into<select id="collectAccount"><option value="">Select verified account</option>
+{% for account,url in collection_options %}<option value="{{url}}">{{account.name}} · {{account.upi_id}}</option>{% endfor %}</select></label>
+<div id="collectPreview"></div></details>
+<script defer src="/static/qr/qrcode.js"></script><script defer src="/static/qr/collect.js"></script>
+{% endif %}
 {% for r in receipts %}<div class="row">{{r.date}} · <a href="/receipts/{{r.pk}}/print/">{{r.reference}} · Print receipt</a> · {{r.method}} <strong>₹{{r.amount}}</strong></div>{% empty %}No payments recorded{% endfor %}</article>{% endif %}
 {% endblock %}
