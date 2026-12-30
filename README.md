@@ -82,7 +82,7 @@ An approval checks the exact draft the supervisor viewed. Reload Live trips if t
 
 When you open an expense or payment from a trip, its trip link is locked. The payment screen shows the outstanding amount and filters accounts by method. Open the standalone entry screen to start with a different trip.
 
-[V18 comparison, tests and remaining differences](AUDIT.md) · [V15 regression checklist](V15-CHECKLIST.md)
+[V23 verification and remaining checks](AUDIT.md) · [V15 regression checklist](V15-CHECKLIST.md)
 
 ## V16 business rules
 
@@ -145,11 +145,11 @@ Use **Ctrl K** or **⌘ K** to find a page. On a phone, tap the sidebar icon and
 | Inventory Management | Receive purchases, issue parts to vehicles, track warehouse stock and review reorder alerts. |
 | Simple Finance Operations | Record payments, approve expenses, post journals, compare account balances and export client margins. |
 
-[![V16 workspace overview with sample data](downloads/suite101366.png)](downloads/suite101366.png)
+[![V23 overview with sample data](downloads/v23/home1366.png)](downloads/v23/home1366.png)
 
-[Mobile overview](downloads/suite10390.png) · [Owner report](downloads/owner10.png) · [Fleet](downloads/suite10fleet1366.png) · [Inventory](downloads/suite10inventory1366.png)
+[Mobile overview](downloads/v23/home390.png) · [Dark mode](downloads/v23/dark390.png) · [Owner report](downloads/v23/owner390.png) · [Vehicle records](downloads/v23/vehicles390.png) · [Attendance](downloads/v23/mobileattendance390.png)
 
-[HRM dashboard](downloads/suite10hrm1366.png) · [Payslips](downloads/suite10payslips1366.png) · [Finance dashboard](downloads/suite10finance1366.png)
+[Fleet](downloads/v23/fleet390.png) · [HRM](downloads/v23/hrm390.png) · [Inventory](downloads/v23/inventory390.png) · [Finance](downloads/v23/finance390.png)
 
 ## Choose where to keep business records
 

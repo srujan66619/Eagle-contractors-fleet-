@@ -1,3 +1,25 @@
+# V23 release verification
+
+[Release files](https://github.com/srujan66619/Eagle-contractors-fleet-/commit/12f1a52) · [Desktop and phone screenshots](README.md#explore-the-four-modules) · [Office PC setup](office-pc/READ-FIRST.txt)
+
+| Target | Evidence | Scope |
+| --- | --- | --- |
+| Android | [Android 15 emulator passed](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/52808344188) | Installed the signed V22 APK, upgraded to V23 and verified the connection screen. An instrumented test build exercised retry, theme persistence and duty service start, stop, consent and checkout using a test fixture. |
+| Windows | [Windows runner passed](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/52810221060) | Ran Try-Demo.cmd and Start-Eagle.cmd with Python 3.12. Verified offline dependency recovery, sign-in page, Inter font, database integrity and separation of practice and office records. |
+| Office PC | [Windows runner passed](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/52810220753) | Ran Start-Office-Server.cmd, checked login with disposable credentials, CSRF rejection, secure cookies, backup and rejection of incorrect host and scheme. Simulated the connector headers and the public HTTPS response. |
+| Django and browser | 82 Django tests and 4 Chromium scenarios passed | Loaded 101 routes at both 390 and 1366 pixels. Checked appearance and large text on 10 routes at five widths from 320 to 1366. Covered form preservation, alerts, GPS denial and recovery, duty status during network loss, employee IDs and exports. The camera and coordinates were simulated. |
+| Release and recovery | Extracted archives and private containers passed | Checked trip approval to receipt, stock returns and transfers, employee ID printing, document upload, reminder and download, demo and local modes. Verified V13–V22 sample upgrades, internal accounting checks and a restored test snapshot with 24 trips. Private TLS, HSTS, redirect, CSRF, secure login and owner report passed. |
+
+The default web deployment check reports W005 and W021 because HSTS covers only the configured host. The isolated TLS test also exercised the stricter policy. Review every subdomain before enabling preload. No public tunnel, public certificate, real customer data or payment was used in these tests.
+
+## Before live use
+
+1. Configure the office tunnel, run Check-Connection.cmd and verify the sign-in page on a phone using mobile data. Use the V23 server for the new Android workspace.
+2. On the actual phones check location and notification permissions, GPS loss and recovery, screen locking, battery restrictions, selfie capture, file selection, PDF output and checkout. Verify the location service stops and the correct employee receives the shift.
+3. On the 4 GB office PC test restart, concurrent staff use and recovery from an encrypted backup. Check real opening balances and compare reports with statements before relying on them.
+
+These checks cover a pilot with sample data. The earlier workflow comparison below records the remaining reference gaps.
+
 # V22 Android and server regression review
 
 Use the V22 HTTPS server for Android. The APK loads the office workspace inside a restricted WebView. The Windows installation uses a separate database. Both recordings were sampled, including the mobile screens in NovaFLEET.mp4 and the desktop workflows in srujan.mp4. Reference times are approximate.
