@@ -5,7 +5,7 @@
 {% if profile %}
 <article class="editor" id="duty" data-person="{{user.pk}}-{{profile.employee_id}}" data-required="{% if active and active.duty_gps or not active and profile.requires_gps %}1{% else %}0{% endif %}">
 {% include "identity_link.html" with person=profile.employee card_url="/myid/" %}<p>{{profile.site}} · {{profile.site.radius_metres}} m radius · {{profile.employee.shift}}</p>
-{% if active %}<p>Checked in {{active.arrived}} · <strong id="dutyState">{{active.attendance_status}}</strong></p>
+{% if active %}<p class="duty-check">Checked in {{active.arrived}} <strong id="dutyState" data-state="{{active.attendance_status}}" role="status">{{active.attendance_status}}</strong></p>
 {% if active.duty_gps %}
 <p id="dutyNote" role="status">Duty GPS required. Use Eagle Shift with precise location and notifications enabled. Attendance stays pending without current GPS and an accepted arrival.</p>
 <script defer src="/static/duty.js"></script>
@@ -18,7 +18,7 @@
 <input name="exception" required maxlength="140" placeholder="Reason for missing GPS" aria-label="Reason for missing GPS">
 <button>Request checkout review</button></form></details>
 {% else %}
-{% if profile.requires_gps %}<p class="warn">Driver duty requires continuous route sharing in Eagle Shift after check-in. Missing GPS leaves attendance pending. Route playback is available for seven days.</p>{% endif %}
+{% if profile.requires_gps %}<p class="duty-notice">Share GPS during duty in Eagle Shift to mark attendance. Without a current fix, attendance stays pending. Authorized staff can replay seven days of routes.</p>{% endif %}
 <p>GPS is checked at check-in and checkout. Distance, accuracy and any photo are saved. Outside or uncertain locations need approval. {% if profile.require_selfie %}A selfie is required.{% endif %}</p>
 <form method="post" id="arrival">{% csrf_token %}
 {% include "camera.html" %}

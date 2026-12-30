@@ -1,10 +1,16 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preload" href="/static/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#102540"><link rel="apple-touch-icon" href="/static/fleet-192.png"><script src="/static/mobile.js" defer></script>
-<title>{{brand.name}} · {{brand.product}}</title><link rel="stylesheet" href="/static/app.css">
+<title>{% if page_title %}{{page_title}} · {% endif %}{{brand.name}} · {{brand.product}}</title><link rel="stylesheet" href="/static/app.css">
 {% if brand.favicon %}<link rel="icon" href="/brand/1/favicon/">{% elif brand.logo %}<link rel="icon" href="/brand/1/logo/">{% endif %}
 <link rel="stylesheet" href="/static/suite.css"><script src="/static/workspace.js" defer></script><link rel="stylesheet" href="/static/glass.css"></head>
-<body class="{{brand.theme}} {% if brand.dark_mode %}dark{% endif %} {% if brand.light_sidebar %}lightbar{% endif %} {% if not user.is_authenticated %}login{% endif %}">
+<body data-palette="{{brand.theme}}" data-mode="{{brand.dark_mode|yesno:'dark,light'}}" class="{{brand.theme}} {% if brand.dark_mode %}dark{% endif %} {% if brand.light_sidebar %}lightbar{% endif %} {% if not user.is_authenticated %}login{% endif %}">
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg"><defs>
+<path id="paletteIcon" d="M12 2a10 10 0 1 0 0 20h1a2 2 0 0 0 1-3.7c-2.3-1.7-1.4-4.3 1.4-4.3H18c3 0 4-2.1 4-4 0-4.5-5-8-10-8ZM6.7 11h.2M10 7h.2M15.5 7.5h.2M7.6 15.6h.2"/>
+<path id="vehicleMetric" d="M2 7h13v10H2zM15 10h4l3 4v3h-7M4 17a2 2 0 1 0 4 0M16 17a2 2 0 1 0 4 0"/>
+<path id="roadMetric" d="M4 20 8 4M20 20 16 4M12 4v3m0 4v2m0 4v3"/>
+<path id="costMetric" d="M4 7h16v13H4zM4 7l13-4v4M20 12h-6v4h6"/>
+<path id="invoiceMetric" d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6m-6 4h4"/>
 <path id="grid" d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/>
 <path id="report" d="M3 3v18h18 M8 15v-4 M13 15V5 M18 15V8"/>
 <path id="review" d="M20 12a8 8 0 1 1-7-8 M8 11l4 4L21 4"/>
@@ -17,7 +23,7 @@
 </defs></svg>
 {% include "sky.html" %}<aside><a class="identity" href="/">{% if brand.logo %}<img src="/brand/1/logo/" alt="{{brand.name}} logo">{% else %}<span class="monogram">{{brand.name|slice:":1"|upper}}</span>{% endif %}<span>{{brand.name}}<em>{{brand.product}}</em></span></a>
 {% if user.is_authenticated %}
-<nav id="sidebar">
+<nav id="sidebar" aria-label="Workspace">
 <button type="button" id="find">{% include "symbol.html" with name="search" %}Find a page <kbd>Ctrl K</kbd></button>
 <a href="/?overview=1" {% if not key %}class="here"{% endif %}>{% include "symbol.html" with name="grid" %}Overview</a>
 {% if brand.finance and perms.fleet.owner_report %}<a href="/owner/" {% if key == "owner" %}class="here"{% endif %}>{% include "symbol.html" with name="report" %}Owner report</a>{% endif %}
@@ -37,10 +43,12 @@
 {% endif %}</aside>
 {% if user.is_authenticated %}
 <button id="scrim" aria-label="Close navigation" hidden></button>
+{% include "appearance.html" %}
 <dialog id="finder" aria-label="Find a page"><input type="search" placeholder="Find a page…" aria-label="Search available pages"><div></div><form method="dialog"><button>Close</button></form></dialog>
 <div class="topline"><button id="toggleMenu" aria-label="Toggle navigation" aria-controls="sidebar">{% include "symbol.html" with name="panel" %}</button>
 <a href="/?overview=1">{{brand.name}}</a><span>/</span><span>{{page_title}}</span>
 {% if perms.fleet.view_document %}<a class="bell" href="/renewals/" aria-label="Vehicle document expiry alerts" title="Vehicle document expiry alerts"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 10a7 7 0 0114 0v4l2 4H3l2-4zM10 21h4"/></svg><b aria-live="polite">{{renewal_count}}</b></a><script defer src="/static/renewals.js"></script>{% endif %}
+<button type="button" id="appearanceButton" title="Appearance" aria-label="Appearance" aria-haspopup="dialog">{% include "symbol.html" with name="paletteIcon" %}</button>
 <button id="contrast" type="button" aria-pressed="false" title="Reduce transparency" aria-label="Reduce transparency"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/></svg></button>{% if practice %}<small>PRACTICE ONLY</small>{% endif %}</div>
 {% endif %}
 <main>{% block content %}{% endblock %}</main></body></html>

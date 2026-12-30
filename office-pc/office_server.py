@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 import secrets
 import threading
+import sys
+from http.client import HTTPConnection, HTTPSConnection, HTTPException
 
 DOMAIN = "fleet.eaglecontractors.in"
 DATA = Path.home() / "EagleOfficeServer"
@@ -21,7 +23,7 @@ def tunnel_only(application):
             address = str(ipaddress.ip_address(env.get("HTTP_CF_CONNECTING_IP", "")))
         except (ValueError, AttributeError, RecursionError):
             respond("403 Forbidden", [("Content-Type", "text/plain"), ("Cache-Control", "no-store")])
-            return [b"Use the HTTPS office hostname via Cloudflare Tunnel."]
+            return [b"Office server is running. Open https://fleet.eaglecontractors.in/login/ after tunnel setup. Run Check-Connection.cmd for help."]
         # Waitress strips untrusted proxy headers. Use only the local connector's CF headers.
         env["HTTP_X_FORWARDED_FOR"] = address
         env["HTTP_X_FORWARDED_PROTO"] = "https"
@@ -34,6 +36,8 @@ def configure():
     os.umask(0o077)
     DATA.mkdir(exist_ok=True)
     key = DATA / "server.key"
+    if not DB.exists() and any((DATA / "backups").glob("snapshot-*.sqlite3")):
+        raise SystemExit("Office database missing. Restore fleet.sqlite3 and its server.key from backup before starting.")
     if not key.exists():
         if DB.exists():
             raise SystemExit("Restore server.key from a private backup before starting.")
@@ -73,6 +77,40 @@ def first_login():
             print(" ".join(exc.messages))
 
 
+def probe(public):
+    # No login, cookies, credentials, client data or redirects. Local check models the connector.
+    headers = {} if public else {"Host": DOMAIN, "CF-Visitor": '{"scheme":"https"}',
+                                 "CF-Connecting-IP": "127.0.0.1"}
+    for path, markers in (("/login/", (b'name="username"', b'name="password"', b"fonts/inter.woff2")),
+                          ("/static/fonts/inter.woff2", (b"wOF2",))):
+        client = HTTPSConnection(DOMAIN, timeout=10) if public else HTTPConnection("127.0.0.1", 8787, timeout=6)
+        try:
+            client.request("GET", path, headers=headers)
+            response = client.getresponse()
+            if response.status != 200:
+                raise ValueError(f"{path} returned HTTP {response.status}")
+            content = response.read(256 * 1024)
+            if not all(marker in content for marker in markers):
+                raise ValueError(f"{path} does not look like Eagle V23. Check the server version and route.")
+        finally:
+            client.close()
+
+
+def check_connection(local_only=False):
+    try:
+        probe(False)
+    except (OSError, HTTPException, ValueError) as error:
+        raise SystemExit(f"Office PC check failed: {error}\nRun Start-Office-Server.cmd and wait for Office server ready.")
+    print("Office PC OK - sign-in page and font available.")
+    if local_only:
+        return
+    try:
+        probe(True)
+    except (OSError, HTTPException, ValueError) as error:
+        raise SystemExit(f"Public HTTPS check failed: {error}\nCheck internet, DNS, certificate, tunnel status and route in READ-FIRST.txt.")
+    print(f"HTTPS OK - now try https://{DOMAIN}/login/ on your phone using mobile data.")
+
+
 def main():
     configure()
     from django.core.management import call_command
@@ -109,10 +147,20 @@ def main():
     maintenance()
     threading.Thread(target=daily, daemon=True).start()
     print("Office server ready. Keep this window open. Press Ctrl+C to stop.", flush=True)
-    print("Tunnel service URL: http://127.0.0.1:8787", flush=True)
+    print("Tunnel service only: 127.0.0.1:8787 (not a browser login). Run Check-Connection.cmd to verify.", flush=True)
     print("After Cloudflare setup: https://" + DOMAIN, flush=True)
     server.run()
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] in (["--check"], ["--local"]):
+        check_connection(local_only=sys.argv[1] == "--local")
+    elif sys.argv[1:]:
+        raise SystemExit("Use --check for connection help or no arguments to start.")
+    else:
+        try:
+            main()
+        except OSError as error:
+            if error.errno in (98, 10048):
+                raise SystemExit("Port 8787 is in use. Check for an open server window. Run Check-Connection.cmd.")
+            raise

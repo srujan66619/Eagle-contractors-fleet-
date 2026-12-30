@@ -1,0 +1,19 @@
+<dialog id="appearance" aria-labelledby="appearanceTitle">
+<form method="dialog">
+<header><h2 id="appearanceTitle">Appearance</h2><button type="submit" aria-label="Close appearance">Close</button></header>
+<p>Saved on this device.</p>
+<label>Display mode<select id="displayMode">
+<option value="brand">Company default</option><option value="auto">Match device</option>
+<option value="light">Light</option><option value="dark">Dark</option>
+</select></label>
+{% if "EagleShift/" not in request.META.HTTP_USER_AGENT %}
+<label>Colour<select id="palette">
+<option value="brand">Company default</option>
+<option>Ocean</option><option>Indigo</option><option>Forest</option><option>Amber</option>
+</select></label>
+{% else %}<p>Change colour in the app menu under Theme.</p>{% endif %}
+<label>Text size<select id="typeSize"><option value="normal">Standard</option><option value="large">Larger</option></select></label>
+<label class="switch"><input type="checkbox" id="solidPanels"> Reduce transparency</label>
+<button type="button" id="restoreStyle">Restore company settings</button>
+</form>
+</dialog>

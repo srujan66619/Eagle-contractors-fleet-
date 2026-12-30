@@ -28,7 +28,7 @@ DEMO = sys.argv[1:] == ["demo"]
 if DEMO:
     if profile:
         raise SystemExit("Demo requires the owner package.")
-    DATA = Path.home() / "EagleFleetPracticeV22"
+    DATA = Path.home() / "EagleFleetPracticeV23"
     os.environ["FLEET_DEMO"] = "1"
     os.environ["FLEET_SELLER"] = "0"
 DB = DATA / "fleet.sqlite3"
@@ -67,6 +67,8 @@ def start():
     if os.getenv("PRODUCTION") == "1":
         raise SystemExit("Office mode requires a separate local environment.")
     key = DATA / "office.key"
+    if not DEMO and not DB.exists() and any(BACKUPS.glob("fleet-*.sqlite3")):
+        raise SystemExit("Office database missing. Restore a verified backup before starting.")
     if not key.exists():
         with key.open("x") as stream:
             stream.write(secrets.token_urlsafe(64))
@@ -77,13 +79,22 @@ def start():
     from django.contrib.auth import get_user_model
     from django.core.management import call_command
     from waitress import create_server
+    from django.core.wsgi import get_wsgi_application
+    call_command("collectstatic", interactive=False, verbosity=0)
+    port = 8776 if DEMO else 8765
+    url = f"http://127.0.0.1:{port}/"
+    try:
+        server = create_server(get_wsgi_application(), host="127.0.0.1", port=port)
+    except OSError as error:
+        if error.errno in (98, 10048):
+            raise SystemExit(f"Port {port} is busy. Check for an existing Eagle window before starting another copy.")
+        raise
     if DB.exists():
         backup()
     call_command("migrate", interactive=False, verbosity=0)
     if profile:
         from fleet.provision import provision
         provision(profile)
-    call_command("collectstatic", interactive=False, verbosity=0)
     if DEMO:
         from fleet.demo import seed
         seed()
@@ -91,10 +102,7 @@ def start():
     if not get_user_model().objects.filter(is_superuser=True, is_active=True).exists():
         print("Create your private office administrator account.")
         call_command("createsuperuser")
-    from django.core.wsgi import get_wsgi_application
-    server = create_server(get_wsgi_application(), host="127.0.0.1", port=8776 if DEMO else 8765)
     threading.Thread(target=scheduled_backup, daemon=True).start()
-    url = "http://127.0.0.1:8776/" if DEMO else "http://127.0.0.1:8765/"
     print("Fleet office:", url, "Keep this window open. Ctrl+C to stop.", flush=True)
     if not os.getenv("EAGLE_NO_BROWSER"):
         webbrowser.open(url)

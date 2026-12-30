@@ -10,6 +10,65 @@ from datetime import timedelta
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 import secrets
 class UI(StaticLiveServerTestCase):
+    def test_appearance_and_navigation(self):
+        from fleet.demo import seed
+        seed()
+        password=secrets.token_hex(20)
+        user=User.objects.create_superuser("design",password=password)
+        MobileProfile.objects.create(employee=Employee.objects.get(code="E001"),user=user,site=Site.objects.first())
+        with sync_playwright() as p:
+            browser=p.chromium.launch(executable_path="/usr/bin/chromium")
+            page=browser.new_page(viewport={"width":360,"height":740},reduced_motion="reduce")
+            page.set_default_timeout(6000)
+            errors=[]
+            page.on("pageerror",lambda e: errors.append(str(e)))
+            base=self.live_server_url
+            page.goto(base+"/vehicles/new/")
+            page.fill("#id_username","design")
+            page.fill("#id_password","wrong")
+            page.get_by_role("button",name="Sign in").click()
+            page.wait_for_selector(".errorlist")
+            page.fill("#id_password",password)
+            page.get_by_role("button",name="Sign in").click()
+            page.fill("#id_registration","SAVE-ME")
+            page.click("#appearanceButton")
+            page.select_option("#displayMode","dark")
+            page.select_option("#typeSize","large")
+            page.check("#solidPanels")
+            for palette in ("Ocean","Indigo","Amber","Forest"):
+                page.select_option("#palette",palette)
+                assert page.locator("body.dark.solid.large."+palette).count()==1
+                assert page.evaluate("document.querySelector('#appearance').scrollWidth<=document.querySelector('#appearance').clientWidth")
+            page.keyboard.press("Escape")
+            assert page.input_value("#id_registration")=="SAVE-ME"
+            for width in (320,360,768,1024,1366):
+                page.set_viewport_size({"width":width,"height":800})
+                for route in ("","owner","fleet","vehicles","vehicles/new","hrm","mobileattendance","inventory","finance","trips/new"):
+                    page.goto(base+"/"+(route+"/" if route else ""))
+                    page.evaluate("document.fonts.ready")
+                    assert page.evaluate("Array.from(document.fonts).some(f=>f.family==='Inter' && f.status==='loaded')")
+                    assert page.locator("body.dark.solid.large.Forest").count()==1
+                    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),(width,route)
+            page.set_viewport_size({"width":360,"height":800})
+            page.goto(base+"/hrm/")
+            page.fill(".toolbox input","test no results")
+            assert page.locator(".toolbox p").is_visible()
+            page.fill(".toolbox input","mobile attendance")
+            page.keyboard.press("Enter")
+            page.wait_for_url("**/mobileattendance/")
+            page.click("#appearanceButton")
+            page.select_option("#displayMode","auto")
+            for scheme in ("dark","light"):
+                page.emulate_media(color_scheme=scheme)
+                page.wait_for_selector("body.dark" if scheme=="dark" else "body:not(.dark)")
+            page.click("#restoreStyle")
+            page.click("button[aria-label='Close appearance']")
+            assert page.locator("body.solid,body.large,body.Forest,body.dark").count()==0
+            page.goto(base+"/vehicles/")
+            assert page.locator('td[data-label="Registration"]').first.is_visible()
+            assert not errors,errors
+            browser.close()
+
     def test_android_webview_contract(self):
         """Exercise the actual JS strings evaluated by MainActivity against Django HTML."""
         import re
@@ -62,6 +121,12 @@ class UI(StaticLiveServerTestCase):
             assert page.request.post(endpoint,data=payload).status==403
             assert page.request.post(endpoint,data=payload,headers={"X-CSRFToken":csrf}).status==204
             assert page.inner_text("#dutyState")=="Pending"
+            page.context.set_offline(True)
+            page.wait_for_selector('#dutyState:text("Offline")')
+            assert "Offline" in page.inner_text("#recentState")
+            page.context.set_offline(False)
+            page.wait_for_selector('#dutyState[data-state="Pending"]')
+            assert page.inner_text("#recentState")=="Pending"
             browser.close()
 
     def test_ui(self):
@@ -155,6 +220,12 @@ class UI(StaticLiveServerTestCase):
             page.get_by_text('Check out',exact=True).click()
             page.goto(base+'/mobileattendance/')
             page.click("#locate")
+            page.wait_for_selector('#state:text("Take a selfie")')
+            assert page.locator("#submitArrival").is_disabled()
+            page.click("#snap")
+            page.get_by_text("Capture",exact=True).click()
+            page.click("#discard")
+            assert page.locator("#submitArrival").is_disabled()
             page.click("#snap")
             page.get_by_text("Capture",exact=True).click()
             page.click("#submitArrival")

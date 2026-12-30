@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from zipfile import ZipFile
 
-archive = Path(__file__).resolve().parents[1] / "downloads/Eagle-Office-PC-v22.zip"
+archive = Path(__file__).resolve().parents[1] / "downloads/Eagle-Office-PC-v23.zip"
 windows = os.name == "nt"
 domain = "fleet.eaglecontractors.in"
 headers = {"Host": domain, "CF-Visitor": '{"scheme":"https"}', "CF-Connecting-IP": "192.0.2.1"}
@@ -64,6 +64,24 @@ with patch("builtins.input",return_value="office_test"),patch("getpass.getpass",
         assert request("/login/",dict(headers,Host="other.invalid"))[0].status==403
         assert request("/login/",dict(headers,**{"CF-Visitor":'{"scheme":"http"}'}))[0].status==403
         assert request("/static/app.css",headers)[0].status==200
+        assert (root / "Check-Connection.cmd").is_file()
+        run(py, "office_server.py", "--local")
+        run(py, "-c", """import office_server as server
+from unittest.mock import patch
+with patch.object(server,'HTTPSConnection') as https:
+    response = https.return_value.getresponse.return_value
+    response.status=302
+    try:
+        server.check_connection()
+    except SystemExit as e:
+        assert 'HTTP 302' in str(e)
+    else:
+        raise AssertionError('Redirect accepted as an Eagle login')
+    response.status=200
+    response.read.side_effect=[b'name="username" name="password" fonts/inter.woff2',b'wOF2']
+    server.check_connection()
+    assert all(call.kwargs['headers']=={} for call in https.return_value.request.call_args_list)
+""")
         csrf=re.search('csrftoken=([^;]+)',response.getheader("Set-Cookie")).group(1)
         auth=dict(headers,Origin="https://"+domain,Cookie="csrftoken="+csrf,
                   **{"Content-Type":"application/x-www-form-urlencoded"})

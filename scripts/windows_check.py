@@ -13,7 +13,7 @@ import zipfile
 from contextlib import closing
 
 downloads = Path(__file__).resolve().parents[1] / "downloads"
-archive = downloads / "Eagle-Suite-v22.zip"
+archive = downloads / "Eagle-Suite-v23.zip"
 
 
 def launch(root, env, command, port, db, demo):
@@ -26,6 +26,8 @@ def launch(root, env, command, port, db, demo):
             try:
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=4) as page:
                     assert page.status == 200 and b"username" in page.read()
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/static/fonts/inter.woff2", timeout=4) as font:
+                    assert font.read(4) == b"wOF2"
                 break
             except urllib.error.URLError:
                 time.sleep(1)
@@ -60,7 +62,7 @@ def check(home):
     run(python, "-m", "pip", "install", "--no-index", "--find-links=office-wheels",
         "--require-hashes", "-r", "requirements-office.txt")
     (root / "office-wheels").rename(root / "withheld")
-    for command, port, folder in [("Try-Demo.cmd", 8776, home / "EagleFleetPracticeV22"),
+    for command, port, folder in [("Try-Demo.cmd", 8776, home / "EagleFleetPracticeV23"),
                                    ("Start-Eagle.cmd", 8765, office)]:
         folder.mkdir()
         db = folder / "fleet.sqlite3"

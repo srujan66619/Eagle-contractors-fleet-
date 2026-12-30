@@ -1,18 +1,20 @@
-# Eagle Contractors Fleet · Business Suite V22
+# Eagle Contractors Fleet · Business Suite V23
 
 Manage trips, staff, stock and payments in one workspace. Owners can review daily and monthly profit estimates while dispatchers, HR staff and accountants work with separate logins.
 
-**[Download the Windows demo and office ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Suite-v22.zip)** · [Roman Telugu setup guide](START-HERE.txt) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Web-v22.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
+**[Download the Windows demo and office ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Suite-v23.zip)** · [Roman Telugu setup guide](START-HERE.txt) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Web-v23.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
 
 ## Option A · Windows office server
 
-[Download the standalone Office PC ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Office-PC-v22.zip) · [Roman Telugu instructions](office-pc/READ-FIRST.txt)
+[Download the standalone Office PC ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Office-PC-v23.zip) · [Roman Telugu instructions](office-pc/READ-FIRST.txt)
 
 For a fresh installation extract the full package locally and run **Start-Office-Server.cmd**. Requires Python 3.12 and a dedicated, trusted Windows user. Use a small pilot on a 4 GB machine. The production origin listens only on 127.0.0.1:8787. Connect a local Cloudflare Tunnel to that port after the administrator account is ready. Never forward ports on the router. The origin trusts local processes to supply Cloudflare headers. Keep untrusted users off this PC. Keep the PC awake, restart the launcher after reboot and keep encrypted backups off-device. Confirm employee privacy and data processing terms before using the tunnel for live records.
 
-## V22 · Android driver attendance
+After tunnel setup, run **Check-Connection.cmd** on the office PC. It checks the local sign-in page and font, then the same public HTTPS resources without sending credentials. Check the phone over mobile data after both tests pass. The hostname shown in the app still requires DNS, a certificate and a working tunnel.
 
-[Download Eagle Shift for Android 8+ (pilot APK)](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Shift-v22.apk)
+## V23 · Android driver attendance
+
+[Download Eagle Shift for Android 8+ (pilot APK)](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Shift-v23.apk)
 
 ### Android workspace
 
@@ -26,7 +28,7 @@ The app supports document selection, file export and Android printing. Choose **
 - **Manual entries** filters Revenue or Expense with Posted or Reversed. These entries post immediately. Use Orchestration to review unposted source activity.
 - **Payment accounts** accepts an optional UPI ID on a UPI account. Only authorized administrators should configure it. Verify the beneficiary with your bank. Open a completed trip with an outstanding balance, select **Collect by UPI** and choose the receiving account. The QR is generated locally with qrcode-generator 1.4.4. Staff need receipt viewing and creation rights. The QR requests the current balance. Verify the bank credit before recording a receipt. No automatic bank settlement is assumed.
 
-1. Deploy the V22 server with HTTPS. The suggested hostname is a placeholder. The Windows demo runs locally and cannot serve the Android app. Back up before migration. Existing open shifts retain their prior policy.
+1. Deploy the V23 server with HTTPS. The suggested hostname is a placeholder. The Windows demo runs locally and cannot serve the Android app. Back up before migration. Existing open shifts retain their prior policy.
 2. In HRM link an employee login to a site under Mobile assignments. A designation containing the word Driver requires GPS. For other employees enable **Require continuous duty GPS** as needed. Grant **Eagle Employee Locations** only to authorized route viewers and **Eagle Mobile HR** to reviewers.
 3. Connect to your verified office hostname. Sign in, check location and check in. Accept automatic on-duty sharing once per account and office, allow precise location while using the app and enable notifications. The visible foreground service requests GPS roughly every 30 seconds including on a locked screen. Stop sharing revokes automatic sharing. Tap Shift GPS to opt in again. Checkout stops collection.
 4. Check **Attendance approvals** and **Employee live locations**. An in-zone driver becomes Present with fresh GPS. GPS off or Stop changes status to Pending on sync. No updates for 150 seconds also means Pending. Views may need a refresh. The app reminds drivers every five minutes while GPS is off or unavailable if the service and notifications are running. Android controls device settings. With permissions denied use the app menu. Without an initial geotag no shift is created.
@@ -119,18 +121,20 @@ Browser reminders require permission and HTTPS or localhost. They check every mi
 ## Try the Windows demo
 
 1. Install [Python 3.12 for Windows](https://www.python.org/downloads/windows/) and select **Add Python to PATH**.
-2. Download **Eagle-Suite-v22.zip** above. If the download does not start, [open the file on GitHub](downloads/Eagle-Suite-v22.zip) and click **Download raw file**.
+2. Download **Eagle-Suite-v23.zip** above. If the download does not start, [open the file on GitHub](downloads/Eagle-Suite-v23.zip) and click **Download raw file**.
 3. Right-click the ZIP, choose **Extract All**, then double-click **Try-Demo.cmd** in the extracted folder.
 4. Create a practice username and password. The password stays hidden while you type. Keep the command window open.
 5. Open [the demo on this computer](http://127.0.0.1:8776/) if the browser does not start automatically. Look for **PRACTICE ONLY**.
 
 **First test** — Open **Owner report** on the day you first start the demo. The sample trip earns ₹10,000. Fuel costs ₹2,500 and rent costs ₹1,000. The sample rental income and parts issue offset each other. Estimated net starts at **₹6,500**. Approve the pending ₹500 toll in **Approvals**, then refresh the report. The estimate should fall to **₹6,000**.
 
-> If you used GitHub’s **Code → Download ZIP**, extract that archive first. Inside `downloads`, extract `Eagle-Suite-v22.zip` to get the bundled Windows dependencies.
+> If you used GitHub’s **Code → Download ZIP**, extract that archive first. Inside `downloads`, extract `Eagle-Suite-v23.zip` to get the bundled Windows dependencies.
 
 ## Explore the four modules
 
-V16 uses frosted glass panels. Select the half-circle in the top bar for a solid background. Trip activity counts records by dispatch date, including cancellations. Choose a day to inspect its trips. Practice mode includes zero-fare training trips.
+Open **Appearance** (palette icon) to change display mode, text size and transparency on this device. Use the **Theme** menu in Eagle Shift to choose a colour, or choose it directly in a browser. Inter and its license ship with each server package. Install the V23 server to get the new workspace in the APK.
+
+Use **Find a tool** on the module dashboard to filter long menus. Vehicle lists switch to labelled records on narrow screens. Trip activity counts records by dispatch date, including cancellations. Choose a day to inspect its trips. Practice mode includes zero-fare training trips.
 
 Use **Ctrl K** or **⌘ K** to find a page. On a phone, tap the sidebar icon and choose **Find a page**. Owner report shows vehicle margins before overheads and daily net profit for the selected period.
 
@@ -153,17 +157,18 @@ Use **Ctrl K** or **⌘ K** to find a page. On a phone, tap the sidebar icon and
 | --- | --- | --- |
 | Practice | `Try-Demo.cmd` | Sample records on this PC |
 | Office | `Start-Eagle.cmd` | Separate local database and login on this PC |
+| Shared office PC | [Start-Office-Server.cmd](office-pc/READ-FIRST.txt) | One database on a Windows PC with a Cloudflare Tunnel |
 | Shared web | [Server launch checklist](LAUNCH.md) | One hosted database for phones and computers |
 
 Office and web installations do **not** sync. Choose one for live records. Before upgrading an existing office installation, run `Backup-Eagle.cmd` and verify the backup. See the [office guide](READ-ME-FIRST.txt) for data locations and recovery instructions.
 
-**Mobile access** requires a hosted HTTPS site. Drivers must grant location permission and keep the sharing page open. The route plot uses phone coordinates without road tiles or background tracking.
+**Mobile access** requires a reachable HTTPS server. Browser-based route sharing needs permission and an open sharing page. Eagle Shift uses Android’s foreground location service during duty, with permission and a visible notification.
 
 **Financial reports** use different timing. Owner estimates count completed fares and operating costs. Posted profit and loss uses journal entries. Stock purchases and net payroll payments assume Bank. Avoid entering those costs again as overheads. Reconcile opening balances, payroll, taxes and bank statements before relying on the figures.
 
 ## Deployment and administration
 
-V22 is a pilot build. Shared access requires a server, DNS and HTTPS. The [deployment guide](LAUNCH.md) covers Docker Compose, Caddy, daily snapshots, restore checks and staff roles. Validate the deployment and backup recovery before entering live data.
+V23 is a pilot build. Shared access requires a server, DNS and HTTPS. The [deployment guide](LAUNCH.md) covers Docker Compose, Caddy, daily snapshots, restore checks and staff roles. Validate the deployment and backup recovery before entering live data.
 
 For a separate client installation, review the [seller guide](SELLER.txt) and [client instructions](CLIENT.txt). Keep the seller package, credentials, database files and backups private.
 

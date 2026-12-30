@@ -33,6 +33,6 @@
 a.id-summary{display:flex;align-items:center;gap:14px;background:linear-gradient(115deg,#102540,#104457);padding:16px;border-radius:16px;color:white;max-width:510px;margin:12px auto 18px;border-bottom:4px solid #0a9c8c;font-size:13px;text-align:left;overflow-wrap:anywhere}
 .id-summary b,.id-summary img{border-radius:50%;display:grid;place-items:center;flex:none;width:52px;height:52px;background:#d4f4ec;color:#08736d;object-fit:cover;font-size:23px}
 .id-summary small,.id-summary strong{display:block}
-.id-summary small{color:#9fe6db;letter-spacing:1px}
+.id-summary small{background:transparent;padding:0;color:#9fe6db;letter-spacing:.05em;font-size:11px}
 .id-summary strong{font-size:17px}
 .id-summary span:last-child{margin-left:auto;flex:none;color:#aeefdf;font-weight:650}

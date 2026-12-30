@@ -1,4 +1,4 @@
-Eagle V22 | Windows 11 office PC | Fresh setup
+Eagle V23 | Windows 11 office PC | Fresh setup
 
 1. Windows Updates complete cheyyi. Python 3.12 (64 bit) launcher tho install cheyyi.
    https://www.python.org/downloads/windows/
@@ -30,9 +30,11 @@ Eagle V22 | Windows 11 office PC | Fresh setup
    HTTP Host Header override blank ga unchali. Cloudflare lo fleet hostname ki
    HTTP to HTTPS redirect and bypass cache rule set cheyyi. Router ports open cheyyaku.
    8765/8776 demo or office ports publish cheyyaku.
-7. Phone Wi-Fi off chesi https://fleet.eaglecontractors.in/login/ open cheyyi.
+7. Check-Connection.cmd run cheyyi. Office PC OK ante local server ready.
+   Public HTTPS check failed ante steps 4-6 lo DNS, certificate, tunnel status choodu.
+   HTTPS OK vachaka phone Wi-Fi off chesi https://fleet.eaglecontractors.in/login/ open cheyyi.
    Admin tho login ayyi staff ki separate least-privilege logins create cheyyi.
-   Android V22 app lo https://fleet.eaglecontractors.in enter cheyyi.
+   Android V23 app lo https://fleet.eaglecontractors.in enter cheyyi.
    HRM > Geofences & sites, Employees, Mobile assignments configure cheyyi.
    Test staff login tho attendance, GPS off, recovery, checkout and owner report verify cheyyi.
 8. Windows Settings > System > Power lo plugged-in sleep Never pettu. Screen lock ok.

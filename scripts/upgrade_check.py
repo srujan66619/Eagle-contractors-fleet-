@@ -44,5 +44,5 @@ assert not Group.objects.get(name="Eagle Dispatch").permissions.filter(codename_
 
 
 if __name__=="__main__":
-    for version in (13,14,15,16,17,18,19,20,21):
+    for version in (13,14,15,16,17,18,19,20,21,22):
         check(version)

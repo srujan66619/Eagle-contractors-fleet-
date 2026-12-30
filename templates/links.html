@@ -1,3 +1,8 @@
-<div class="shortcuts" aria-label="{{panel.title}} tools">
+<div class="toolbox" aria-label="{{panel.title}} tools">
+<header><h2>{{panel.short}} tools</h2>
+{% if panel.links|length > 6 %}<input type="search" placeholder="Find a tool" aria-label="Filter {{panel.short}} tools">{% endif %}</header>
+<div class="shortcuts">
 {% for path,label in panel.links %}<a href="/{{path}}/">{{label}}</a>{% endfor %}
+</div>
+<p role="status" hidden>No matching tools. Try a different name.</p>
 </div>
