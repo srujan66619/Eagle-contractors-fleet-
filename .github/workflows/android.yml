@@ -24,8 +24,16 @@ jobs:
           echo no | avdmanager create avd -n eagle -k 'system-images;android-35;google_apis;x86_64'
       - name: Test release upgrade and instrumented duty flows
         run: |
-          "$ANDROID_HOME/emulator/emulator" -avd eagle -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect >/tmp/emulator.log 2>&1 &
-          timeout 360 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail /tmp/emulator.log; exit 1; }
+          "$ANDROID_HOME/emulator/emulator" -avd eagle -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -no-metrics -camera-back none >/tmp/emulator.log 2>&1 &
+          pid=$!
+          for attempt in {1..70}; do
+            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            if ! kill -0 "$pid" || [[ $attempt == 70 ]]; then
+              echo "::error::$(tail -c 1900 /tmp/emulator.log | tr '\n' ' ')"
+              exit 1
+            fi
+            sleep 3
+          done
           adb shell input keyevent 82
           set -o pipefail
-          bash android/test/check.sh 2>&1 | tee /tmp/probe || { echo "::error::$(tail -c 1700 /tmp/probe | tr "\n" " ")"; exit 1; }
+          timeout 180 bash android/test/check.sh 2>&1 | tee /tmp/probe || { echo "::error::$(tail -c 1700 /tmp/probe | tr "\n" " ")"; exit 1; }

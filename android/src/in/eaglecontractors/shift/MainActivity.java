@@ -18,6 +18,37 @@ public class MainActivity extends Activity {
     private String csrf,origin, shift="", key="";
     private WebView web;
     private OfficeFiles files;
+    private boolean locked,checking;
+    private void lock(){
+        locked=true;
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        findViewById(android.R.id.content).setVisibility(View.INVISIBLE);
+    }
+    private void authenticate(int action){
+        if(checking)return;
+        Intent verify=getSystemService(KeyguardManager.class)
+            .createConfirmDeviceCredentialIntent("Unlock Eagle","Use your device screen lock");
+        if(verify==null){
+            toast("Set up a screen lock in Android Settings first.");
+            if(locked)finishAndRemoveTask();
+            return;
+        }
+        checking=true;
+        startActivityForResult(verify,action);
+    }
+    private void applyTheme(){
+        String theme=getPreferences(0).getString("theme","Company");
+        if(!Arrays.asList("Ocean","Indigo","Amber","Forest").contains(theme))return;
+        web.evaluateJavascript("document.body.classList.remove('Ocean','Amber','Forest','Indigo');document.body.classList.add('"+theme+"')",null);
+    }
+    private void chooseTheme(){
+        String[] themes={"Company","Ocean","Indigo","Forest","Amber"};
+        new AlertDialog.Builder(this).setTitle("Workspace theme on this phone")
+            .setItems(themes,(dialog,i)->{
+                getPreferences(0).edit().putString("theme",themes[i]).apply();
+                if(i==0)web.reload();else applyTheme();
+            }).show();
+    }
     private void printPage(){
         if(web==null||!trusted(web.getUrl()))return;
         android.print.PrintManager manager=getSystemService(android.print.PrintManager.class);
@@ -26,6 +57,18 @@ public class MainActivity extends Activity {
     }
     protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(code==31||code==32){
+            checking=false;
+            if(result!=RESULT_OK){if(locked)finishAndRemoveTask();return;}
+            boolean enabled=code==31||!getPreferences(0).getBoolean("protect",false);
+            getPreferences(0).edit().putBoolean("protect",enabled).apply();
+            locked=false;
+            findViewById(android.R.id.content).setVisibility(View.VISIBLE);
+            if(enabled)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            if(code==32)toast(enabled?"App lock enabled":"App lock disabled");
+            return;
+        }
         if(files!=null)files.result(code,result,data);
     }
     private void payslips(WebView view){
@@ -74,6 +117,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         origin=getPreferences(0).getString("server","");
         if(origin.isEmpty())setup();else open();
+        if(getPreferences(0).getBoolean("protect",false))lock();
     }
     private void setup(){
         LinearLayout root=layout();
@@ -151,6 +195,7 @@ public class MainActivity extends Activity {
             }
             public void onPageFinished(WebView view,String url){
                 if(view!=web||!trusted(url)||!url.equals(view.getUrl()))return;
+                applyTheme();
                 view.evaluateJavascript("window.print=()=>location.href='eagle://print';if(location.pathname==='/payslips/'){let f=document.querySelector('main form[method=post]');if(f)f.onsubmit=e=>{e.preventDefault();location.href='eagle://payslips'}}",null);
                 if(!attendance())return;
                 view.evaluateJavascript("(()=>{const d=document.querySelector('#duty'),e=document.querySelector('#arrival input[name=close]');return d?[d.dataset.person,d.dataset.required,e?e.value:0,document.querySelector('#arrival input[name=csrfmiddlewaretoken]').value].join(':'):''})()",value->{
@@ -196,9 +241,11 @@ public class MainActivity extends Activity {
     private String[] locationPermissions(){return new String[]{Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION};}
     private void menu(View view){
         PopupMenu popup=new PopupMenu(this,view);
-        for(String label:new String[]{"Workspace","Attendance","My ID","Print / Save PDF","Refresh","Location settings","App permissions","Server"})popup.getMenu().add(label);
+        for(String label:new String[]{"Workspace","Attendance","My ID","Print / Save PDF","Refresh","Location settings","App permissions","Theme",getPreferences(0).getBoolean("protect",false)?"Disable app lock":"Enable app lock","Server"})popup.getMenu().add(label);
         popup.setOnMenuItemClickListener(item->{
             switch(item.getTitle().toString()){
+                case "Theme":chooseTheme();break;
+                case "Enable app lock":case "Disable app lock":authenticate(32);break;
                 case "Workspace":web.loadUrl(origin+"/?overview=1");break;
                 case "Print / Save PDF":printPage();break;
                 case "Attendance":web.loadUrl(origin+ATTENDANCE);break;
@@ -217,7 +264,7 @@ public class MainActivity extends Activity {
     private boolean required,auto;
     private SharedPreferences prefs(){return getSharedPreferences("duty",0);}
     private void attempt(){
-        if(!auto||!hasWindowFocus()||!attendance()||permissionResult!=null)return;
+        if(locked||!auto||!hasWindowFocus()||!attendance()||permissionResult!=null)return;
         auto=false;
         if(!prefs().contains(key))toggle();
         else if(prefs().getBoolean(key,false))authorize();
@@ -269,7 +316,15 @@ public class MainActivity extends Activity {
         super.onWindowFocusChanged(focused);
         if(focused)attempt();
     }
-    protected void onResume(){super.onResume();ui.post(refresh);}
+    protected void onStop(){
+        super.onStop();
+        if(!checking&&getPreferences(0).getBoolean("protect",false))lock();
+    }
+    protected void onResume(){
+        super.onResume();
+        if(locked&&!isFinishing())authenticate(31);
+        ui.post(refresh);
+    }
     protected void onPause(){ui.removeCallbacks(refresh);super.onPause();}
     protected void onDestroy(){if(files!=null)files.cancel();if(web!=null)web.destroy();super.onDestroy();}
     public void onBackPressed(){if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
