@@ -1,3 +1,21 @@
+# V20 comparison and rebuild
+
+[Release 3806003](https://github.com/srujan66619/Eagle-contractors-fleet-/commit/3806003) · [Windows launcher verification](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/52668367163)
+
+The V19 Windows, embedded client and web archives retained every previous file path in V20. The ID card, mobile attendance, GPS feed, dispatch, finance, document alerts and owner report implementations compared byte-for-byte with the corresponding V19 files. V20 adds HR functions and fixes premature validation in the finance statement form.
+
+| Check | Result |
+|---|---|
+| Automated rules | 78 tests passed in source and in the extracted office package. |
+| Browser | 101 routes opened at 390 and 1366 pixels. Selected workflows checked separate staff accounts, simulated GPS, selfie, checkout, approval, leave credit, monthly hours CSV and ID privacy. |
+| Packaged office | Two demo employee names and codes, PDF generation, vehicle file upload, alerts, download, trip dispatch, receipt, part return and transfer passed. Demo and office started separately. |
+| Upgrades | Seeded V13 through V19 records preserved, including 46 original V19 tables. |
+| Server | Local private TLS test passed with the strict HSTS policy. Default host-only policy retains W005 and W021. A verified sample snapshot restored 24 trips with internal journal checks. |
+
+At 06:52–06:56 the supplied recording shows an employee leave card and leave credit requests. V20 combines a yearly balance, request, optional evidence and independent approval. At 07:11–07:13 the recording shows monthly minutes and estimates. Eagle displays hours and uses an explicit target, multiplier and hours per credit day. These are local assumptions. They do not change payroll. Confirm office rules before relying on estimates.
+
+The recording does not establish exact algorithms, all permissions or offline behaviour. Employee day-route replay is unavailable. Trip history and the latest shared employee position are available. Real phones, public hosting and real accounts were untested. Earlier sections below describe their respective historical versions.
+
 # V18 attendance and location review
 
 [Release 1515b7e](https://github.com/srujan66619/Eagle-contractors-fleet-/commit/1515b7e) · [Windows runner](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/51953116078) · [Mobile screenshots](downloads/attendance18.jpg)
