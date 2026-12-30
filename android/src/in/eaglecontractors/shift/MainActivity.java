@@ -99,6 +99,18 @@ public class MainActivity extends Activity {
     private final Runnable revealProgress=()->{
         if(loading&&!failed&&web!=null)pageProgress.setVisibility(View.VISIBLE);
     };
+    private void beginLoading(){
+        if(loading)return;
+        failed=false;loading=true;
+        problem.setVisibility(View.GONE);web.setVisibility(View.VISIBLE);
+        pageProgress.setProgress(8);
+        ui.postDelayed(revealProgress,150);
+    }
+    private void navigate(String address){
+        // WebView can dispatch onPageStarted only after a slow response arrives.
+        beginLoading();
+        web.loadUrl(address);
+    }
     private void finishLoading(){
         loading=false;
         ui.removeCallbacks(revealProgress);
@@ -246,7 +258,7 @@ public class MainActivity extends Activity {
         root.addView(problem,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout help=content(problem);help.addView(title("Office unavailable"));
         explanation=text("",15);explanation.setGravity(Gravity.CENTER);help.addView(explanation);
-        help.addView(button("Try again",v->web.loadUrl(origin+ATTENDANCE)),-1,-2);
+        help.addView(button("Try again",v->navigate(origin+ATTENDANCE)),-1,-2);
         help.addView(new Space(this),1,dp(12));
         Button address=button("Change server",v->changeServer());
         address.setBackground(panel(0xff253f5b,12));help.addView(address,-1,-2);
@@ -254,6 +266,7 @@ public class MainActivity extends Activity {
         files=new OfficeFiles(this,origin);
         web=new WebView(this);
         web.setDownloadListener((url,agent,disposition,type,size)->{
+            finishLoading();
             if(trusted(url)&&trusted(web.getUrl()))files.save(url,disposition,type,null,null);
             else toast("Only office downloads are allowed.");
         });
@@ -273,10 +286,7 @@ public class MainActivity extends Activity {
             }
             public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){
                 if(view!=web)return;
-                finishLoading();
-                failed=false;problem.setVisibility(View.GONE);view.setVisibility(View.VISIBLE);
-                loading=true;pageProgress.setProgress(8);
-                ui.postDelayed(revealProgress,150);
+                beginLoading();
                 shift="";key="";auto=required=false;
                 if(url.startsWith(origin+"/login/")||url.startsWith(origin+"/logout/"))stopTracking();
             }
@@ -285,7 +295,7 @@ public class MainActivity extends Activity {
                 if(response.getStatusCode()>=500){
                     connectionError("The server returned "+response.getStatusCode()+". Check that the office PC is awake, the server window is open and the tunnel is connected.");
                 }else if(response.getStatusCode()==403&&"GET".equals(r.getMethod())&&r.getUrl().toString().equals(origin+ATTENDANCE)){
-                    stopTracking();view.loadUrl(origin+"/?overview=1");
+                    stopTracking();navigate(origin+"/?overview=1");
                 }
             }
             public void onReceivedError(WebView view,WebResourceRequest r,WebResourceError e){
@@ -312,7 +322,7 @@ public class MainActivity extends Activity {
                     String info=value.replace("\"","");
                     if(!info.matches("[0-9]+-[0-9]+:[01]:[0-9]+:[a-zA-Z0-9]+")){
                         stopTracking();
-                        if(value.equals("\"\""))view.loadUrl(origin+"/?overview=1");
+                        if(value.equals("\"\""))navigate(origin+"/?overview=1");
                         return;
                     }
                     String[] fields=info.split(":");
@@ -327,8 +337,8 @@ public class MainActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient(){
             public void onProgressChanged(WebView view,int percent){
-                if(view!=web||!loading)return;
-                if(percent>=100){finishLoading();return;}
+                if(view!=web||failed||percent>=100)return;
+                beginLoading();
                 pageProgress.setProgress(Math.max(pageProgress.getProgress(),percent),true);
             }
             public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> reply,FileChooserParams params){
@@ -355,7 +365,7 @@ public class MainActivity extends Activity {
                 if(allowed(Manifest.permission.CAMERA))done.run();else ask(new String[]{Manifest.permission.CAMERA},done);
             }
         });
-        update();web.loadUrl(origin+ATTENDANCE);
+        update();navigate(origin+ATTENDANCE);
     }
     private String[] locationPermissions(){return new String[]{Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION};}
     private void menu(View view){
@@ -365,11 +375,11 @@ public class MainActivity extends Activity {
             switch(item.getTitle().toString()){
                 case "Theme":chooseTheme();break;
                 case "Enable app lock":case "Disable app lock":authenticate(32);break;
-                case "Workspace":web.loadUrl(origin+"/?overview=1");break;
+                case "Workspace":navigate(origin+"/?overview=1");break;
                 case "Print / Save PDF":printPage();break;
-                case "Attendance":web.loadUrl(origin+ATTENDANCE);break;
-                case "My ID":web.loadUrl(origin+"/myid/");break;
-                case "Refresh":web.reload();break;
+                case "Attendance":navigate(origin+ATTENDANCE);break;
+                case "My ID":navigate(origin+"/myid/");break;
+                case "Refresh":beginLoading();web.reload();break;
                 case "Location settings":startActivity(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS));break;
                 case "App permissions":startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));break;
                 default:
@@ -388,7 +398,7 @@ public class MainActivity extends Activity {
     }
     private void toggle(){
         if(ShiftService.running){ShiftService.disable(this);stopTracking();return;}
-        if(!attendance()||shift.isEmpty()){web.loadUrl(origin+ATTENDANCE);return;}
+        if(!attendance()||shift.isEmpty()){navigate(origin+ATTENDANCE);return;}
         if(shift.equals("0")&&!required){toast("Check in first.");return;}
         if(shift.equals("0")&&prefs().getBoolean(key,false)){
             prefs().edit().putBoolean(key,false).apply();update();return;

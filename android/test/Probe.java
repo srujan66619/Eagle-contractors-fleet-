@@ -15,6 +15,7 @@ public final class Probe extends Instrumentation {
     private MainActivity screen;
     private WebView web;
     private volatile boolean open=true;
+    private final java.util.concurrent.CountDownLatch slowPage=new java.util.concurrent.CountDownLatch(1);
     private volatile String failure;
     private void ui(Runnable action){
         runOnMainSync(()->{
@@ -74,7 +75,10 @@ public final class Probe extends Instrumentation {
                 WebViewClient client=web.getWebViewClient();
                 web.setWebViewClient(new WebViewClient(){
                     public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
-                        if(r.isForMainFrame()&&open)SystemClock.sleep(900);
+                        if(r.isForMainFrame()&&open){
+                            try{slowPage.await(6,java.util.concurrent.TimeUnit.SECONDS);}
+                            catch(InterruptedException e){Thread.currentThread().interrupt();}
+                        }
                         String html="<div id=duty data-person='1-2' data-required='1'><form id=arrival>"+
                             "<input name=csrfmiddlewaretoken value=test>"+
                             (open?"<input name=close value=9>":"")+"</form></div>";
@@ -91,6 +95,7 @@ public final class Probe extends Instrumentation {
                 ui(()->shown[0]=find(ProgressBar.class,null).isShown());
                 return shown[0];
             });
+            slowPage.countDown();
             waitFor("automatic duty start",()->ShiftService.running&&"9".equals(ShiftService.current));
             ui(()->{if(find(ProgressBar.class,null).isShown())throw new AssertionError("stuck progress");});
             java.util.concurrent.atomic.AtomicBoolean themed=new java.util.concurrent.atomic.AtomicBoolean();
