@@ -1,3 +1,34 @@
+# V22 Android and server regression review
+
+Use the V22 HTTPS server for Android. The APK loads the office workspace inside a restricted WebView. The Windows installation uses a separate database. Both recordings were sampled, including the mobile screens in NovaFLEET.mp4 and the desktop workflows in srujan.mp4. Reference times are approximate.
+
+| Mobile recording | Eagle capability | Remaining differences or checks |
+|---|---|---|
+| 00:05–00:40 | Office connection, login, optional device credential lock | No vendor self-registration, subscription checkout, separate four-digit PIN or dedicated biometric enrollment. Test the device credential on a real phone. |
+| 00:45–01:25 | Employee ID, site, GPS, selfie, history by date, day route, themes | Automatic route sharing uses the visible Android service with consent. Employee route access is controlled separately. A missing initial fix prevents check-in. |
+| 01:25–02:05 | Live locations, assignments, geofence map and radius, punch reports | The location screen and HR review use separate permissions. No proof of vendor location accuracy or identical monitoring rules. |
+| 02:05–02:45 | Support tickets, driver eligibility, status filters and vehicle document expiry | Verify alert delivery with a configured mail service. The dashboard is an independent design. |
+| 02:45–03:55 | Trip approval and quick entry, AC category, additional service charges, trip expense and completion | Driver assignment warns for expiry. Test company fare agreements before invoicing. |
+| 03:55–04:45 | Receipt, local UPI QR for outstanding completed trips, print, reopen | No bank confirmation API. Verify beneficiary and credit separately. Phone print and file picker still need hardware checks. |
+| 04:45–05:31 | Orchestration, transactions by type, status, general ledger | Manual entries post immediately. Draft operations are separate. Different accounting policies require validation. |
+
+Desktop features include party and organization masters, salary structures, leave credits, calendar, payslip PDFs, statements and trip reports. Inventory covers receipts, issues, returns and transfers using the requested office rules. There is no full reference inventory walkthrough or vendor acceptance suite.
+
+## Evidence
+
+- 82 Django tests passed from source and the extracted Windows archive. Three Chromium tests passed, including 101 pages at both 390 and 1366 pixels, plus a 360-pixel WebView contract test using the JavaScript from MainActivity. Camera and GPS were simulated.
+- A synthetic ₹3,000 UPI QR decoded to the expected test address, balance and trip reference. Generating the QR created no receipt. No funds moved.
+- V13–V21 upgrade checks passed. V22 retained all prior paths in the web, office and embedded client archives. The release test opened demo and office separately. The server restore check recovered 24 sample trips.
+- V21 and V22 Android APKs have matching signer fingerprints. Keep the pilot key private and use an owner-managed key for production.
+- The default server test reports W005 and W021. Review HTTPS coverage for other subdomains before enabling HSTS subdomains or preload.
+
+- [Android 15 emulator run](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/52671973968) passed. The signed release upgraded V21 in place and displayed the setup screen. A separate temporary instrumented build with a synthetic WebView page checked rejection of invalid hosts, automatic service startup, notification stop, refusal to restart without consent, reauthorization and checkout. This test did not send GPS to a live office.
+- [Windows launcher run](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/52672159733) passed. A private HTTPS stack passed secure login, redirect, strict HSTS and CSRF checks.
+
+## Physical device acceptance before rollout
+
+Use a non-production HTTPS office and test accounts. Verify precise location and notification denial, lock and unlock, selfie, 15 minutes of background samples, a GPS outage over 150 seconds, recovery, a network outage, sync, remote rejection, session expiry, checkout, app force stop, OEM battery restrictions, printing, uploads and downloads. Check the HR view and pay impact with another login. Confirm that revoked access stays revoked and that no positions appear after checkout.
+
 # V20 comparison and rebuild
 
 [Release 3806003](https://github.com/srujan66619/Eagle-contractors-fleet-/commit/3806003) · [Windows launcher verification](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/52668367163)
