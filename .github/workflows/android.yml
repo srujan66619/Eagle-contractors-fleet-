@@ -21,7 +21,12 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           trap 'echo "::error::SDK setup failed at line $LINENO"' ERR
           sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'system-images;android-35;google_apis;x86_64' 'emulator'
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd -n eagle -k 'system-images;android-35;google_apis;x86_64'
+          avd=$(find "$HOME" "$RUNNER_TEMP" "$ANDROID_HOME" -name eagle.ini -print -quit 2>/dev/null || true)
+          if [[ -z "$avd" ]]; then echo "::error::AVD missing after creation"; exit 1; fi
+          echo "ANDROID_AVD_HOME=$(dirname "$avd")" >> "$GITHUB_ENV"
       - name: Test release upgrade and instrumented duty flows
         run: |
           "$ANDROID_HOME/emulator/emulator" -avd eagle -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -no-metrics -camera-back none >/tmp/emulator.log 2>&1 &
