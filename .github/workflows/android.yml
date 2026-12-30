@@ -17,6 +17,9 @@ jobs:
       - name: Set up Android tools
         run: |
           sudo chown "$USER" /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          trap 'echo "::error::SDK setup failed at line $LINENO"' ERR
           sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'system-images;android-35;google_apis;x86_64' 'emulator'
           echo no | avdmanager create avd -n eagle -k 'system-images;android-35;google_apis;x86_64'
       - name: Test release upgrade and instrumented duty flows
@@ -24,4 +27,5 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -avd eagle -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect >/tmp/emulator.log 2>&1 &
           timeout 360 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail /tmp/emulator.log; exit 1; }
           adb shell input keyevent 82
-          bash android/test/check.sh
+          set -o pipefail
+          bash android/test/check.sh 2>&1 | tee /tmp/probe || { echo "::error::$(tail -c 1700 /tmp/probe | tr "\n" " ")"; exit 1; }
