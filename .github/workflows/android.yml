@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['android/**', 'downloads/Eagle-Shift-v23.apk', '.github/workflows/android.yml']
+    paths: ['android/**', 'downloads/Eagle-Shift-v24.apk', '.github/workflows/android.yml']
 permissions:
   contents: read
 jobs:

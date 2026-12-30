@@ -94,8 +94,18 @@ public class MainActivity extends Activity {
     private LinearLayout problem;
     private TextView explanation;
     private boolean failed;
+    private ProgressBar pageProgress;
+    private boolean loading;
+    private final Runnable revealProgress=()->{
+        if(loading&&!failed&&web!=null)pageProgress.setVisibility(View.VISIBLE);
+    };
+    private void finishLoading(){
+        loading=false;
+        ui.removeCallbacks(revealProgress);
+        if(pageProgress!=null)pageProgress.setVisibility(View.INVISIBLE);
+    }
     private void connectionError(String message){
-        failed=true;
+        finishLoading();failed=true;
         if(problem==null||web==null)return;
         web.setVisibility(View.GONE);
         explanation.setText(origin+"\n\n"+message);
@@ -104,6 +114,7 @@ public class MainActivity extends Activity {
     private void changeServer(){
         if(ShiftService.running){toast("Stop sharing before changing servers.");return;}
         key=shift="";required=auto=false;files.cancel();
+        finishLoading();
         WebView old=web;
         web=null;sharing=null;problem=null;
         old.stopLoading();((ViewGroup)old.getParent()).removeView(old);old.destroy();
@@ -225,6 +236,12 @@ public class MainActivity extends Activity {
         sharing=button("Shift GPS",v->toggle());bar.addView(sharing);
         Button more=button("⋮",this::menu);more.setTextSize(21);more.setContentDescription("Office menu");
         more.setBackground(panel(0xff102540,8));bar.addView(more,dp(48),dp(48));root.addView(bar);
+        // Reserve the space to keep controls still when navigation starts.
+        pageProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        pageProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff65e4d2));
+        pageProgress.setContentDescription("Loading office page");
+        pageProgress.setVisibility(View.INVISIBLE);
+        root.addView(pageProgress,-1,dp(3));
         problem=new LinearLayout(this);problem.setOrientation(LinearLayout.VERTICAL);
         root.addView(problem,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout help=content(problem);help.addView(title("Office unavailable"));
@@ -256,7 +273,10 @@ public class MainActivity extends Activity {
             }
             public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){
                 if(view!=web)return;
+                finishLoading();
                 failed=false;problem.setVisibility(View.GONE);view.setVisibility(View.VISIBLE);
+                loading=true;pageProgress.setProgress(8);
+                ui.postDelayed(revealProgress,150);
                 shift="";key="";auto=required=false;
                 if(url.startsWith(origin+"/login/")||url.startsWith(origin+"/logout/"))stopTracking();
             }
@@ -281,6 +301,7 @@ public class MainActivity extends Activity {
             }
             public void onPageFinished(WebView view,String url){
                 if(view!=web||failed||!trusted(url)||!url.equals(view.getUrl()))return;
+                finishLoading();
                 if(url.startsWith(origin+"/login/")){stopTracking();view.clearHistory();}
                 if(attendance())view.clearHistory();
                 applyTheme();
@@ -305,11 +326,16 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient(){
+            public void onProgressChanged(WebView view,int percent){
+                if(view!=web||!loading)return;
+                if(percent>=100){finishLoading();return;}
+                pageProgress.setProgress(Math.max(pageProgress.getProgress(),percent),true);
+            }
             public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> reply,FileChooserParams params){
                 return view==web&&trusted(view.getUrl())&&files.choose(reply,params);
             }
             public void onGeolocationPermissionsShowPrompt(String host,GeolocationPermissions.Callback cb){
-                if(!trusted(host)){cb.invoke(host,false,false);return;}
+                if(!trusted(host)||permissionResult!=null){cb.invoke(host,false,false);return;}
                 if(!getSystemService(android.location.LocationManager.class).isProviderEnabled("gps")){
                     toast("Turn on location from the menu, then retry the geotag.");
                 }
@@ -318,11 +344,12 @@ public class MainActivity extends Activity {
                 else ask(locationPermissions(),done);
             }
             public void onPermissionRequest(PermissionRequest req){
-                if(!trusted(req.getOrigin().toString())||!Arrays.asList(req.getResources()).contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)){
+                if(permissionResult!=null||!trusted(req.getOrigin().toString())||!Arrays.asList(req.getResources()).contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)){
                     req.deny();return;
                 }
+                WebView owner=web;
                 Runnable done=()->{
-                    if(allowed(Manifest.permission.CAMERA)&&trusted(web.getUrl()))req.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                    if(web!=null&&web==owner&&allowed(Manifest.permission.CAMERA)&&trusted(web.getUrl()))req.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
                     else req.deny();
                 };
                 if(allowed(Manifest.permission.CAMERA))done.run();else ask(new String[]{Manifest.permission.CAMERA},done);
@@ -417,6 +444,6 @@ public class MainActivity extends Activity {
         ui.post(refresh);
     }
     protected void onPause(){ui.removeCallbacks(refresh);super.onPause();}
-    protected void onDestroy(){if(files!=null)files.cancel();if(web!=null)web.destroy();super.onDestroy();}
+    protected void onDestroy(){finishLoading();if(files!=null)files.cancel();if(web!=null)web.destroy();super.onDestroy();}
     public void onBackPressed(){if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
 }

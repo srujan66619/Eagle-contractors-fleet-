@@ -68,11 +68,13 @@ public final class Probe extends Instrumentation {
                 return visible[0];
             });
             ui(()->{
+                if(find(ProgressBar.class,null).isShown())throw new AssertionError("progress after error");
                 screen.getPreferences(0).edit().putString("theme","Indigo").apply();
                 CookieManager.getInstance().setCookie(BASE,"sessionid=test; Secure");
                 WebViewClient client=web.getWebViewClient();
                 web.setWebViewClient(new WebViewClient(){
                     public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
+                        if(r.isForMainFrame()&&open)SystemClock.sleep(900);
                         String html="<div id=duty data-person='1-2' data-required='1'><form id=arrival>"+
                             "<input name=csrfmiddlewaretoken value=test>"+
                             (open?"<input name=close value=9>":"")+"</form></div>";
@@ -84,7 +86,13 @@ public final class Probe extends Instrumentation {
                 prefs.edit().putBoolean(ACCOUNT,true).apply();
                 find(Button.class,"Try again").performClick();
             });
+            waitFor("slow page progress",()->{
+                boolean[] shown={false};
+                ui(()->shown[0]=find(ProgressBar.class,null).isShown());
+                return shown[0];
+            });
             waitFor("automatic duty start",()->ShiftService.running&&"9".equals(ShiftService.current));
+            ui(()->{if(find(ProgressBar.class,null).isShown())throw new AssertionError("stuck progress");});
             java.util.concurrent.atomic.AtomicBoolean themed=new java.util.concurrent.atomic.AtomicBoolean();
             ui(()->web.evaluateJavascript("document.body.classList.contains('Indigo')",s->themed.set("true".equals(s))));
             waitFor("theme persisted on retry",themed::get);
