@@ -17,6 +17,30 @@ public class MainActivity extends Activity {
     private static final String ATTENDANCE="/mobileattendance/";
     private String csrf,origin, shift="", key="";
     private WebView web;
+    private OfficeFiles files;
+    private void printPage(){
+        if(web==null||!trusted(web.getUrl()))return;
+        android.print.PrintManager manager=getSystemService(android.print.PrintManager.class);
+        if(manager==null){toast("Printing unavailable.");return;}
+        manager.print("Eagle",web.createPrintDocumentAdapter("Eagle"),null);
+    }
+    protected void onActivityResult(int code,int result,Intent data){
+        super.onActivityResult(code,result,data);
+        if(files!=null)files.result(code,result,data);
+    }
+    private void payslips(WebView view){
+        String address=view.getUrl();
+        if(!trusted(address)||!"/payslips/".equals(Uri.parse(address).getPath()))return;
+        view.evaluateJavascript("(()=>{let ids=[...document.querySelectorAll('input[name=selected]:checked')].map(e=>e.value);return document.querySelector('input[name=csrfmiddlewaretoken]').value+':'+ids.join(',')})()",value->{
+            if(view!=web||!address.equals(view.getUrl()))return;
+            String[] parts=value.replace("\"","").split(":",-1);
+            if(parts.length!=2||!parts[0].matches("[a-zA-Z0-9]+")||!parts[1].matches("[0-9,]+")||parts[1].split(",").length>200){
+                toast("Select 1 to 200 records.");return;
+            }
+            files.save(address,"attachment; filename=payslips.pdf","application/pdf",
+                "selected="+parts[1].replace(",","&selected="),parts[0]);
+        });
+    }
     private Button sharing;
     private TextView status;
     private Runnable permissionResult;
@@ -93,7 +117,13 @@ public class MainActivity extends Activity {
         bar.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         sharing=button("Shift GPS",v->toggle());bar.addView(sharing);
         bar.addView(button("⋮",v->menu(v)));root.addView(bar);
-        web=new WebView(this);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
+        files=new OfficeFiles(this,origin);
+        web=new WebView(this);
+        web.setDownloadListener((url,agent,disposition,type,size)->{
+            if(trusted(url)&&trusted(web.getUrl()))files.save(url,disposition,type,null,null);
+            else toast("Only office downloads are allowed.");
+        });
+        root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
         WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setGeolocationEnabled(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -101,17 +131,28 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
         web.setWebViewClient(new WebViewClient(){
             public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest r){
+                if(r.isForMainFrame()&&trusted(view.getUrl())){
+                    if("eagle://print".equals(r.getUrl().toString())){printPage();return true;}
+                    if("eagle://payslips".equals(r.getUrl().toString())){payslips(view);return true;}
+                }
                 return !trusted(r.getUrl().toString());
             }
             public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){
                 shift="";key="";auto=false;
                 if(url.startsWith(origin+"/login/")||url.startsWith(origin+"/logout/"))stopTracking();
             }
+            public void onReceivedHttpError(WebView view,WebResourceRequest r,WebResourceResponse response){
+                if(r.isForMainFrame()&&response.getStatusCode()==403&&r.getUrl().toString().equals(origin+ATTENDANCE)){
+                    stopTracking();view.loadUrl(origin+"/?overview=1");
+                }
+            }
             public void onReceivedError(WebView view,WebResourceRequest r,WebResourceError e){
                 if(r.isForMainFrame())toast("Office unavailable. Check connection or choose Server in the menu.");
             }
             public void onPageFinished(WebView view,String url){
-                if(!attendance()||!url.equals(view.getUrl()))return;
+                if(view!=web||!trusted(url)||!url.equals(view.getUrl()))return;
+                view.evaluateJavascript("window.print=()=>location.href='eagle://print';if(location.pathname==='/payslips/'){let f=document.querySelector('main form[method=post]');if(f)f.onsubmit=e=>{e.preventDefault();location.href='eagle://payslips'}}",null);
+                if(!attendance())return;
                 view.evaluateJavascript("(()=>{const d=document.querySelector('#duty'),e=document.querySelector('#arrival input[name=close]');return d?[d.dataset.person,d.dataset.required,e?e.value:0,document.querySelector('#arrival input[name=csrfmiddlewaretoken]').value].join(':'):''})()",value->{
                     if(!attendance()||web!=view)return;
                     String info=value.replace("\"","");
@@ -127,6 +168,9 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient(){
+            public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> reply,FileChooserParams params){
+                return view==web&&trusted(view.getUrl())&&files.choose(reply,params);
+            }
             public void onGeolocationPermissionsShowPrompt(String host,GeolocationPermissions.Callback cb){
                 if(!trusted(host)){cb.invoke(host,false,false);return;}
                 if(!getSystemService(android.location.LocationManager.class).isProviderEnabled("gps")){
@@ -152,9 +196,11 @@ public class MainActivity extends Activity {
     private String[] locationPermissions(){return new String[]{Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION};}
     private void menu(View view){
         PopupMenu popup=new PopupMenu(this,view);
-        for(String label:new String[]{"Attendance","My ID","Refresh","Location settings","App permissions","Server"})popup.getMenu().add(label);
+        for(String label:new String[]{"Workspace","Attendance","My ID","Print / Save PDF","Refresh","Location settings","App permissions","Server"})popup.getMenu().add(label);
         popup.setOnMenuItemClickListener(item->{
             switch(item.getTitle().toString()){
+                case "Workspace":web.loadUrl(origin+"/?overview=1");break;
+                case "Print / Save PDF":printPage();break;
                 case "Attendance":web.loadUrl(origin+ATTENDANCE);break;
                 case "My ID":web.loadUrl(origin+"/myid/");break;
                 case "Refresh":web.reload();break;
@@ -162,7 +208,7 @@ public class MainActivity extends Activity {
                 case "App permissions":startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));break;
                 default:
                     if(ShiftService.running){toast("Stop sharing before changing servers.");break;}
-                    key="";web.stopLoading();web.destroy();web=null;sharing=null;
+                    key="";files.cancel();web.stopLoading();web.destroy();web=null;sharing=null;
                     CookieManager.getInstance().removeAllCookies(null);setup();
             }
             return true;
@@ -225,6 +271,6 @@ public class MainActivity extends Activity {
     }
     protected void onResume(){super.onResume();ui.post(refresh);}
     protected void onPause(){ui.removeCallbacks(refresh);super.onPause();}
-    protected void onDestroy(){if(web!=null)web.destroy();super.onDestroy();}
+    protected void onDestroy(){if(files!=null)files.cancel();if(web!=null)web.destroy();super.onDestroy();}
     public void onBackPressed(){if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
 }

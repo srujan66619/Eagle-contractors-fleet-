@@ -12,6 +12,6 @@ java com.sun.tools.javac.Main -source 8 -target 8 -bootclasspath "$jar:$bt/core-
 "$bt/d8" --lib "$jar" --min-api 26 --output "$w/dex" $(find "$w/classes" -name '*.class')
 (cd "$w/dex" && zip -q "$w/app.apk" classes.dex)
 "$bt/zipalign" -f -p 4 "$w/app.apk" "$w/aligned.apk"
-out=../downloads/Eagle-Shift-v21.apk
+out=../downloads/Eagle-Shift-v22.apk
 "$bt/apksigner" sign --ks "$KEYSTORE" --ks-key-alias eagle --ks-pass env:KS_PASS --v4-signing-enabled false --out "$out" "$w/aligned.apk"
 "$bt/apksigner" verify --verbose "$out"
