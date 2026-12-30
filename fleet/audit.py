@@ -29,7 +29,7 @@ def capture(get_response):
 @receiver(post_save, dispatch_uid="fleet.audit.save")
 @receiver(post_delete, dispatch_uid="fleet.audit.delete")
 def record(sender, instance, signal, created=False, **kwargs):
-    if not actor.get() or sender._meta.app_label != "fleet" or sender._meta.model_name in ("auditevent","loginwindow"):
+    if not actor.get() or sender._meta.app_label != "fleet" or sender._meta.model_name in ("auditevent","loginwindow","shiftpoint","shiftsignal"):
         return
     action = "Delete" if signal == post_delete else ("Create" if created else "Update")
     AuditEvent.objects.create(actor=actor.get(), entity=sender.__name__,

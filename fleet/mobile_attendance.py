@@ -42,7 +42,7 @@ def mobile(request):
         user=request.user,active=True,employee__active=True).first()
     if not profile and not request.user.has_perm("fleet.view_mobileprofile"):
         raise PermissionDenied
-    history=MobileShift.objects.filter(user=request.user).select_related("site","timesheet").defer("photo").order_by("-pk")
+    history=MobileShift.objects.filter(user=request.user).select_related("site","timesheet","shiftsignal").defer("photo").order_by("-pk")
     active=history.filter(departed=None).exclude(status="Rejected").first()
     error=""
     if request.method=="POST":
@@ -57,6 +57,24 @@ def mobile(request):
                         return HttpResponse("Invalid shift.",status=400)
                     shift=get_object_or_404(MobileShift.objects.select_for_update(),profile=profile,
                         user=request.user,departed=None,pk=request.POST["close"],status__in=["Approved","Pending"])
+                    if shift.monitoring:
+                        shift.status="Approved" if shift.attendance_status=="Present" else "Pending"
+                        if not shift.zone_ok:
+                            shift.reason="Arrival requires site review."
+                        elif shift.status=="Pending":
+                            shift.reason="Duty GPS missing or stale at checkout."
+                        else:
+                            from datetime import timedelta
+                            last=shift.arrived
+                            for stamp in shift.shiftpoint_set.order_by("captured").values_list("captured",flat=True):
+                                if stamp-last>timedelta(seconds=150):
+                                    shift.status="Pending"
+                                    shift.reason="Duty GPS gap. Verify route before approval."
+                                    break
+                                last=stamp
+                            if now()-last>timedelta(seconds=150):
+                                shift.status="Pending"
+                                shift.reason="Duty GPS stopped before checkout."
                     if "exception" in request.POST:
                         reason = request.POST["exception"].strip()
                         if not 1 <= len(reason) <= 140:
@@ -95,11 +113,15 @@ def mobile(request):
                     if Leave.objects.filter(employee=profile.employee,status="Approved",date__lte=today,until__gte=today).exists():
                         raise ValidationError("Approved leave covers today.")
                     distance=distance_metres(site,data)
-                    shift=MobileShift(profile=profile,employee=profile.employee,user=request.user,site=site,
+                    inside=distance+data["accuracy"]<=site.radius_metres
+                    shift=MobileShift(duty_gps=profile.requires_gps,zone_ok=inside,profile=profile,employee=profile.employee,user=request.user,site=site,
                         shift_name=profile.employee.shift, arrived=now(),date=today,distance=round(distance),accuracy=math.ceil(data["accuracy"]),
                         radius=site.radius_metres,photo=data["photo"],
-                        status="Approved" if distance+data["accuracy"]<=site.radius_metres else "Pending")
+                        status="Approved" if inside and not profile.requires_gps else "Pending")
                     shift.save()
+                    if shift.duty_gps:
+                        from .models import ShiftSignal
+                        ShiftSignal.objects.create(shift=shift,state="No fix")
             return redirect("/mobileattendance/")
         except ValidationError as exc:
             error=" ".join(exc.messages)
@@ -117,9 +139,9 @@ def reviews(request):
     shifts=period.restrict(MobileShift.objects.select_related("site","employee","timesheet").defer("photo"))
     status=request.GET.get("status","Pending")
     if status:
-        shifts=shifts.filter(status=status)
-    return render(request,"shiftreview.html",dict(key="shiftreview",rows=shifts.order_by("-pk"),period=period,
-        status=status,statuses=["Pending","Approved","Rejected"]))
+        shifts=[s for s in shifts.select_related("shiftsignal").order_by("-pk") if s.attendance_status==status]
+    return render(request,"shiftreview.html",dict(key="shiftreview",rows=shifts if status else shifts.order_by("-pk"),period=period,
+        status=status,statuses=["Pending","Present","Approved","Rejected"]))
 
 
 @permission_required("fleet.change_mobileshift",raise_exception=True)
@@ -133,6 +155,8 @@ def decide(request,pk):
     reason=request.POST.get("reason","").strip()
     if decision not in ("Approved","Rejected") or not 1<=len(reason)<=180:
         return HttpResponse("Choose a decision and enter a reason.",status=400)
+    if shift.monitoring and decision=="Approved":
+        return HttpResponse("Review this duty after checkout.",status=409)
     shift.status=decision
     shift.reviewer=request.user.username
     shift.reason=reason

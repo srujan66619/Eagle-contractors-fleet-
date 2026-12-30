@@ -3,7 +3,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 base=Path(tempfile.mkdtemp(prefix="eagle-release-"))
-archive=Path(os.getenv("EAGLE_BUNDLE",root/"downloads"/"Eagle-Suite-v20.zip")).resolve()
+archive=Path(os.getenv("EAGLE_BUNDLE",root/"downloads"/"Eagle-Suite-v21.zip")).resolve()
 os.environ.pop("EAGLE_HOME",None)
 print(base,flush=True)
 os.environ.update(HOME=str(base),EAGLE_NO_BROWSER='1')
@@ -159,4 +159,4 @@ for demo in [True,False]:
     finally:
         s.terminate(force=True)
 
-subprocess.run([py,"manage.py","checkbooks"],env=dict(os.environ,DATABASE_PATH=str(base/"EagleFleetPracticeV20"/"fleet.sqlite3")),check=True)
+subprocess.run([py,"manage.py","checkbooks"],env=dict(os.environ,DATABASE_PATH=str(base/"EagleFleetPracticeV21"/"fleet.sqlite3")),check=True)

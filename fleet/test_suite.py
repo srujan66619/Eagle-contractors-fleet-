@@ -460,6 +460,54 @@ class RulesTest(TestCase):
         self.client.force_login(worker)
         return MobileProfile.objects.create(user=worker,employee=person,site=site)
 
+    def test_driver_continuous_attendance(self):
+        from .models import MobileShift, ShiftPoint, ShiftSignal, EmployeePosition
+        from datetime import timedelta
+        from django.utils.timezone import now
+        profile=self.mobile_setup()
+        profile.employee.designation="Truck Driver"
+        profile.employee.save()
+        punch=dict(latitude=17,longitude=78,accuracy=5)
+        self.client.post("/mobileattendance/",punch)
+        shift=MobileShift.objects.get()
+        self.assertEqual(shift.attendance_status,"Pending")
+        url=f"/mobileattendance/{shift.pk}/track/"
+        stamp=int(now().timestamp()*1000)+1
+        sample=dict(punch,time=stamp)
+        def send(state="Sharing",points=None):
+            return self.client.post(url,dict(state=state,points=points or []),content_type="application/json").status_code
+        self.assertEqual(send(points=[dict(sample,time=stamp+60000)]),400)
+        self.assertEqual(send(points=[dict(sample,longitude=-181)]),400)
+        self.assertEqual(self.client.post(url.replace("track","position"),dict(punch,action="share")).status_code,403)
+        self.assertEqual(send(),204)
+        self.assertEqual(MobileShift.objects.get().attendance_status,"Pending")
+        for _ in range(2):
+            self.assertEqual(send(points=[sample]),204)
+        self.assertEqual(ShiftPoint.objects.count(),1)
+        self.assertEqual(MobileShift.objects.get().attendance_status,"Present")
+        self.assertEqual(send("GPS off"),204)
+        self.assertFalse(EmployeePosition.objects.exists())
+        self.assertEqual(MobileShift.objects.get().attendance_status,"Pending")
+        self.assertEqual(send(points=[sample]),204)
+        ShiftSignal.objects.update(updated=now()-timedelta(seconds=151))
+        self.assertEqual(MobileShift.objects.get().attendance_status,"Pending")
+        self.assertEqual(self.client.get("/locations/history/").status_code,403)
+        self.client.force_login(self.role("Employee Locations"))
+        self.assertEqual(send(points=[sample]),404)
+        self.assertEqual(self.client.get(f"/locations/history/?shift={shift.pk}").status_code,200)
+        self.client.force_login(self.role("Mobile HR"))
+        review=f"/shiftreview/{shift.pk}/"
+        self.assertEqual(self.client.post(review,dict(decision="Approved",reason="review")).status_code,409)
+        self.client.force_login(profile.user)
+        MobileShift.objects.update(arrived=now()-timedelta(minutes=10))
+        self.assertEqual(send(points=[sample]),204)
+        self.client.post("/mobileattendance/",dict(close=shift.pk,**punch))
+        shift.refresh_from_db()
+        self.assertTrue(shift.departed)
+        self.assertEqual(shift.status,"Pending")
+        self.assertIsNone(shift.timesheet_id)
+        self.assertEqual(send(points=[sample]),404)
+
     def test_employee_live_location_scope(self):
         from .models import MobileShift, EmployeePosition
         from datetime import timedelta

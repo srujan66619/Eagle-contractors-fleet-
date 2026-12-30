@@ -3,10 +3,13 @@
 <header><h1>Mobile attendance</h1>{% if perms.fleet.view_mobileshift %}<a href="/shiftreview/">Review requests →</a>{% endif %}</header>
 {% if error %}<p class="warn" role="alert">{{error}}</p>{% endif %}
 {% if profile %}
-<article class="editor">
+<article class="editor" id="duty" data-person="{{user.pk}}-{{profile.employee_id}}" data-required="{% if active and active.duty_gps or not active and profile.requires_gps %}1{% else %}0{% endif %}">
 {% include "identity_link.html" with person=profile.employee card_url="/myid/" %}<p>{{profile.site}} · {{profile.site.radius_metres}} m radius · {{profile.employee.shift}}</p>
-{% if active %}<p>Checked in {{active.arrived}} · {{active.status}}</p>
-{% include "share.html" %}
+{% if active %}<p>Checked in {{active.arrived}} · <strong id="dutyState">{{active.attendance_status}}</strong></p>
+{% if active.duty_gps %}
+<p id="dutyNote" role="status">Duty GPS required. Use Eagle Shift with precise location and notifications enabled. Attendance stays pending without current GPS and an accepted arrival.</p>
+<script defer src="/static/duty.js"></script>
+{% elif "EagleShift/" not in request.META.HTTP_USER_AGENT %}{% include "share.html" %}{% endif %}
 <p>Check location again to leave. Outside or uncertain GPS requires HR review.</p>
 <form method="post" id="arrival">{% csrf_token %}<input type="hidden" name="close" value="{{active.pk}}">
 {% include "camera.html" with checkout=True %}
@@ -15,11 +18,12 @@
 <input name="exception" required maxlength="140" placeholder="Reason for missing GPS" aria-label="Reason for missing GPS">
 <button>Request checkout review</button></form></details>
 {% else %}
+{% if profile.requires_gps %}<p class="warn">Driver duty requires continuous route sharing in Eagle Shift after check-in. Missing GPS leaves attendance pending. Route playback is available for seven days.</p>{% endif %}
 <p>GPS is checked at check-in and checkout. Distance, accuracy and any photo are saved. Outside or uncertain locations need approval. {% if profile.require_selfie %}A selfie is required.{% endif %}</p>
 <form method="post" id="arrival">{% csrf_token %}
 {% include "camera.html" %}
 {% endif %}
 {% else %}<article>To enable attendance, <a href="/mobileprofiles/new/">link an employee login to a site</a>.</article>{% endif %}
 <article><h2>My recent shifts</h2>
-{% for shift in history %}<div class="row"><div>{{shift.site}} · {{shift.date}}<br>{{shift.arrived|time:"H:i"}} → {{shift.departed|time:"H:i"|default:"On shift"}} · {{shift.distance}} m</div><div>{{shift.status}} {{shift.reason}}{% if shift.timesheet_id %} · {{shift.timesheet.hours}} h{% endif %}</div></div>{% empty %}No shifts yet.{% endfor %}
+{% for shift in history %}<div class="row"><div>{{shift.site}} · {{shift.date}}<br>{{shift.arrived|time:"H:i"}} → {{shift.departed|time:"H:i"|default:"On shift"}} · {{shift.distance}} m</div><div><span{% if active.pk == shift.pk %} id="recentState"{% endif %}>{{shift.attendance_status}}</span> {{shift.reason}}{% if shift.timesheet_id %} · {{shift.timesheet.hours}} h{% endif %}</div></div>{% empty %}No shifts yet.{% endfor %}
 </article>{% endblock %}

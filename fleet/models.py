@@ -794,6 +794,14 @@ class OrganizationEntry(m.Model):
 
 
 class MobileProfile(m.Model):
+    duty_gps = m.BooleanField("Require continuous duty GPS",default=False,
+        help_text="Always required for designations containing the word Driver. Enable here for other employees.")
+
+    @property
+    def requires_gps(self):
+        import re
+        return self.duty_gps or bool(re.search(r"\bdriver\b",self.employee.designation,re.I))
+
     employee = m.OneToOneField(Employee, on_delete=m.PROTECT)
     user = m.OneToOneField("auth.User", on_delete=m.PROTECT)
     site = m.ForeignKey(Site, on_delete=m.PROTECT)
@@ -813,6 +821,24 @@ class MobileProfile(m.Model):
 
 
 class MobileShift(m.Model):
+    duty_gps = m.BooleanField(default=False)
+    zone_ok = m.BooleanField(default=False)
+
+    @property
+    def monitoring(self):
+        return self.duty_gps and self.departed is None and self.status != "Rejected"
+
+    @property
+    def attendance_status(self):
+        if not self.monitoring:
+            return self.status
+        from django.utils.timezone import now
+        from datetime import timedelta
+        signal=getattr(self,"shiftsignal",None)
+        if self.zone_ok and signal and signal.state=="Sharing" and signal.updated>=now()-timedelta(seconds=150):
+            return "Present"
+        return "Pending"
+
     exit_distance = m.PositiveIntegerField(null=True)
     exit_accuracy = m.PositiveIntegerField(null=True)
     shift_name = m.CharField(max_length=100, blank=True)
@@ -917,3 +943,24 @@ class LeaveCredit(m.Model):
         credits = cls.objects.filter(employee=employee, policy_id=employee.leave_policy_id,
             date__year=year, status="Approved").aggregate(total=m.Sum("days"))["total"] or 0
         return employee.leave_policy.days_per_year + credits
+
+
+class ShiftSignal(m.Model):
+    shift = m.OneToOneField(MobileShift, on_delete=m.CASCADE)
+    state = m.CharField(max_length=20, choices=options("Sharing","GPS off","No fix","Stopped"))
+    updated = m.DateTimeField(auto_now=True)
+
+    class Meta:
+        default_permissions = ()
+
+
+class ShiftPoint(m.Model):
+    shift = m.ForeignKey(MobileShift, on_delete=m.CASCADE)
+    captured = m.DateTimeField(db_index=True)
+    latitude = m.DecimalField(max_digits=9, decimal_places=6)
+    longitude = m.DecimalField(max_digits=9, decimal_places=6)
+    accuracy = m.PositiveIntegerField()
+
+    class Meta:
+        default_permissions = ()
+        constraints = [m.UniqueConstraint(fields=["shift","captured"], name="shift_capture_once")]

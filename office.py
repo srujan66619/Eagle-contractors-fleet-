@@ -28,7 +28,7 @@ DEMO = sys.argv[1:] == ["demo"]
 if DEMO:
     if profile:
         raise SystemExit("Demo requires the owner package.")
-    DATA = Path.home() / "EagleFleetPracticeV20"
+    DATA = Path.home() / "EagleFleetPracticeV21"
     os.environ["FLEET_DEMO"] = "1"
     os.environ["FLEET_SELLER"] = "0"
 DB = DATA / "fleet.sqlite3"

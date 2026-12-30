@@ -1,0 +1,4 @@
+<resources><style name="Eagle" parent="android:style/Theme.Material.Light.NoActionBar">
+<item name="android:colorAccent">#087F78</item><item name="android:fontFamily">sans</item>
+<item name="android:statusBarColor">#102540</item><item name="android:navigationBarColor">#102540</item>
+<item name="android:windowLightStatusBar">false</item></style></resources>

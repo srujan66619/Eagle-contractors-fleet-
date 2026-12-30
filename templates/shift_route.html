@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<header><h1>Employee day routes</h1><a href="/locations/">Live locations →</a></header>
+<p>Opt-in Android samples from the last seven days. Times are IST. Straight lines connect consecutive samples within two minutes. Gaps indicate missing data.</p>
+<form class="search"><label>Date <input type="date" name="day" min="{{first|date:'Y-m-d'}}" max="{{today|date:'Y-m-d'}}" value="{{day|date:'Y-m-d'}}"></label><button name="load" value="1">Load shifts</button>
+<select name="shift" aria-label="Employee shift"><option value="">Select shift</option>{% for shift in shifts %}<option value="{{shift.pk}}" {% if selected.pk == shift.pk %}selected{% endif %}>{{shift.employee}} · {{shift.arrived}}</option>{% endfor %}</select><button>Show route</button></form>
+{% if points %}
+<article><h2>{{selected.employee}} · {{points|length}} samples</h2>
+<link rel="stylesheet" href="/static/leaflet/leaflet.css">
+<div id="routeMap" style="height:380px;z-index:0;background:#deedee"></div>
+<p><button id="play">Play route</button> <output id="stamp"></output></p>
+<input type="range" style="width:100%" id="seek" aria-label="Route position" min="0" value="0">
+<button id="tiles">Load street map</button> Optional tiles send the visible area and your IP to OpenStreetMap.
+{{points|json_script:"routePoints"}}
+<script src="/static/leaflet/leaflet.js"></script><script src="/static/dayroute.js"></script></article>
+{% elif not shifts %}<article>No shared positions for this day.</article>{% endif %}
+{% endblock %}

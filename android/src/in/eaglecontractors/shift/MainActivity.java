@@ -1,0 +1,230 @@
+package in.eaglecontractors.shift;
+
+import android.Manifest;
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.*;
+import android.view.*;
+import android.webkit.*;
+import android.widget.*;
+import java.net.URI;
+import java.util.*;
+
+public class MainActivity extends Activity {
+    private static final String ATTENDANCE="/mobileattendance/";
+    private String csrf,origin, shift="", key="";
+    private WebView web;
+    private Button sharing;
+    private TextView status;
+    private Runnable permissionResult;
+    private final Handler ui=new Handler(Looper.getMainLooper());
+    private final Runnable refresh=new Runnable(){
+        public void run(){update();ui.postDelayed(this,1500);}
+    };
+
+    private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    private LinearLayout layout(){
+        LinearLayout root=new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(0xff102540);
+        root.setOnApplyWindowInsetsListener((v,i)->{
+            v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
+                         i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
+            return i;
+        });
+        setContentView(root);
+        return root;
+    }
+    private TextView text(String s,int size){
+        TextView t=new TextView(this);t.setText(s);t.setTextSize(size);
+        t.setTextColor(Color.WHITE);t.setPadding(dp(14),dp(10),dp(14),dp(10));return t;
+    }
+    private Button button(String s, View.OnClickListener click){
+        Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(Color.WHITE);
+        b.setBackgroundColor(0xff087f78);b.setOnClickListener(click);return b;
+    }
+    public void onCreate(Bundle state){
+        super.onCreate(state);
+        origin=getPreferences(0).getString("server","");
+        if(origin.isEmpty())setup();else open();
+    }
+    private void setup(){
+        LinearLayout root=layout();
+        root.setGravity(Gravity.CENTER_VERTICAL);
+        root.addView(text("EAGLE  /  SHIFT",14));
+        root.addView(text("Connect your office",28));
+        root.addView(text("Enter your company’s Eagle V21 HTTPS address. Confirm the hostname with your administrator before signing in.",16));
+        EditText field=new EditText(this);field.setTextColor(Color.WHITE);field.setSingleLine();
+        field.setText(origin.isEmpty()?"https://fleet.eaglecontractors.in":origin);
+        root.addView(field);
+        root.addView(button("Connect",v->{
+            try{
+                URI uri=new URI(field.getText().toString().trim());
+                if(!"https".equals(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null||
+                    uri.getQuery()!=null||uri.getFragment()!=null||!uri.getPath().matches("/?")||
+                    (uri.getPort()!=-1&&uri.getPort()!=443))throw new IllegalArgumentException();
+                origin="https://"+uri.getHost().toLowerCase(Locale.ROOT);
+                getPreferences(0).edit().putString("server",origin).apply();open();
+            }catch(Exception e){field.setError("Enter an HTTPS hostname without a path.");}
+        }));
+    }
+    private boolean trusted(String url){
+        return url!=null&&(url.equals(origin)||url.startsWith(origin+"/"));
+    }
+    private boolean attendance(){return web!=null&&trusted(web.getUrl())&&ATTENDANCE.equals(Uri.parse(web.getUrl()).getPath());}
+    private boolean allowed(String p){return checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED;}
+    private void ask(String[] permissions,Runnable done){
+        if(permissionResult!=null){toast("Finish the current permission request first.");return;}
+        permissionResult=done;requestPermissions(permissions,10);
+    }
+    public void onRequestPermissionsResult(int code,String[] p,int[] results){
+        super.onRequestPermissionsResult(code,p,results);
+        Runnable done=permissionResult;permissionResult=null;if(done!=null)done.run();
+    }
+    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+    private void open(){
+        LinearLayout root=layout();
+        LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);
+        status=text("",13);
+        status.setOnClickListener(v->startActivity(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)));
+        bar.addView(status,new LinearLayout.LayoutParams(0,-2,1));
+        sharing=button("Shift GPS",v->toggle());bar.addView(sharing);
+        bar.addView(button("⋮",v->menu(v)));root.addView(bar);
+        web=new WebView(this);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
+        WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setGeolocationEnabled(true);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setUserAgentString(s.getUserAgentString()+" EagleShift/1");
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
+        web.setWebViewClient(new WebViewClient(){
+            public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest r){
+                return !trusted(r.getUrl().toString());
+            }
+            public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){
+                shift="";key="";auto=false;
+                if(url.startsWith(origin+"/login/")||url.startsWith(origin+"/logout/"))stopTracking();
+            }
+            public void onReceivedError(WebView view,WebResourceRequest r,WebResourceError e){
+                if(r.isForMainFrame())toast("Office unavailable. Check connection or choose Server in the menu.");
+            }
+            public void onPageFinished(WebView view,String url){
+                if(!attendance()||!url.equals(view.getUrl()))return;
+                view.evaluateJavascript("(()=>{const d=document.querySelector('#duty'),e=document.querySelector('#arrival input[name=close]');return d?[d.dataset.person,d.dataset.required,e?e.value:0,document.querySelector('#arrival input[name=csrfmiddlewaretoken]').value].join(':'):''})()",value->{
+                    if(!attendance()||web!=view)return;
+                    String info=value.replace("\"","");
+                    if(!info.matches("[0-9]+-[0-9]+:[01]:[0-9]+:[a-zA-Z0-9]+")){stopTracking();return;}
+                    String[] fields=info.split(":");
+                    csrf=fields[3];shift=fields[2];required=fields[1].equals("1");
+                    key=origin+":"+fields[0];
+                    if(ShiftService.running&&!shift.equals(ShiftService.current))stopTracking();
+                    auto=required&&!shift.equals("0")&&!ShiftService.running;
+                    attempt();
+                    update();
+                });
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient(){
+            public void onGeolocationPermissionsShowPrompt(String host,GeolocationPermissions.Callback cb){
+                if(!trusted(host)){cb.invoke(host,false,false);return;}
+                if(!getSystemService(android.location.LocationManager.class).isProviderEnabled("gps")){
+                    toast("Turn on location from the menu, then retry the geotag.");
+                }
+                Runnable done=()->cb.invoke(host,allowed(Manifest.permission.ACCESS_FINE_LOCATION),false);
+                if(allowed(Manifest.permission.ACCESS_FINE_LOCATION))done.run();
+                else ask(locationPermissions(),done);
+            }
+            public void onPermissionRequest(PermissionRequest req){
+                if(!trusted(req.getOrigin().toString())||!Arrays.asList(req.getResources()).contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)){
+                    req.deny();return;
+                }
+                Runnable done=()->{
+                    if(allowed(Manifest.permission.CAMERA)&&trusted(web.getUrl()))req.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                    else req.deny();
+                };
+                if(allowed(Manifest.permission.CAMERA))done.run();else ask(new String[]{Manifest.permission.CAMERA},done);
+            }
+        });
+        web.loadUrl(origin+ATTENDANCE);
+    }
+    private String[] locationPermissions(){return new String[]{Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION};}
+    private void menu(View view){
+        PopupMenu popup=new PopupMenu(this,view);
+        for(String label:new String[]{"Attendance","My ID","Refresh","Location settings","App permissions","Server"})popup.getMenu().add(label);
+        popup.setOnMenuItemClickListener(item->{
+            switch(item.getTitle().toString()){
+                case "Attendance":web.loadUrl(origin+ATTENDANCE);break;
+                case "My ID":web.loadUrl(origin+"/myid/");break;
+                case "Refresh":web.reload();break;
+                case "Location settings":startActivity(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS));break;
+                case "App permissions":startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));break;
+                default:
+                    if(ShiftService.running){toast("Stop sharing before changing servers.");break;}
+                    key="";web.stopLoading();web.destroy();web=null;sharing=null;
+                    CookieManager.getInstance().removeAllCookies(null);setup();
+            }
+            return true;
+        });popup.show();
+    }
+    private boolean required,auto;
+    private SharedPreferences prefs(){return getSharedPreferences("duty",0);}
+    private void attempt(){
+        if(!auto||!hasWindowFocus()||!attendance()||permissionResult!=null)return;
+        auto=false;
+        if(!prefs().contains(key))toggle();
+        else if(prefs().getBoolean(key,false))authorize();
+    }
+    private void toggle(){
+        if(ShiftService.running){ShiftService.disable(this);stopTracking();return;}
+        if(!attendance()||shift.isEmpty()){web.loadUrl(origin+ATTENDANCE);return;}
+        if(shift.equals("0")&&!required){toast("Check in first.");return;}
+        if(shift.equals("0")&&prefs().getBoolean(key,false)){
+            prefs().edit().putBoolean(key,false).apply();update();return;
+        }
+        String selected=key;
+        new AlertDialog.Builder(this).setTitle(required?"Share GPS automatically on duty?":"Share this shift’s route?")
+            .setMessage(origin+" will receive precise locations about every 30 seconds while checked in, including with the screen locked. "+(required?"Applies to this and future shifts for your account. Missing GPS leaves attendance pending. ":"")+"Authorized staff can replay seven days. Backups may retain points longer. Offline points wait in memory. Stop sharing also disables automatic sharing.")
+            .setNegativeButton("Not now",(d,w)->prefs().edit().putBoolean(selected,false).apply())
+            .setPositiveButton("Allow",(d,w)->{
+                if(!selected.equals(key))return;
+                if(required)prefs().edit().putBoolean(key,true).apply();
+                authorize();
+            }).show();
+    }
+    private void authorize(){
+        String selected=key,id=shift;
+        ArrayList<String> perms=new ArrayList<>();
+        if(!allowed(Manifest.permission.ACCESS_FINE_LOCATION))perms.addAll(Arrays.asList(locationPermissions()));
+        if(Build.VERSION.SDK_INT>=33&&!allowed(Manifest.permission.POST_NOTIFICATIONS))perms.add(Manifest.permission.POST_NOTIFICATIONS);
+        Runnable start=()->{
+            if(!attendance()||!selected.equals(key)||!id.equals(shift)||shift.equals("0"))return;
+            if(!allowed(Manifest.permission.ACCESS_FINE_LOCATION)||!getSystemService(NotificationManager.class).areNotificationsEnabled()){
+                toast("Turn on precise location and notifications in App settings, then tap Shift GPS.");return;
+            }
+            try{startForegroundService(new Intent(this,ShiftService.class).putExtra("origin",origin)
+                .putExtra("shift",shift).putExtra("account",key).putExtra("csrf",csrf));}
+            catch(RuntimeException e){toast("Unable to start. Keep the app open and check permissions.");}
+        };
+        if(perms.isEmpty())start.run();else ask(perms.toArray(new String[0]),start);
+    }
+    private void stopTracking(){
+        auto=false;stopService(new Intent(this,ShiftService.class));update();
+    }
+    private void update(){
+        if(sharing==null)return;
+        boolean armed=shift.equals("0")&&required&&prefs().getBoolean(key,false);
+        status.setText(ShiftService.running?ShiftService.message:armed?"GPS starts at check-in":
+            required&&!shift.isEmpty()&&!shift.equals("0")?"Pending · enable GPS":"Eagle Shift  ·  GPS off");
+        sharing.setText(ShiftService.running?"Stop sharing":armed?"Disable auto":"Shift GPS");
+    }
+    public void onWindowFocusChanged(boolean focused){
+        super.onWindowFocusChanged(focused);
+        if(focused)attempt();
+    }
+    protected void onResume(){super.onResume();ui.post(refresh);}
+    protected void onPause(){ui.removeCallbacks(refresh);super.onPause();}
+    protected void onDestroy(){if(web!=null)web.destroy();super.onDestroy();}
+    public void onBackPressed(){if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
+}

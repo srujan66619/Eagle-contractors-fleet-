@@ -1,8 +1,21 @@
-# Eagle Contractors Fleet · Business Suite V20
+# Eagle Contractors Fleet · Business Suite V21
 
 Manage trips, staff, stock and payments in one workspace. Owners can review daily and monthly profit estimates while dispatchers, HR staff and accountants work with separate logins.
 
-**[Download the Windows demo and office ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Suite-v20.zip)** · [Roman Telugu setup guide](START-HERE.txt) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Web-v20.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
+**[Download the Windows demo and office ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Suite-v21.zip)** · [Roman Telugu setup guide](START-HERE.txt) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Web-v21.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
+
+## V21 · Android driver attendance
+
+[Download Eagle Shift for Android 8+ (pilot APK)](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Shift-v21.apk)
+
+1. Deploy the V21 server with HTTPS. The suggested hostname is a placeholder. The Windows demo runs locally and cannot serve the Android app. Back up before migration. Existing open shifts retain their prior policy.
+2. In HRM link an employee login to a site under Mobile assignments. A designation containing the word Driver requires GPS. For other employees enable **Require continuous duty GPS** as needed. Grant **Eagle Employee Locations** only to authorized route viewers and **Eagle Mobile HR** to reviewers.
+3. Connect to your verified office hostname. Sign in, check location and check in. Accept automatic on-duty sharing once per account and office, allow precise location while using the app and enable notifications. The visible foreground service requests GPS roughly every 30 seconds including on a locked screen. Stop sharing revokes automatic sharing. Tap Shift GPS to opt in again. Checkout stops collection.
+4. Check **Attendance approvals** and **Employee live locations**. An in-zone driver becomes Present with fresh GPS. GPS off or Stop changes status to Pending on sync. No updates for 150 seconds also means Pending. Views may need a refresh. The app reminds drivers every five minutes while GPS is off or unavailable if the service and notifications are running. Android controls device settings. With permissions denied use the app menu. Without an initial geotag no shift is created.
+5. After GPS returns, Present can resume. At checkout, gaps over 150 seconds between samples, missing current GPS or uncertain site checks require HR review before hours post. A network outage can be reconciled by uploaded samples. Up to 2,880 points wait in RAM and are lost on stop or process death. Allow sync before checkout. Session expiry (eight hours by default), force stop or reboot can interrupt sharing. Reopen attendance and sign in again. The server accepts updates for up to 24 hours from check-in.
+6. Route playback covers seven days. Older samples are pruned on first upload for a shift. Schedule daily `python manage.py prune_routes` even when nobody checks in. Backups and separate attendance records can retain data longer. Agree employee notice, retention, access and dispute procedures before use. GPS reports are device supplied and can be spoofed.
+
+Before rollout test geotags, disabling GPS, notification actions, a locked screen, a network outage, logout and checkout on each phone model. This APK uses a pilot signing key. For distribution build with a private owner-controlled keystore (alias eagle), JDK 17+, zip, Android SDK platform 35 and Build Tools 35.0.0. Export ANDROID_HOME, KEYSTORE and KS_PASS privately and run `bash android/build.sh`. Changing signing keys requires uninstalling the pilot first.
 
 ## V20 leave credits and monthly hours
 
@@ -26,8 +39,8 @@ Link each employee to a separate account and site under **Mobile assignments**. 
 Assign **Eagle Geofences** to site administrators and **Eagle Mobile HR** to attendance reviewers. Set the site centre, radius, address and code under HRM → Geofences & sites. Link each employee to a separate login and site under Mobile assignments.
 
 - Mobile attendance asks for a fresh location for both punches. A selfie can be required at arrival. An uncertain or outside punch, or a checkout with a missing GPS reason, needs separate review. HRM → Punch details filters mobile shifts by employee, date and status with CSV export.
-- **Eagle Employee Locations** is a separate permission group. Employees can choose Start sharing during an open shift. The page requests a fresh position every 30 seconds while visible. Stop sharing, checkout or rejection removes the latest point. If disconnected, the last point can display for up to 30 minutes and remain stored until cleanup by stop, checkout or rejection. Backups may retain it. Agree retention and consent before rollout.
-- The map uses bundled Leaflet 1.9.4. Optional street tiles send visible map area and IP to OpenStreetMap. Review tile usage terms for business deployments. Without tiles coordinates and circles work offline from the local server. Phone GPS requires HTTPS. Browser data cannot prove physical presence. This does not provide background tracking.
+- **Eagle Employee Locations** is a separate permission group. Employees without required GPS can choose Start sharing during an open shift. The page requests a fresh position every 30 seconds while visible. Stop sharing, checkout or rejection removes the latest point. If disconnected, the last point can display for up to 30 minutes and remain stored until cleanup by stop, checkout or rejection. Backups may retain it. Agree retention and consent before rollout.
+- The map uses bundled Leaflet 1.9.4. Optional street tiles send visible map area and IP to OpenStreetMap. Review tile usage terms for business deployments. Without tiles coordinates and circles work offline from the local server. Phone GPS requires HTTPS. Browser data cannot prove physical presence. Browser sharing is foreground only.
 
 ## V17 server and accounting checks
 
@@ -88,14 +101,14 @@ Browser reminders require permission and HTTPS or localhost. They check every mi
 ## Try the Windows demo
 
 1. Install [Python 3.12 for Windows](https://www.python.org/downloads/windows/) and select **Add Python to PATH**.
-2. Download **Eagle-Suite-v20.zip** above. If the download does not start, [open the file on GitHub](downloads/Eagle-Suite-v20.zip) and click **Download raw file**.
+2. Download **Eagle-Suite-v21.zip** above. If the download does not start, [open the file on GitHub](downloads/Eagle-Suite-v21.zip) and click **Download raw file**.
 3. Right-click the ZIP, choose **Extract All**, then double-click **Try-Demo.cmd** in the extracted folder.
 4. Create a practice username and password. The password stays hidden while you type. Keep the command window open.
 5. Open [the demo on this computer](http://127.0.0.1:8776/) if the browser does not start automatically. Look for **PRACTICE ONLY**.
 
 **First test** — Open **Owner report** on the day you first start the demo. The sample trip earns ₹10,000. Fuel costs ₹2,500 and rent costs ₹1,000. The sample rental income and parts issue offset each other. Estimated net starts at **₹6,500**. Approve the pending ₹500 toll in **Approvals**, then refresh the report. The estimate should fall to **₹6,000**.
 
-> If you used GitHub’s **Code → Download ZIP**, extract that archive first. Inside `downloads`, extract `Eagle-Suite-v20.zip` to get the bundled Windows dependencies.
+> If you used GitHub’s **Code → Download ZIP**, extract that archive first. Inside `downloads`, extract `Eagle-Suite-v21.zip` to get the bundled Windows dependencies.
 
 ## Explore the four modules
 
@@ -132,7 +145,7 @@ Office and web installations do **not** sync. Choose one for live records. Befor
 
 ## Deployment and administration
 
-V20 is a pilot build. Shared access requires a server, DNS and HTTPS. The [deployment guide](LAUNCH.md) covers Docker Compose, Caddy, daily snapshots, restore checks and staff roles. Validate the deployment and backup recovery before entering live data.
+V21 is a pilot build. Shared access requires a server, DNS and HTTPS. The [deployment guide](LAUNCH.md) covers Docker Compose, Caddy, daily snapshots, restore checks and staff roles. Validate the deployment and backup recovery before entering live data.
 
 For a separate client installation, review the [seller guide](SELLER.txt) and [client instructions](CLIENT.txt). Keep the seller package, credentials, database files and backups private.
 

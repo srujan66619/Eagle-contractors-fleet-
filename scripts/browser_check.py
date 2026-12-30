@@ -104,7 +104,18 @@ class UI(StaticLiveServerTestCase):
             page.click("#snap")
             page.get_by_text("Capture",exact=True).click()
             page.click("#submitArrival")
-            page.wait_for_selector('#shareStart')
+            page.wait_for_selector('#dutyState')
+            for signal,expected in [('Sharing','Present'),('GPS off','Pending'),('Sharing','Present')]:
+                assert page.evaluate("""async state=>{
+                    const id=document.querySelector('#arrival input[name=close]').value;
+                    const csrf=document.querySelector('#arrival input[name=csrfmiddlewaretoken]').value;
+                    const points=state==='Sharing'?[{time:Date.now(),latitude:17,longitude:78,accuracy:5}]:[];
+                    return (await fetch('/mobileattendance/'+id+'/track/',{method:'POST',
+                        headers:{'X-CSRFToken':csrf,'Content-Type':'application/json'},
+                        body:JSON.stringify({state,points})})).status;
+                }""",signal)==204
+                page.reload()
+                assert page.inner_text('#dutyState')==expected
             page.click('#locate')
             page.get_by_text("Check out",exact=True).click()
             page.wait_for_selector("main >> text=0.00 h")

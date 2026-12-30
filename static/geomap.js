@@ -53,9 +53,10 @@
    try{
      const response=await fetch('/locations/?minutes='+el('minutes').value,{cache:'no-store',signal:AbortSignal.timeout(15000)});
      if(!response.ok)throw Error();
-     const {people,sites}=await response.json();
+     const {people,sites,alerts}=await response.json();
      if(seq!==ticket)return;
      layer.clearLayers();el('points').replaceChildren();
+     el("signals").replaceChildren(...alerts.map(a=>{const row=document.createElement("p");if(a.state!=="Sharing")row.className="warn";row.textContent=a.name+" · "+a.state+" · "+a.time+" IST";return row}));
      const all=el('zones').checked?people.concat(sites):people;
      for(const p of all){
        point(p,p.time?'#102540':'#087f78');
@@ -70,6 +71,7 @@
    }catch{
      if(ticket!==seq)return;
      layer.clearLayers();el('points').replaceChildren();
+     el('signals').replaceChildren();
      el('geoState').textContent='Could not refresh. Check your connection and login.';
    }
  }

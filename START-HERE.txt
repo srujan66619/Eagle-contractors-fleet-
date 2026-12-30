@@ -3,7 +3,7 @@ EAGLE FLEET | START HERE
 1. Windows 10/11 laptop lo Python 3.12 install cheyyi.
    https://www.python.org/downloads/windows/
    Installer lo Add Python to PATH select cheyyi.
-2. Eagle-Suite-v20.zip meeda right click > Extract All. Extract chesina folder open cheyyi.
+2. Eagle-Suite-v21.zip meeda right click > Extract All. Extract chesina folder open cheyyi.
    ZIP lopala nunchi launch cheyyaku. client-base.zip ni extract cheyyalsina avasaram ledu.
 3. Try-Demo.cmd double click cheyyi. Username, email (optional), strong password create
    cheyyi. Password type chesthe characters kanapadavu. Repeat cheyyi.
@@ -140,8 +140,8 @@ V19 virtual employee ID
 - Print / Save PDF tho copy save chesukovachu. PDF paatha data tho untundi. Latest details kosam app lo card open cheyyi.
 - Upgrade mundu V18 office close chesi Backup-Eagle.cmd run cheyyi. V19 fresh folder lo extract cheyyi.
 
-V20 final check and upgrade
-- V19 close chesi Backup-Eagle.cmd run cheyyi. Backup file verify chesaka V20 ZIP ni
+V21 final check and upgrade
+- V20 close chesi Backup-Eagle.cmd run cheyyi. Backup file verify chesaka V21 ZIP ni
   kottha folder lo Extract All cheyyi. Ade Windows user tho Start-Eagle.cmd open cheyyi.
   Try-Demo.cmd separate practice data kosam. Mee office entries demo lo kanipinchavu.
 - HRM > Leave policies lo policy create chesi employee profile lo assign cheyyi.
