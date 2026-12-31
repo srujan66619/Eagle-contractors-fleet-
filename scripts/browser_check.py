@@ -224,6 +224,11 @@ class UI(StaticLiveServerTestCase):
             assert page.locator("#submitArrival").is_disabled()
             page.click("#snap")
             page.get_by_text("Capture",exact=True).click()
+            page.click("#snap")
+            page.wait_for_selector('#snap:text("Capture")')
+            assert page.locator("#submitArrival").is_disabled()
+            page.get_by_text("Cancel camera",exact=True).click()
+            assert page.locator("#submitArrival").is_enabled()
             page.click("#discard")
             assert page.locator("#submitArrival").is_disabled()
             page.click("#snap")
@@ -266,6 +271,95 @@ class UI(StaticLiveServerTestCase):
                     assert 'ledger' in page.url
             assert not errors,errors
             browser.close()
+    def test_loading_motion_and_review(self):
+        """Record render timings, check motion preferences and delay a real navigation."""
+        from fleet.demo import seed
+        import io, statistics, tempfile
+        from PIL import Image
+        from django.utils.timezone import now
+        seed()
+        user=User.objects.create_superuser("motion_owner")
+        employee=Employee.objects.get(code="E001")
+        profile=MobileProfile.objects.create(employee=employee,user=user,site=Site.objects.first())
+        EmployeePortrait.objects.create(employee=employee,image=Path('static/fleet-192.png').read_bytes())
+        buf=io.BytesIO()
+        Image.new("RGB",(240,180),"teal").save(buf,format="JPEG")
+        MobileShift.objects.create(profile=profile,employee=employee,user=user,site=profile.site,
+            status="Pending",distance=105,radius=100,accuracy=6,arrived=now(),photo=buf.getvalue())
+        self.client.force_login(user)
+        base=self.live_server_url
+        with sync_playwright() as p:
+            browser=p.chromium.launch(executable_path="/usr/bin/chromium")
+            # The worker proxies navigations. This probe must be able to hold
+            # the HRM response for inspection before committing the next page.
+            page=browser.new_page(reduced_motion="no-preference",service_workers="block")
+            page.set_default_timeout(6000)
+            page.context.add_cookies([dict(name=k,value=v.value,url=base) for k,v in self.client.cookies.items()])
+            errors=[]
+            page.on('pageerror',lambda e:errors.append(str(e)))
+            page.add_init_script("""window.motion={times:[],names:[],shift:0}
+                document.addEventListener('animationstart',e=>motion.names.push(e.animationName))
+                new PerformanceObserver(list=>{
+                    for(const e of list.getEntries())if(!e.hadRecentInput)motion.shift+=e.value
+                }).observe({type:'layout-shift',buffered:true})
+                addEventListener('DOMContentLoaded',()=>requestAnimationFrame(function sample(t){
+                    motion.times.push(t)
+                    if(motion.times.length<160)requestAnimationFrame(sample)
+                }))""")
+            for width in (390,1366):
+                page.set_viewport_size(dict(width=width,height=850))
+                page.goto(base+"/?overview=1")
+                page.wait_for_function("motion.times.length>=40 && motion.names.includes('draw')")
+                m=page.evaluate("""()=>({...motion,paint:performance.getEntriesByName('first-contentful-paint')[0].startTime})""")
+                gaps=[b-a for a,b in zip(m["times"],m["times"][1:])]
+                print(f"Overview {width}px, first content {m['paint']:.0f} ms, median frame interval {statistics.median(gaps):.1f} ms, intervals >50ms {sum(d>50 for d in gaps)}/{len(gaps)}, layout shift {m['shift']:.4f}",flush=True)
+                assert "enter" in m["names"]
+                if width==390:
+                    page.click("#toggleMenu")
+                    page.wait_for_function("motion.names.includes('open-menu')")
+                    page.keyboard.press("Escape")
+                    page.wait_for_selector("#scrim",state="hidden")
+                page.click("#appearanceButton")
+                page.wait_for_selector("#appearance[open]")
+                page.keyboard.press("Escape")
+                page.goto(base+"/shiftreview/")
+                page.wait_for_function("""()=>{let imgs=[...document.querySelectorAll('.photo-pair img')];
+                    return imgs.length===2 && imgs.every(i=>i.naturalWidth>0)}""")
+                rects=page.locator(".photo-pair img").evaluate_all("imgs=>imgs.map(i=>i.getBoundingClientRect().toJSON())")
+                assert abs(rects[0]['top']-rects[1]['top'])<1 and rects[0]['right']<rects[1]['left']
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                page.screenshot(path=f"{os.getenv('EAGLE_SCREENSHOTS',tempfile.gettempdir())}/review24-{width}.png",animations="disabled")
+            page.route("**/shiftreview/*/photo/",lambda r:r.abort())
+            page.reload()
+            page.wait_for_selector(".photo-pair div:text('Photo unavailable')")
+            page.goto(base+"/?overview=1")
+            def slow(route):
+                import time
+                time.sleep(0.65)
+                route.continue_()
+            page.route("**/hrm/",slow)
+            for mode,effect in (("no-preference","page-wait"),("reduce","none")):
+                page.emulate_media(reduced_motion=mode)
+                page.goto(base+"/?overview=1")
+                page.evaluate("""()=>{
+                    sessionStorage.removeItem('loadingState')
+                    const bar=document.querySelector('#pageLoad')
+                    new MutationObserver(()=>{
+                        if(!bar.hidden)sessionStorage.setItem('loadingState',
+                            getComputedStyle(bar,'::before').animationName)
+                    }).observe(bar,{attributes:true,attributeFilter:['hidden']})
+                }""")
+                page.click(".launch a.hrm")
+                page.wait_for_url("**/hrm/")
+                assert page.evaluate("sessionStorage.getItem('loadingState')")==effect
+                assert page.locator("#pageLoad").is_hidden()
+                if mode=="reduce":
+                    page.click("#appearanceButton")
+                    page.wait_for_timeout(220)
+                    assert not page.evaluate('motion.names')
+            assert not errors,errors
+            browser.close()
+
     def test_staff(self):
         from django.contrib.auth.models import Group
         from fleet.demo import seed

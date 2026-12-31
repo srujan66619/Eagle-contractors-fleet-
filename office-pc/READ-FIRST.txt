@@ -1,4 +1,4 @@
-Eagle V23 | Windows 11 office PC | Fresh setup
+Eagle V24 | Windows 11 office PC | Fresh setup
 
 1. Windows Updates complete cheyyi. Python 3.12 (64 bit) launcher tho install cheyyi.
    https://www.python.org/downloads/windows/
@@ -34,7 +34,7 @@ Eagle V23 | Windows 11 office PC | Fresh setup
    Public HTTPS check failed ante steps 4-6 lo DNS, certificate, tunnel status choodu.
    HTTPS OK vachaka phone Wi-Fi off chesi https://fleet.eaglecontractors.in/login/ open cheyyi.
    Admin tho login ayyi staff ki separate least-privilege logins create cheyyi.
-   Android V23 app lo https://fleet.eaglecontractors.in enter cheyyi.
+   Android V24 app lo https://fleet.eaglecontractors.in enter cheyyi.
    HRM > Geofences & sites, Employees, Mobile assignments configure cheyyi.
    Test staff login tho attendance, GPS off, recovery, checkout and owner report verify cheyyi.
 8. Windows Settings > System > Power lo plugged-in sleep Never pettu. Screen lock ok.
@@ -45,3 +45,17 @@ Eagle V23 | Windows 11 office PC | Fresh setup
    snapshots and server.key private copy pettu. Restore test chesi real records start cheyyi.
    4 GB PC meeda first small pilot run cheyyi. Memory usage, disk and GPS load check cheyyi.
    Stop: Ctrl+C. Public access disable cheyyadaniki Cloudflare published route remove cheyyi.
+
+V24 - HR photo review
+1. HRM > Employees > Virtual ID lo correct employee photo upload chesi Save photo nokku.
+2. HRM > Mobile assignments lo employee login, site link cheyyi. Selfie tappanisari ayithe
+   Require selfie tick cheyyi. Ee setting automatic face matching cheyyadu.
+3. Employee check-in appudu Check location > Take selfie > Capture > Check in.
+4. Eagle Mobile HR login lo HRM > Attendance approvals open cheyyi. Pending lo kanipinchakapothe
+   View all shifts nokku. ID photo, check-in selfie pakkapakkana compare cheyyi.
+   ID photo marchina date shift tarvatha unte warning vasthundi.
+5. Approval avasaram unna shifts ki reason raasi Approve leda Reject cheyyi.
+   GPS duty shift ki checkout tarvatha approve cheyyali. Mee shift meeru approve cheyyaleru.
+   Photo chudadam valla attendance status automatic ga maaradu.
+6. V24 update tho Eagle Mobile HR group ki Review mobile attendance selfies permission
+   vasthundi. Authorized staff ki maatrame aa role ivvu. Private photos backups lo kuda untayi.

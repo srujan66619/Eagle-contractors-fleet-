@@ -668,6 +668,69 @@ class RulesTest(TestCase):
         leave=dict(employee=profile.employee.pk,date=localdate(),until=localdate(),status="Approved",reason="Test")
         self.assertContains(self.client.post("/leaves/new/",leave),"conflicts with attendance")
 
+    @staticmethod
+    def camera_photo():
+        import base64
+        from io import BytesIO
+        from PIL import Image
+        buf=BytesIO()
+        Image.new("RGB",(240,180),"teal").save(buf,format="JPEG",comment=b"private-camera-metadata")
+        return base64.b64encode(buf.getvalue()).decode()
+
+    def test_manual_photo_review_permissions_and_pairing(self):
+        from .models import EmployeePortrait, MobileShift, Employee
+        from django.contrib.auth.models import Permission
+        from django.utils import timezone
+        from datetime import timedelta
+        from pathlib import Path
+        profile=self.mobile_setup()
+        # Use an outside punch to exercise the pending review flow.
+        self.assertEqual(self.client.post("/mobileattendance/",dict(latitude=18,longitude=78,accuracy=4,
+                         photo=self.camera_photo())).status_code,302)
+        shift=MobileShift.objects.get()
+        url=f"/shiftreview/{shift.pk}/photo/"
+        portrait=f"/employees/{shift.employee_id}/id/photo/"
+        self.assertEqual(self.client.get(url).status_code,403)
+        self.assertEqual(self.client.get(portrait).status_code,403)
+        reviewer=self.role("Mobile HR")
+        self.client.force_login(reviewer)
+        self.assertFalse(reviewer.has_perm("fleet.view_photo"))
+        self.assertContains(self.client.get("/shiftreview/"),"No ID photo")
+        current=EmployeePortrait.objects.create(employee=profile.employee,
+            image=(Path(__file__).resolve().parents[1]/"static/fleet-192.png").read_bytes())
+        EmployeePortrait.objects.filter(pk=current.pk).update(updated=timezone.now()+timedelta(seconds=2))
+        other=Employee.objects.exclude(pk=shift.employee_id).first()
+        Employee.objects.filter(pk=other.pk).update(name=profile.employee.name)
+        page=self.client.get("/shiftreview/")
+        self.assertContains(page,'src="'+portrait+'"')
+        self.assertNotContains(page,f'src="/employees/{other.pk}/id/photo/"')
+        self.assertContains(page,'src="'+url+'"')
+        self.assertContains(page,"ID photo updated after this check-in")
+        self.assertContains(page,"manual review")
+        self.assertEqual(self.client.get(portrait).content,current.image)
+        response=self.client.get(url)
+        self.assertEqual(response["Content-Type"],"image/jpeg")
+        self.assertIn("no-store",response["Cache-Control"])
+        self.assertNotIn(b"private-camera-metadata",response.content)
+        shift.refresh_from_db()
+        self.assertEqual(shift.status,"Pending")
+        restricted=User.objects.create_user("limited")
+        restricted.user_permissions.add(*Permission.objects.filter(content_type__app_label="fleet",
+                                        codename__in=["view_mobileshift","view_employee"]))
+        self.client.force_login(restricted)
+        self.assertNotContains(self.client.get("/shiftreview/"),'class="photo-pair"')
+        self.assertEqual(self.client.get(url).status_code,403)
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code,403)
+
+    def test_photo_review_without_selfie(self):
+        self.mobile_setup()
+        self.client.post("/mobileattendance/",dict(latitude=17,longitude=78,accuracy=4))
+        self.client.force_login(self.role("Mobile HR"))
+        page=self.client.get("/shiftreview/?status=Approved")
+        self.assertContains(page,"No selfie taken")
+        self.assertNotContains(page,'/photo/"')
+
     def test_selfie_and_geofence(self):
         import base64
         from .models import MobileShift
@@ -677,6 +740,9 @@ class RulesTest(TestCase):
         data=dict(latitude=17,longitude=78,accuracy=4)
         self.assertContains(self.client.post("/mobileattendance/",data),"Take a selfie")
         data["photo"]=base64.b64encode(b"\xff\xd8\xffTest\xff\xd9").decode()
+        self.assertContains(self.client.post("/mobileattendance/",data),"Refresh location")
+        self.assertFalse(MobileShift.objects.exists())
+        data["photo"]=self.camera_photo()
         self.assertEqual(self.client.post("/mobileattendance/",data).status_code,302)
         shift=MobileShift.objects.get()
         self.assertEqual(shift.status,"Approved")

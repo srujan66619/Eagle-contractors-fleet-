@@ -1,10 +1,47 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Attendance approvals</h1>
+<header><h1>Attendance approvals</h1>{% if status %}<a href="?status=">View all shifts →</a>{% endif %}</header>
 <form class="search"><select name="status" aria-label="Status"><option value="">All shifts</option>{% for name in statuses %}<option {% if name == status %}selected{% endif %}>{{name}}</option>{% endfor %}</select>{{period.as_p}}<button>Apply</button></form>
-<article><h2>Employee shifts</h2><p>Outside or uncertain GPS attempts need a second person to approve. Hours post at checkout or once a finished shift is approved.</p>
-{% for shift in rows %}<div class="row"><div><strong>{{shift.employee}} · {{shift.attendance_status}}</strong><br>{{shift.site}} · {{shift.distance}} m ± {{shift.accuracy}} m · Radius {{shift.radius}} m<br>{% if shift.exit_distance != None %}Checkout {{shift.exit_distance}} m ± {{shift.exit_accuracy}} m<br>{% endif %}{{shift.arrived}} → {{shift.departed|default:"On shift"}}<br>{{shift.reviewer}} {{shift.reason}}
+<article class="reviews">
+<header><h2>Employee shifts</h2><span>{{rows.paginator.count}} record{{rows.paginator.count|pluralize}}</span></header>
+{% if can_compare %}<p>Use the two photos for manual review. Shift status does not verify identity.</p>{% endif %}
+<details><summary>When does HR approve?</summary>
+<p>Outside or uncertain GPS attempts need a second person to approve. Hours post at checkout or once a finished shift is approved.</p></details>
+{% for shift in rows %}
+<div class="shift-review">
+<div class="shift-data">
+<strong>{{shift.employee.name}} · {{shift.employee.code}}</strong>
+<div>{{shift.arrived|date:"d M Y, H:i"}} → {{shift.departed|date:"d M Y, H:i"|default:"On shift"}}</div>
+<p>{{shift.site}} · Radius {{shift.radius}} m<br>
+Arrival {{shift.distance}} m ± {{shift.accuracy}} m
+{% if shift.exit_distance != None %}<br>Checkout {{shift.exit_distance}} m ± {{shift.exit_accuracy}} m{% endif %}</p>
+<small data-status="{{shift.attendance_status}}">{{shift.attendance_status}}</small>
 {% if shift.timesheet_id %} · {{shift.timesheet.hours}} h{% endif %}
-{% if perms.fleet.view_photo and shift.photo %}<a href="/shiftreview/{{shift.pk}}/photo/">View selfie</a>{% endif %}</div>
-{% if perms.fleet.change_mobileshift and shift.status == "Pending" and user.pk != shift.user_id %}<form method="post" action="/shiftreview/{{shift.pk}}/">{% csrf_token %}<input name="reason" placeholder="Review reason" aria-label="Review reason" required maxlength="180">{% if not shift.monitoring %}<button name="decision" value="Approved">Approve</button>{% endif %} <button name="decision" value="Rejected">Reject</button></form>{% endif %}</div>{% empty %}No matching shifts.{% endfor %}</article>
+{% if shift.reviewer or shift.reason %}<p>{{shift.reviewer}} {{shift.reason}}</p>{% endif %}
+{% if can_selfie and not can_compare and shift.has_selfie %}<p><a href="/shiftreview/{{shift.pk}}/photo/">View selfie</a></p>{% endif %}
+</div>
+{% if can_compare %}
+<div class="photo-pair" role="group" aria-label="Photo comparison for {{shift.employee.name}} · {{shift.employee.code}}">
+<figure><figcaption>Current ID photo</figcaption>
+{% if shift.portrait_updated %}<img loading="lazy" decoding="async" src="/employees/{{shift.employee_id}}/id/photo/" alt="ID photo of {{shift.employee.name}}">
+{% else %}<div>No ID photo</div>{% endif %}</figure>
+<figure><figcaption>Check-in selfie</figcaption>
+{% if shift.has_selfie %}<img loading="lazy" decoding="async" src="/shiftreview/{{shift.pk}}/photo/" alt="Check-in for {{shift.employee.name}}">
+{% else %}<div>No selfie taken</div>{% endif %}</figure>
+{% if shift.portrait_updated > shift.arrived %}<p class="warn">ID photo updated after this check-in.</p>{% endif %}
+</div>
+{% endif %}
+{% if perms.fleet.change_mobileshift and shift.status == "Pending" and user.pk != shift.user_id %}
+<form method="post" action="/shiftreview/{{shift.pk}}/">{% csrf_token %}
+<input name="reason" placeholder="Review reason" aria-label="Review reason" required maxlength="180">
+{% if not shift.monitoring %}<button name="decision" value="Approved">Approve</button>{% endif %}
+<button name="decision" value="Rejected">Reject</button>
+</form>{% endif %}
+</div>{% empty %}<p>No matching shifts.</p>{% endfor %}
+{% if rows.has_other_pages %}<div class="row">
+{% if rows.has_previous %}<a href="{% querystring page=rows.previous_page_number %}">← Newer</a>{% endif %}
+Page {{rows.number}} of {{rows.paginator.num_pages}}
+{% if rows.has_next %}<a href="{% querystring page=rows.next_page_number %}">Older →</a>{% endif %}
+</div>{% endif %}
+</article>
 {% endblock %}

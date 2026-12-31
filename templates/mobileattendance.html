@@ -19,7 +19,7 @@
 <button>Request checkout review</button></form></details>
 {% else %}
 {% if profile.requires_gps %}<p class="duty-notice">Share GPS during duty in Eagle Shift to mark attendance. Without a current fix, attendance stays pending. Authorized staff can replay seven days of routes.</p>{% endif %}
-<p>GPS is checked at check-in and checkout. Distance, accuracy and any photo are saved. Outside or uncertain locations need approval. {% if profile.require_selfie %}A selfie is required.{% endif %}</p>
+<p>GPS is checked at check-in and checkout. Distance, accuracy and any photo are saved. Authorized HR staff can compare a selfie with your employee ID photo. Outside or uncertain locations need approval. {% if profile.require_selfie %}A selfie is required.{% endif %}</p>
 <form method="post" id="arrival">{% csrf_token %}
 {% include "camera.html" %}
 {% endif %}

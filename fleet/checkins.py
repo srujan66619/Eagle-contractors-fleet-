@@ -1,4 +1,6 @@
 import base64
+from io import BytesIO
+from PIL import Image
 import math
 from django import forms
 from django.contrib.auth.decorators import login_required, permission_required
@@ -35,9 +37,20 @@ class Arrival(forms.Form):
             data=base64.b64decode(raw,validate=True)
         except ValueError:
             raise forms.ValidationError("Invalid camera data.")
-        if not data.startswith(b"\xff\xd8\xff") or not data.endswith(b"\xff\xd9"):
-            raise forms.ValidationError("Only a JPEG snapshot is allowed.")
-        return data
+        # Only the 240x180 camera canvas is accepted. Decode before storing
+        # and create a clean JPEG without EXIF, comments or appended data.
+        try:
+            with Image.open(BytesIO(data), formats=("JPEG",)) as image:
+                if image.size != (240, 180):
+                    raise forms.ValidationError("Use the camera to take a fresh 240 × 180 photo.")
+                image.load()
+                clean=BytesIO()
+                rgb=image.convert("RGB")
+                rgb.info.clear()
+                rgb.save(clean, format="JPEG", quality=90)
+                return clean.getvalue()
+        except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+            raise forms.ValidationError("Invalid camera photo. Take a new photo.")
 
     def clean(self):
         data=super().clean()

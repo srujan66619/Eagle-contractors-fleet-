@@ -1,10 +1,41 @@
 (() => {
 const get=key=>{try{return localStorage.getItem(key)}catch{return null}}
 const put=(key,value)=>{try{localStorage.setItem(key,value)}catch{}}
+// Apply saved preferences before the sidebar or page content can paint.
+let appearance,contrast
+const mobile=matchMedia('(max-width: 800px)')
+document.body.classList.toggle('closed',mobile.matches||get('rail')==='hide')
+const page=document.body
+const systemMode=matchMedia('(prefers-color-scheme: dark)')
+function stylePage(){
+ const mode=get('displayMode')
+ const dark=mode==='auto'?systemMode.matches:mode==='dark'||(mode!=='light'&&page.dataset.mode==='dark')
+ page.classList.toggle('dark',dark)
+ const colors=['Ocean','Indigo','Forest','Amber']
+ if(!navigator.userAgent.includes('EagleShift/')){
+  page.classList.remove(...colors)
+  const choice=get('palette')
+  page.classList.add(colors.includes(choice)?choice:page.dataset.palette||'Ocean')
+ }
+ page.classList.toggle('large',get('typeSize')==='large')
+ const solid=get('transparency')==='reduced'
+ page.classList.toggle('solid',solid)
+ if(appearance)appearance.querySelector('#solidPanels').checked=solid
+ if(contrast){
+  contrast.setAttribute('aria-pressed',String(solid))
+  contrast.title=solid?'Use glass panels':'Reduce transparency'
+ }
+}
+stylePage()
+systemMode.addEventListener('change',stylePage)
+
+document.addEventListener('DOMContentLoaded',()=>{
+appearance=document.getElementById('appearance')
+contrast=document.getElementById('contrast')
+stylePage()
 const sidebar=document.querySelector('#sidebar')
 if(sidebar){
  const toggle=document.querySelector('#toggleMenu'),scrim=document.querySelector('#scrim')
- const mobile=matchMedia('(max-width: 800px)')
  function menu(open){
   document.body.classList.toggle('closed',!open)
   scrim.hidden=!mobile.matches||!open
@@ -53,31 +84,6 @@ if(document.querySelector('.dispatch')){
      !window.getSelection().toString())location.reload()
  },60000)
 }
-const appearance=document.getElementById('appearance')
-const contrast=document.getElementById('contrast')
-const page=document.body
-const systemMode=matchMedia('(prefers-color-scheme: dark)')
-function stylePage(){
- const mode=get('displayMode')
- const dark=mode==='auto'?systemMode.matches:mode==='dark'||(mode!=='light'&&page.dataset.mode==='dark')
- page.classList.toggle('dark',dark)
- const colors=['Ocean','Indigo','Forest','Amber']
- if(!navigator.userAgent.includes('EagleShift/')){
-  page.classList.remove(...colors)
-  const choice=get('palette')
-  page.classList.add(colors.includes(choice)?choice:page.dataset.palette||'Ocean')
- }
- page.classList.toggle('large',get('typeSize')==='large')
- const solid=get('transparency')==='reduced'
- page.classList.toggle('solid',solid)
- if(appearance)appearance.querySelector('#solidPanels').checked=solid
- if(contrast){
-  contrast.setAttribute('aria-pressed',String(solid))
-  contrast.title=solid?'Use glass panels':'Reduce transparency'
- }
-}
-stylePage()
-systemMode.addEventListener('change',stylePage)
 if(appearance){
  const options=appearance.querySelectorAll('select')
  function selectValues(){
@@ -125,4 +131,46 @@ for(const table of document.querySelectorAll('.records table')){
  }
  table.classList.add('labelled')
 }
+
+// Android uses native WebView progress, including initial connection and retry.
+if(!navigator.userAgent.includes('EagleShift/')){
+ const bar=document.getElementById('pageLoad')
+ let reveal,expire
+ function clear(){
+  clearTimeout(reveal);clearTimeout(expire)
+  bar.hidden=true
+ }
+ function start(event,url){
+  if(event.defaultPrevented||url.origin!==location.origin||url.searchParams.has("csv"))return
+  if(url.pathname===location.pathname&&url.search===location.search&&url.hash)return
+  clear()
+  reveal=setTimeout(()=>{if(!event.defaultPrevented)bar.hidden=false},150)
+  // A file response can keep this page alive. Never leave a stuck indicator.
+  expire=setTimeout(clear,15000)
+ }
+ document.addEventListener('click',event=>{
+  const a=event.target.closest('a[href]')
+  if(!a||a.hasAttribute('download')||a.target||event.button||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey)return
+  start(event,new URL(a.href,location.href))
+ })
+ document.addEventListener('submit',event=>{
+  const form=event.target
+  if(form.method==='dialog'||form.target||event.submitter?.name==='csv')return
+  start(event,new URL(form.action,location.href))
+ })
+ window.addEventListener('pagehide',clear)
+ window.addEventListener('pageshow',clear)
+ window.addEventListener('offline',clear)
+ window.addEventListener('keydown',event=>{if(event.key==='Escape')clear()})
+}
+for(const img of document.querySelectorAll('.photo-pair img')){
+ function fallback(){
+  const message=document.createElement('div')
+  message.textContent='Photo unavailable'
+  img.replaceWith(message)
+ }
+ img.addEventListener('error',fallback,{once:true})
+ if(img.complete&&!img.naturalWidth)fallback()
+}
+})
 })()

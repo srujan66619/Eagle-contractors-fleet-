@@ -91,7 +91,7 @@ def probe(public):
                 raise ValueError(f"{path} returned HTTP {response.status}")
             content = response.read(256 * 1024)
             if not all(marker in content for marker in markers):
-                raise ValueError(f"{path} does not look like Eagle V23. Check the server version and route.")
+                raise ValueError(f"{path} does not look like Eagle V24. Check the server version and route.")
         finally:
             client.close()
 

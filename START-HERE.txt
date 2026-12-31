@@ -1,9 +1,9 @@
 EAGLE FLEET | START HERE
 
-1. Windows 10/11 laptop lo Python 3.12 install cheyyi.
+1. Windows 10/11 laptop lo Python 3.12 x64 install cheyyi.
    https://www.python.org/downloads/windows/
    Installer lo Add Python to PATH select cheyyi.
-2. Eagle-Suite-v23.zip meeda right click > Extract All. Extract chesina folder open cheyyi.
+2. Eagle-Suite-v24.zip meeda right click > Extract All. Extract chesina folder open cheyyi.
    ZIP lopala nunchi launch cheyyaku. client-base.zip ni extract cheyyalsina avasaram ledu.
 3. Try-Demo.cmd double click cheyyi. Username, email (optional), strong password create
    cheyyi. Password type chesthe characters kanapadavu. Repeat cheyyi.
@@ -140,15 +140,29 @@ V19 virtual employee ID
 - Print / Save PDF tho copy save chesukovachu. PDF paatha data tho untundi. Latest details kosam app lo card open cheyyi.
 - Upgrade mundu V18 office close chesi Backup-Eagle.cmd run cheyyi. V19 fresh folder lo extract cheyyi.
 
-V23 display settings
+V24 - HR photo review
+1. HRM > Employees > Virtual ID lo correct employee photo upload chesi Save photo nokku.
+2. HRM > Mobile assignments lo employee login, site link cheyyi. Selfie tappanisari ayithe
+   Require selfie tick cheyyi. Ee setting automatic face matching cheyyadu.
+3. Employee check-in appudu Check location > Take selfie > Capture > Check in.
+4. Eagle Mobile HR login lo HRM > Attendance approvals open cheyyi. Pending lo kanipinchakapothe
+   View all shifts nokku. ID photo, check-in selfie pakkapakkana compare cheyyi.
+   ID photo marchina date shift tarvatha unte warning vasthundi.
+5. Approval avasaram unna shifts ki reason raasi Approve leda Reject cheyyi.
+   GPS duty shift ki checkout tarvatha approve cheyyali. Mee shift meeru approve cheyyaleru.
+   Photo chudadam valla attendance status automatic ga maaradu.
+6. V24 update tho Eagle Mobile HR group ki Review mobile attendance selfies permission
+   vasthundi. Authorized staff ki maatrame aa role ivvu. Private photos backups lo kuda untayi.
+
+V24 display settings
 - Top bar lo palette icon click chesi Light, Dark leda Match device select cheyyi.
   Text size > Larger, Reduce transparency kuda try cheyyi. Form lo type chesinavi alage untayi.
-- Phone lo Eagle Shift menu > Theme lo colour marchu. V23 workspace kosam server kuda V23 ki update cheyyali.
+- Phone lo Eagle Shift menu > Theme lo colour marchu. V24 workspace kosam server kuda V24 ki update cheyyali.
 - Phone, PC ki okate live data kavali ante Office PC package lo READ-FIRST.txt follow avvu.
   Check-Connection.cmd tho local server, public HTTPS rendu test cheyyi. Demo data sync avvadu.
 
-V23 final check and upgrade
-- V22 close chesi Backup-Eagle.cmd run cheyyi. Backup file verify chesaka V23 ZIP ni
+V24 final check and upgrade
+- V23 close chesi Backup-Eagle.cmd run cheyyi. Backup file verify chesaka V24 ZIP ni
   kottha folder lo Extract All cheyyi. Ade Windows user tho Start-Eagle.cmd open cheyyi.
   Try-Demo.cmd separate practice data kosam. Mee office entries demo lo kanipinchavu.
 - HRM > Leave policies lo policy create chesi employee profile lo assign cheyyi.

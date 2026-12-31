@@ -3,8 +3,10 @@
 <link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#102540"><link rel="apple-touch-icon" href="/static/fleet-192.png"><script src="/static/mobile.js" defer></script>
 <title>{% if page_title %}{{page_title}} · {% endif %}{{brand.name}} · {{brand.product}}</title><link rel="stylesheet" href="/static/app.css">
 {% if brand.favicon %}<link rel="icon" href="/brand/1/favicon/">{% elif brand.logo %}<link rel="icon" href="/brand/1/logo/">{% endif %}
-<link rel="stylesheet" href="/static/suite.css"><script src="/static/workspace.js" defer></script><link rel="stylesheet" href="/static/glass.css"></head>
+<link rel="stylesheet" href="/static/suite.css"><link rel="preload" href="/static/workspace.js" as="script"><link rel="stylesheet" href="/static/glass.css"></head>
 <body data-palette="{{brand.theme}}" data-mode="{{brand.dark_mode|yesno:'dark,light'}}" class="{{brand.theme}} {% if brand.dark_mode %}dark{% endif %} {% if brand.light_sidebar %}lightbar{% endif %} {% if not user.is_authenticated %}login{% endif %}">
+<script src="/static/workspace.js"></script>
+<div id="pageLoad" role="progressbar" aria-label="Loading page" hidden></div>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg"><defs>
 <path id="paletteIcon" d="M12 2a10 10 0 1 0 0 20h1a2 2 0 0 0 1-3.7c-2.3-1.7-1.4-4.3 1.4-4.3H18c3 0 4-2.1 4-4 0-4.5-5-8-10-8ZM6.7 11h.2M10 7h.2M15.5 7.5h.2M7.6 15.6h.2"/>
 <path id="vehicleMetric" d="M2 7h13v10H2zM15 10h4l3 4v3h-7M4 17a2 2 0 1 0 4 0M16 17a2 2 0 1 0 4 0"/>

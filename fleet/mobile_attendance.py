@@ -4,6 +4,8 @@ from django import forms
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError, PermissionDenied
 from django.db import transaction, IntegrityError
+from django.db.models import Q, F
+from django.core.paginator import Paginator
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.timezone import localdate, now
@@ -128,7 +130,6 @@ def mobile(request):
         except IntegrityError:
             error="An open shift or attendance for today already exists."
     from .views import Period
-    from django.core.paginator import Paginator
     period=Period(request.GET)
     page=Paginator(period.restrict(history),31).get_page(request.GET.get("page"))
     return render(request,"mobileattendance.html",dict(profile=profile,active=active,history=page,period=period,
@@ -140,11 +141,23 @@ def mobile(request):
 def reviews(request):
     from .views import Period
     period=Period(request.GET)
-    shifts=period.restrict(MobileShift.objects.select_related("site","employee","timesheet").defer("photo"))
+    can_selfie=can_review_photos(request.user)
+    can_compare=can_selfie and request.user.has_perm("fleet.view_employee")
+    shifts=period.restrict(MobileShift.objects.select_related("site","employee","timesheet","shiftsignal")
+                           .defer("photo").order_by("-pk"))
+    if can_selfie:
+        shifts=shifts.annotate(has_selfie=Q(photo__isnull=False))
+    if can_compare:
+        shifts=shifts.annotate(portrait_updated=F("employee__portrait__updated"))
     status=request.GET.get("status","Pending")
-    if status:
-        shifts=[s for s in shifts.select_related("shiftsignal").order_by("-pk") if s.attendance_status==status]
-    return render(request,"shiftreview.html",dict(key="shiftreview",rows=shifts if status else shifts.order_by("-pk"),period=period,
+    if status in ("Approved","Rejected"):
+        shifts=shifts.filter(status=status)
+    elif status:
+        # A live GPS signal can temporarily turn a pending shift into Present.
+        shifts=[s for s in shifts.filter(status="Pending") if s.attendance_status==status]
+    rows=Paginator(shifts,20).get_page(request.GET.get("page"))
+    return render(request,"shiftreview.html",dict(key="shiftreview",rows=rows,period=period,
+        can_compare=can_compare,can_selfie=can_selfie,
         status=status,statuses=["Pending","Present","Approved","Rejected"]))
 
 
@@ -171,8 +184,14 @@ def decide(request,pk):
     return redirect("/shiftreview/")
 
 
-@permission_required(["fleet.view_mobileshift","fleet.view_photo"],raise_exception=True)
+def can_review_photos(user):
+    return user.has_perm("fleet.review_shift_photos") or user.has_perm("fleet.view_photo")
+
+
+@permission_required("fleet.view_mobileshift",raise_exception=True)
 def photo(request,pk):
-    shift=get_object_or_404(MobileShift,pk=pk,photo__isnull=False)
+    if not can_review_photos(request.user):
+        raise PermissionDenied
+    shift=get_object_or_404(MobileShift.objects.only("photo"),pk=pk,photo__isnull=False)
     return HttpResponse(bytes(shift.photo),content_type="image/jpeg",
-        headers={"Cache-Control":"private, no-store","Content-Security-Policy":"default-src 'none'; sandbox"})
+        headers={"X-Content-Type-Options":"nosniff","Cache-Control":"private, no-store","Content-Security-Policy":"default-src 'none'; sandbox"})

@@ -18,12 +18,18 @@ for name in tracked:
         path.suffix in (".py",".html",".css",".js",".png",".txt",".woff2") and name not in ("fleet/tests.py","fleet/test_suite.py")):
         files[name]=path.read_bytes()
 for line in files["requirements-office.txt"].decode().splitlines():
-    package,expected=line.split(" --hash=sha256:")
+    package,*expected=line.split(" --hash=sha256:")
     name,version=package.lower().split("==")
-    wheel,=wheels.glob(f"{name}-{version}-*.whl")
-    data=wheel.read_bytes()
-    assert hashlib.sha256(data).hexdigest()==expected
-    files["office-wheels/"+wheel.name]=data
+    remaining=set(expected)
+    for wheel in wheels.glob(f"{name}-{version}-*.whl"):
+        data=wheel.read_bytes()
+        actual=hashlib.sha256(data).hexdigest()
+        if actual in remaining:
+            files["office-wheels/"+wheel.name]=data
+            remaining.remove(actual)
+    if remaining:
+        raise SystemExit(f"Missing or damaged offline wheel for {package}")
+
 
 
 def bundle(items):

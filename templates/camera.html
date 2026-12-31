@@ -10,13 +10,13 @@
 <script>
 const f=document.querySelector('#arrival'), info=document.querySelector('#state'), save=document.querySelector('#submitArrival');
 const requirePhoto={% if profile.require_selfie and not checkout %}true{% else %}false{% endif %};
-let expires=0, attempt=0, timeout, cameraRequest=0, posting=false;
+let expires=0, attempt=0, timeout, cameraRequest=0, posting=false, takingPhoto=false;
 function hint(){
  if(Date.now()>=expires)info.textContent='Check location for a fresh GPS reading.';
  else if(requirePhoto && !f.elements.photo.value)info.textContent='Location ready. Take a selfie to check in.';
  else info.textContent='Location ready · accuracy '+Math.ceil(f.elements.accuracy.value)+' m';
 }
-function validate(){save.disabled=posting || Date.now()>=expires || (requirePhoto && !f.elements.photo.value)}
+function validate(){save.disabled=posting || takingPhoto || Date.now()>=expires || (requirePhoto && !f.elements.photo.value)}
 function clearFix(){
  expires=0;clearTimeout(timeout);
  for(const key of ['latitude','longitude','accuracy'])f.elements[key].value='';
@@ -41,11 +41,13 @@ document.querySelector('#locate').onclick=()=>{
 f.onsubmit=e=>{validate();if(save.disabled){e.preventDefault();hint()}else{posting=true;save.disabled=true}};
 window.addEventListener('pageshow',()=>{attempt++;posting=false;clearFix();hint()});
 const video=f.querySelector('video'),canvas=f.querySelector('canvas'),snap=f.querySelector('#snap'),discard=f.querySelector('#discard');
-function stopCamera(){cameraRequest++;snap.disabled=false;video.srcObject?.getTracks().forEach(track=>track.stop());video.srcObject=null;video.hidden=true;snap.textContent='{% if profile.require_selfie %}Take selfie{% else %}Optional selfie{% endif %}'}
+function stopCamera(){cameraRequest++;takingPhoto=false;snap.disabled=false;video.srcObject?.getTracks().forEach(track=>track.stop());video.srcObject=null;video.hidden=true;snap.textContent='{% if profile.require_selfie %}Take selfie{% else %}Optional selfie{% endif %}'}
 snap.onclick=async()=>{
  if(!video.srcObject){
  const request=++cameraRequest;
- snap.disabled=true;
+ takingPhoto=true;validate();
+ snap.disabled=true;snap.textContent='Opening camera…';
+ canvas.hidden=true;discard.hidden=false;discard.textContent='Cancel camera';
  try{
    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});
    if(request!==cameraRequest){stream.getTracks().forEach(track=>track.stop());return}
@@ -54,7 +56,8 @@ snap.onclick=async()=>{
    if(request===cameraRequest){snap.textContent='Capture';snap.disabled=false}
  }catch{
    if(request!==cameraRequest)return;
-   stopCamera();discard.hidden=!f.elements.photo.value;
+   stopCamera();canvas.hidden=!f.elements.photo.value;discard.hidden=canvas.hidden;
+   discard.textContent='Remove photo';validate();
    info.textContent='Camera unavailable. Check camera permissions.';
  }
  }else{
@@ -62,9 +65,14 @@ snap.onclick=async()=>{
  const w=video.videoWidth,h=video.videoHeight;
  const width=Math.min(w,h*4/3),height=width*3/4;
  canvas.getContext('2d').drawImage(video,(w-width)/2,(h-height)/2,width,height,0,0,240,180);canvas.hidden=false;
+ discard.textContent='Remove photo';
  f.elements.photo.value=canvas.toDataURL('image/jpeg',0.8).split(',')[1];stopCamera();validate();hint();
  }
 };
-discard.onclick=()=>{stopCamera();canvas.hidden=true;discard.hidden=true;f.elements.photo.value='';validate();hint()};
+discard.onclick=()=>{
+ if(!takingPhoto)f.elements.photo.value='';
+ stopCamera();canvas.hidden=!f.elements.photo.value;discard.hidden=canvas.hidden;
+ discard.textContent='Remove photo';validate();hint()
+};
 window.addEventListener('pagehide',()=>{stopCamera();f.elements.photo.value='';canvas.hidden=discard.hidden=true;clearFix()});
 </script>

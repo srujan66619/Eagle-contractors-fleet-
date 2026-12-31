@@ -865,6 +865,7 @@ class MobileShift(m.Model):
     timesheet = m.OneToOneField(Timesheet, null=True, on_delete=m.PROTECT)
 
     class Meta:
+        permissions = [("review_shift_photos", "Review mobile attendance selfies")]
         constraints = [
             m.UniqueConstraint(fields=["employee","date"],condition=~m.Q(status="Rejected"),name="mobile_day"),
             m.UniqueConstraint(fields=["employee"],condition=m.Q(departed=None)&~m.Q(status="Rejected"),name="mobile_open"),

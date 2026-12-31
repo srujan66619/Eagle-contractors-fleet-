@@ -28,8 +28,11 @@ body.dark{
 }
 body.solid{--glass:var(--paper);--rim:var(--line);--field:var(--paper);--blur:none}
 body.solid .sky{display:none}
+/* The backdrop behind cards is already a soft gradient. Only overlays
+   need to blur underlying text. */
+aside,.lightbar aside,dialog{backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
 aside,.lightbar aside,article,.trip,section,.launch,dialog,.shortcuts,.search,.login .editor,.toolbox{
- backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);background:var(--glass);
+ background:var(--glass);
  border:1px solid var(--rim);box-shadow:var(--depth);border-radius:18px}
 aside,.lightbar aside{inset:0 auto 0 0;width:var(--side);border-radius:0;border:0}
 body:not(.lightbar) aside{background:linear-gradient(160deg,var(--rail) 52%,color-mix(in srgb,var(--rail) 78%,var(--accent)))}
@@ -120,8 +123,8 @@ section>a,section>div{padding:13px}
 nav details[open] a{animation:enter .2s ease-out}
 .launch i{transition:transform .22s}
 .launch a:hover i{transform:translateY(-2px)}
-.linechart polyline{stroke-dasharray:2200;animation:draw 1.35s ease-out}
-@keyframes draw{from{stroke-dashoffset:2200}to{stroke-dashoffset:0}}
+.linechart{animation:draw .55s cubic-bezier(.2,.65,.3,1)}
+@keyframes draw{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 }
 }
 .editor details.vehicle-paper{border-top:1px solid var(--line);padding:14px 0}
@@ -331,3 +334,52 @@ body:not(.dark) :is(.warn,.errorlist){color:#a3311c}
  .search p,.search>select{flex-basis:100%}
 }
 }
+
+/* Private HR review. Preserve the full camera and ID frames. */
+.reviews>header span{font-size:13px;color:var(--muted)}
+.shift-review{
+ display:grid;grid-template-columns:minmax(180px,1fr) minmax(260px,1.35fr);
+ gap:16px 24px;align-items:center;padding:20px 0;border-top:1px solid var(--line)
+}
+.shift-data strong{display:block;font-size:16px;margin-bottom:5px}
+.shift-data small{display:inline-block}
+.shift-data [data-status=Pending]{background:#fff0d7;color:#884009}
+.shift-data [data-status=Rejected]{background:#ffe6e2;color:#972f24}
+.photo-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;min-width:0}
+.photo-pair figure{margin:0;display:flex;flex-direction:column}
+.photo-pair figcaption{font-size:13px;font-weight:600;margin-bottom:7px;flex:1}
+.photo-pair img,.photo-pair figure div{
+ display:grid;place-items:center;background:var(--soft);border-radius:12px;
+ width:100%;aspect-ratio:1;object-fit:contain;color:var(--muted);text-align:center;font-size:13px
+}
+.photo-pair p,.shift-review form{grid-column:1/-1;margin:0}
+.shift-review form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.shift-review form input{margin:0;flex:1 1 185px}
+.shift-review button{margin:0}
+.shift-review button[value=Rejected]{background:var(--field);color:var(--ink);border-color:var(--line)}
+@media(max-width:850px){
+ .shift-review{grid-template-columns:minmax(0,1fr)}
+ .photo-pair{max-width:480px}
+ .shift-review form input{flex-basis:100%}
+ .shift-review button{flex:1}
+}
+@media print{.photo-pair,.shift-review form{display:none}}
+
+/* Fixed progress uses transforms and never displaces a form. */
+#pageLoad{position:fixed;inset:0 0 auto;height:3px;overflow:hidden;z-index:12;pointer-events:none;background:var(--soft)}
+#pageLoad::before{content:"";display:block;height:100%;background:var(--link)}
+@media(prefers-reduced-motion:no-preference){
+ #pageLoad::before{width:40%;animation:page-wait 1.05s ease-in-out infinite}
+ @keyframes page-wait{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+ .photo-pair img{animation:photo-in .16s ease-out}
+ @keyframes photo-in{from{opacity:0}}
+}
+@media(max-width:800px) and (prefers-reduced-motion:no-preference){
+ body:not(.closed) aside{animation:open-menu .17s ease-out}
+ #scrim{animation:photo-in .17s ease-out}
+ @keyframes open-menu{from{transform:translateX(-22px);opacity:.55}}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
+@media print{#pageLoad{display:none}}

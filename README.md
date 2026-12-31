@@ -1,20 +1,31 @@
-# Eagle Contractors Fleet · Business Suite V23
+# Eagle Contractors Fleet · Business Suite V24
 
 Manage trips, staff, stock and payments in one workspace. Owners can review daily and monthly profit estimates while dispatchers, HR staff and accountants work with separate logins.
 
-**[Download the Windows demo and office ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Suite-v23.zip)** · [Roman Telugu setup guide](START-HERE.txt) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Web-v23.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
+**[Download the Windows demo and office ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Suite-v24.zip)** · [Roman Telugu setup guide](START-HERE.txt) · [Web server ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Web-v24.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
 
 ## Option A · Windows office server
 
-[Download the standalone Office PC ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Office-PC-v23.zip) · [Roman Telugu instructions](office-pc/READ-FIRST.txt)
+[Download the standalone Office PC ZIP](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Office-PC-v24.zip) · [Roman Telugu instructions](office-pc/READ-FIRST.txt)
 
 For a fresh installation extract the full package locally and run **Start-Office-Server.cmd**. Requires Python 3.12 and a dedicated, trusted Windows user. Use a small pilot on a 4 GB machine. The production origin listens only on 127.0.0.1:8787. Connect a local Cloudflare Tunnel to that port after the administrator account is ready. Never forward ports on the router. The origin trusts local processes to supply Cloudflare headers. Keep untrusted users off this PC. Keep the PC awake, restart the launcher after reboot and keep encrypted backups off-device. Confirm employee privacy and data processing terms before using the tunnel for live records.
 
 After tunnel setup, run **Check-Connection.cmd** on the office PC. It checks the local sign-in page and font, then the same public HTTPS resources without sending credentials. Check the phone over mobile data after both tests pass. The hostname shown in the app still requires DNS, a certificate and a working tunnel.
 
-## V23 · Android driver attendance
+## Manual photo review in V24
 
-[Download Eagle Shift for Android 8+ (pilot APK)](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Shift-v23.apk)
+1. In **HRM → Employees → Virtual ID**, save the employee’s ID photo. In **Mobile assignments** link the employee, login and site. Enable **Require selfie** if needed for that employee.
+2. At check-in, the employee checks location, opens the camera and selects **Capture**. The camera creates a 240 × 180 JPEG. The server decodes it and saves a new copy with camera metadata removed.
+3. Use **HRM → Attendance approvals → View all shifts** to see shifts outside the pending queue. Compare **Current ID photo** and **Check-in selfie** side by side. The ID is the current profile photo. A warning appears if it changed after check-in. The screen labels missing photos explicitly.
+4. HR makes the comparison. There is no automatic face matching or liveness check. Looking at the photos leaves attendance and payroll unchanged. Eligible pending shifts still require a reviewer and reason.
+
+The upgrade grants **Review mobile attendance selfies** to the existing **Eagle Mobile HR** group and its client equivalent. Check group membership before rollout. Remove that permission from staff who should not see selfies. Legacy **View private check-in photos** access also allows selfie viewing with mobile shift access. The ID photo requires employee viewing permission. Photos stay in the private office database and its backups.
+
+For the Windows packages install **64-bit Python 3.12 for x64**. Offline wheels include the image decoder. Slower page loads show progress after 150 ms. The website respects the device’s reduced-motion setting.
+
+## V24 · Android driver attendance
+
+[Download Eagle Shift for Android 8+ (pilot APK)](https://github.com/srujan66619/Eagle-contractors-fleet-/raw/refs/heads/main/downloads/Eagle-Shift-v24.apk)
 
 ### Android workspace
 
@@ -28,7 +39,7 @@ The app supports document selection, file export and Android printing. Choose **
 - **Manual entries** filters Revenue or Expense with Posted or Reversed. These entries post immediately. Use Orchestration to review unposted source activity.
 - **Payment accounts** accepts an optional UPI ID on a UPI account. Only authorized administrators should configure it. Verify the beneficiary with your bank. Open a completed trip with an outstanding balance, select **Collect by UPI** and choose the receiving account. The QR is generated locally with qrcode-generator 1.4.4. Staff need receipt viewing and creation rights. The QR requests the current balance. Verify the bank credit before recording a receipt. No automatic bank settlement is assumed.
 
-1. Deploy the V23 server with HTTPS. The suggested hostname is a placeholder. The Windows demo runs locally and cannot serve the Android app. Back up before migration. Existing open shifts retain their prior policy.
+1. Deploy the V24 server with HTTPS. The suggested hostname is a placeholder. The Windows demo runs locally and cannot serve the Android app. Back up before migration. Existing open shifts retain their prior policy.
 2. In HRM link an employee login to a site under Mobile assignments. A designation containing the word Driver requires GPS. For other employees enable **Require continuous duty GPS** as needed. Grant **Eagle Employee Locations** only to authorized route viewers and **Eagle Mobile HR** to reviewers.
 3. Connect to your verified office hostname. Sign in, check location and check in. Accept automatic on-duty sharing once per account and office, allow precise location while using the app and enable notifications. The visible foreground service requests GPS roughly every 30 seconds including on a locked screen. Stop sharing revokes automatic sharing. Tap Shift GPS to opt in again. Checkout stops collection.
 4. Check **Attendance approvals** and **Employee live locations**. An in-zone driver becomes Present with fresh GPS. GPS off or Stop changes status to Pending on sync. No updates for 150 seconds also means Pending. Views may need a refresh. The app reminds drivers every five minutes while GPS is off or unavailable if the service and notifications are running. Android controls device settings. With permissions denied use the app menu. Without an initial geotag no shift is created.
@@ -82,7 +93,7 @@ An approval checks the exact draft the supervisor viewed. Reload Live trips if t
 
 When you open an expense or payment from a trip, its trip link is locked. The payment screen shows the outstanding amount and filters accounts by method. Open the standalone entry screen to start with a different trip.
 
-[V23 verification and remaining checks](AUDIT.md) · [V15 regression checklist](V15-CHECKLIST.md)
+[V24 verification and remaining checks](AUDIT.md) · [V15 regression checklist](V15-CHECKLIST.md)
 
 ## V16 business rules
 
@@ -121,18 +132,18 @@ Browser reminders require permission and HTTPS or localhost. They check every mi
 ## Try the Windows demo
 
 1. Install [Python 3.12 for Windows](https://www.python.org/downloads/windows/) and select **Add Python to PATH**.
-2. Download **Eagle-Suite-v23.zip** above. If the download does not start, [open the file on GitHub](downloads/Eagle-Suite-v23.zip) and click **Download raw file**.
+2. Download **Eagle-Suite-v24.zip** above. If the download does not start, [open the file on GitHub](downloads/Eagle-Suite-v24.zip) and click **Download raw file**.
 3. Right-click the ZIP, choose **Extract All**, then double-click **Try-Demo.cmd** in the extracted folder.
 4. Create a practice username and password. The password stays hidden while you type. Keep the command window open.
 5. Open [the demo on this computer](http://127.0.0.1:8776/) if the browser does not start automatically. Look for **PRACTICE ONLY**.
 
 **First test** — Open **Owner report** on the day you first start the demo. The sample trip earns ₹10,000. Fuel costs ₹2,500 and rent costs ₹1,000. The sample rental income and parts issue offset each other. Estimated net starts at **₹6,500**. Approve the pending ₹500 toll in **Approvals**, then refresh the report. The estimate should fall to **₹6,000**.
 
-> If you used GitHub’s **Code → Download ZIP**, extract that archive first. Inside `downloads`, extract `Eagle-Suite-v23.zip` to get the bundled Windows dependencies.
+> If you used GitHub’s **Code → Download ZIP**, extract that archive first. Inside `downloads`, extract `Eagle-Suite-v24.zip` to get the bundled Windows dependencies.
 
 ## Explore the four modules
 
-Open **Appearance** (palette icon) to change display mode, text size and transparency on this device. Use the **Theme** menu in Eagle Shift to choose a colour, or choose it directly in a browser. Inter and its license ship with each server package. Install the V23 server to get the new workspace in the APK.
+Open **Appearance** (palette icon) to change display mode, text size and transparency on this device. Use the **Theme** menu in Eagle Shift to choose a colour, or choose it directly in a browser. Inter and its license ship with each server package. Install the V24 server to get the new workspace in the APK.
 
 Use **Find a tool** on the module dashboard to filter long menus. Vehicle lists switch to labelled records on narrow screens. Trip activity counts records by dispatch date, including cancellations. Choose a day to inspect its trips. Practice mode includes zero-fare training trips.
 
@@ -168,7 +179,7 @@ Office and web installations do **not** sync. Choose one for live records. Befor
 
 ## Deployment and administration
 
-V23 is a pilot build. Shared access requires a server, DNS and HTTPS. The [deployment guide](LAUNCH.md) covers Docker Compose, Caddy, daily snapshots, restore checks and staff roles. Validate the deployment and backup recovery before entering live data.
+V24 is a pilot build. Shared access requires a server, DNS and HTTPS. The [deployment guide](LAUNCH.md) covers Docker Compose, Caddy, daily snapshots, restore checks and staff roles. Validate the deployment and backup recovery before entering live data.
 
 For a separate client installation, review the [seller guide](SELLER.txt) and [client instructions](CLIENT.txt). Keep the seller package, credentials, database files and backups private.
 

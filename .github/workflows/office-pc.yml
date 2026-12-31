@@ -6,7 +6,7 @@ on:
     paths:
       - '.github/workflows/office-pc.yml'
       - 'scripts/check_pc.py'
-      - 'downloads/Eagle-Office-PC-v23.zip'
+      - 'downloads/Eagle-Office-PC-v24.zip'
       - "office-pc/**"
       - "scripts/package_pc.py"
 permissions:
