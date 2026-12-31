@@ -1,3 +1,14 @@
+# V24 manual photo review and loading checks
+
+[Release](https://github.com/srujan66619/Eagle-contractors-fleet-/commit/1b61807) · [HR setup](README.md#manual-photo-review-in-v24)
+
+- [Android 15 emulator](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/52811526646) passed the V23 to V24 upgrade and connection screen check. The instrumented app used a delayed test response to check that progress appears during a slow retry and clears on completion. This fixed a failure in the first V24 build.
+- [Windows launchers](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/52878272039) and the [Office PC server](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/52878272000) passed on Windows runners. The bundles target x64 Python 3.12.
+- 84 Django tests passed, including photo permissions, invalid JPEG rejection, removal of camera metadata, missing photos and pairing by employee ID even for duplicate names. V13–V23 sample upgrades preserved the original records. The web container restored 24 test trips. The two host-only HSTS warnings described below still apply.
+- Chromium tests used synthetic images. They checked side-by-side alignment, unavailable images, delayed navigation, reduced motion, drawer and dashboard animations. In a loaded cloud run the median frame interval was 16.7 ms at 390 and 1366 pixels. Some intervals exceeded 50 ms. These are local observations, not device performance guarantees.
+
+Before launch, review membership of the Mobile HR group. The migration permits this group to see attendance selfies. The comparison uses the current employee portrait and the saved check-in selfie. There is no biometric identification or liveness test. Validate the physical camera, real connectivity and performance on the intended office PC and phones.
+
 # V23 release verification
 
 [Release files](https://github.com/srujan66619/Eagle-contractors-fleet-/commit/12f1a52) · [Desktop and phone screenshots](README.md#explore-the-four-modules) · [Office PC setup](office-pc/READ-FIRST.txt)
