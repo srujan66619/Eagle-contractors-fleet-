@@ -77,7 +77,7 @@ def report(request):
     journals=Posting.objects.filter(date__range=dates)
     wages=amount(journals.filter(payroll__isnull=False))
     stock=amount(journals.filter(movement__kind="Issue"))-amount(journals.filter(movement__kind="Return"))
-    manual=Transaction.objects.filter(date__range=dates,posting__reversal__isnull=True)
+    manual=Transaction.objects.filter(date__range=dates,posting__isnull=False,posting__reversal__isnull=True)
     extra=amount(manual.filter(kind="Revenue"))
     costs=amount(manual.filter(kind="Expense"))
     gross=revenue-direct-stock

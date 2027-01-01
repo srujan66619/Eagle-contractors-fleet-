@@ -24,15 +24,25 @@ EDIT = "fleet.change_trip"
 
 
 @permission_required(VIEW, raise_exception=True)
+@never_cache
 def live(request):
-    from .views import Period, review_token
+    from .views import Period, review_token, paginate
     period = Period(request.GET)
     q = request.GET.get("q","").strip()
     stage = request.GET.get("stage","")
     requests = period.restrict(Booking.objects.exclude(stage="Assigned").select_related("requested_by"))
     trips = period.restrict(Trip.objects.select_related("driver","vehicle","booking"))
+    dispatch_details = any(request.user.has_perm("fleet."+p) for p in
+                           ("approve_trip","change_trip","quick_trip"))
+    priority = request.GET.get("priority")
+    if priority in ("Emergency","Routine"):
+        requests = requests.filter(emergency=priority=="Emergency")
+        trips = trips.filter(emergency=priority=="Emergency")
     if q:
         common = Q(origin__icontains=q)|Q(destination__icontains=q)|Q(client__icontains=q)
+        if dispatch_details:
+            common |= (Q(patient_name__icontains=q) | Q(reference__icontains=q) |
+                       Q(pickup_reference__icontains=q) | Q(drop_reference__icontains=q))
         prefix,_,digits=q.upper().partition("-")
         if prefix in ("TRP","REQ") and digits.isascii() and digits.isdigit() and len(digits)<16:
             if prefix=="REQ":
@@ -46,8 +56,6 @@ def live(request):
                 common |= Q(pk=int(q))
             requests = requests.filter(common)
             trips = trips.filter(common|Q(driver__name__icontains=q)|Q(vehicle__registration__icontains=q))
-    for booking in requests:
-        booking.review_token=review_token(booking)
     rows = sorted([*requests,*trips],key=lambda row:(row.date,row.pk),reverse=True)
     totals = Counter(row.stage for row in rows)
     totals["Active"] = sum(totals[k] for k in ("Draft","Approved","Assigned","Started","Reopened"))
@@ -56,15 +64,21 @@ def live(request):
         rows = [row for row in rows if row.stage not in ("Completed","Cancelled","Closed")]
     elif stage:
         rows = [row for row in rows if row.stage==stage]
+    result = paginate(request,rows)
+    rows = result["rows"]
+    for booking in rows:
+        if isinstance(booking,Booking):
+            booking.review_token = review_token(booking)
     if request.brand.finance and request.user.has_perm("fleet.view_expense"):
-        costs = Expense.objects.filter(trip__in=trips, posting__reversal__isnull=True, review="Approved")
+        costs = Expense.objects.filter(trip_id__in=[r.pk for r in rows if isinstance(r,Trip)], posting__reversal__isnull=True, review="Approved")
         amounts = dict(costs.values_list("trip_id").annotate(total=Sum("amount")))
         for row in rows:
             if isinstance(row,Trip):
                 row.cost = amounts.get(row.pk,0)
     params=request.GET.copy()
     params.pop("stage",None)
-    return render(request,"live.html",dict(key="live",rows=rows,filters=filters,period=period,
+    params.pop("page",None)
+    return render(request,"live.html",dict(key="live",**result,dispatch_details=dispatch_details,priority=priority,filters=filters,period=period,
                   q=q,stage=stage,params=params.urlencode()))
 
 
@@ -205,7 +219,8 @@ def drivers(request):
     for trip in period.restrict(Trip.objects.select_related("vehicle")).order_by("-date","-pk"):
         shifts[trip.driver_id].append(trip)
     rows=[]
-    for driver in Driver.objects.filter(name__icontains=request.GET.get("q","")).order_by("name"):
+    q=request.GET.get("q","").strip()
+    for driver in Driver.objects.filter(Q(name__icontains=q)|Q(code__icontains=q)).order_by("name"):
         jobs=shifts[driver.pk]
         done=[job for job in jobs if job.status=="Completed"]
         state=("Inactive" if not driver.active else "Expired" if driver.expiry<today else
@@ -219,13 +234,48 @@ def trip_totals(request):
     import csv
     from .views import Period
     from .owner import csv_row
-    period=Period(request.GET)
-    trips=period.restrict(Trip.objects.filter(status="Completed").select_related("driver","vehicle"))
+    import calendar
+    base=Trip.objects.filter(status="Completed").select_related("driver","vehicle")
+
+    class ReportPeriod(Period):
+        year=forms.IntegerField(required=False,min_value=1900,max_value=9999)
+        month=forms.MultipleChoiceField(required=False,widget=forms.CheckboxSelectMultiple,
+            choices=[(i,calendar.month_abbr[i]) for i in range(1,13)])
+        flow=forms.ChoiceField(required=False,choices=[("","Income and expenditure"),
+            ("income","Income only"),("expenses","Expenditure only")])
+        vehicle=forms.ChoiceField(required=False)
+        driver=forms.ChoiceField(required=False)
+        origin=forms.ChoiceField(label="Pickup",required=False)
+        destination=forms.ChoiceField(label="Drop",required=False)
+
+        def clean(self):
+            data=super().clean()
+            if data.get("month") and not data.get("year"):
+                self.add_error("year","Select a year for the chosen months.")
+            return data
+
+    period=ReportPeriod(request.GET)
+    for field,label in (("vehicle","vehicle__registration"),("driver","driver__name"),
+                        ("origin","origin"),("destination","destination")):
+        values=base.order_by(label,field).values_list(field,label).distinct()
+        period.fields[field].choices=[("","All")]+list(values)
+    trips=period.restrict(base)
+    if period.is_valid():
+        data=period.cleaned_data
+        for field in ("vehicle","driver","origin","destination"):
+            if data[field]:
+                trips=trips.filter(**{field:data[field]})
+        if data["year"]:
+            trips=trips.filter(date__year=data["year"])
+        if data["month"]:
+            trips=trips.filter(date__month__in=data["month"])
     client = request.GET.get("client", "").strip()[:100]
     if client:
         trips = trips.filter(client__icontains=client)
+    routes=[]
     rows=[]
-    for trip in trips.prefetch_related("expense_set__posting__reversal","receipt_set__posting__reversal").order_by("-date"):
+    for trip in trips.prefetch_related("expense_set__posting__reversal","receipt_set__posting__reversal").order_by("-date","-pk"):
+        routes.append([trip.origin,trip.destination])
         def valid(item):
             return not hasattr(getattr(item,"posting",None),"reversal")
         cost=sum(e.amount for e in trip.expense_set.all() if e.review=="Approved" and valid(e))
@@ -245,6 +295,20 @@ def trip_totals(request):
                 summary[i] += value
         rows = sorted(by_client.values(), key=lambda row: (-row[-1], row[0]))
         heads = ["Client", "Trips"] + heads[5:]
+    group_columns = 2 if grouped else 5
+    if not grouped and request.GET.get("route"):
+        heads[group_columns:group_columns]=["Pickup","Drop"]
+        for row,route in zip(rows,routes):
+            row[group_columns:group_columns]=route
+        group_columns+=2
+    flow = period.cleaned_data.get("flow")
+    metrics = {"income":[0,3,4],"expenses":[1]}.get(flow,range(5))
+    if flow:
+        def project(row):
+            return row[:group_columns]+[row[group_columns+i] for i in metrics]
+        heads=project(heads)
+        rows=[project(row) for row in rows]
+        totals=[totals[i] for i in metrics]
     if "csv" in request.GET:
         if not period.is_valid():
             return HttpResponse("Check the report dates.", status=400)
@@ -255,20 +319,22 @@ def trip_totals(request):
         for row in rows:
             writer.writerow(csv_row(row))
         return response
-    return render(request,"trip_totals.html",dict(key="tripreport",period=period,rows=rows,heads=heads,totals=totals,grouped=grouped,client=client))
+    return render(request,"trip_totals.html",dict(key="tripreport",period=period,rows=rows,heads=heads,totals=totals,grouped=grouped,group_columns=group_columns,client=client))
 
 
 @permission_required(["fleet.view_posting","fleet.view_receipt","fleet.view_expense"],raise_exception=True)
 def orchestration(request):
-    from .views import Period, review_token
+    from .views import Period, review_token, paginate
     period=Period(request.GET)
     rows=[]
-    for kind,source in (("receipt",Receipt.objects.filter(posting=None)),
-                        ("expense",Expense.objects.filter(posting=None,review="Approved"))):
+    from .finance import draft_sources
+    for kind,source in draft_sources(request.user).items():
         for item in period.restrict(source):
             rows.append(dict(date=item.date,kind=kind,pk=item.pk,status="Draft",token=review_token(item),
-                             label=item.reference if kind=="receipt" else f"{item.category} #{item.pk}",
-                             group="Revenue" if kind=="receipt" else "Expense",amount=item.amount))
+                             label=(item.reference if kind=="receipt" else f"{item.category} #{item.pk}"
+                                    if kind=="expense" else f"{item.reference} · {item.head} · {item.account}"),
+                             group=item.kind if kind=="manual" else "Revenue" if kind=="receipt" else "Expense",
+                             amount=item.amount))
     for item in period.restrict(Posting.objects.select_related("reversal")):
         status="Reversal" if item.reversal_of_id else "Reversed" if hasattr(item,"reversal") else "Posted"
         group=("Revenue" if item.credit=="Trip revenue" or item.credit.startswith("Revenue · ") else
@@ -280,7 +346,11 @@ def orchestration(request):
              sum(row["amount"] for row in rows if row["status"]==status)) for status in statuses]
     status=request.GET.get("status","")
     group=request.GET.get("group","")
+    q=request.GET.get("q","").strip()[:120]
+    if q:
+        rows=[row for row in rows if q.casefold() in " ".join(
+            [row["label"],getattr(row.get("entry"),"debit",""),getattr(row.get("entry"),"credit","")]).casefold()]
     rows=[row for row in rows if (not status or status==row["status"]) and (not group or group==row["group"])]
     rows.sort(key=lambda row:(row["date"],row["pk"]),reverse=True)
-    return render(request,"orchestration.html",dict(key="orchestration",period=period,rows=rows,statuses=statuses,
+    return render(request,"orchestration.html",dict(key="orchestration",period=period,**paginate(request,rows),q=q,statuses=statuses,
                   totals=totals,groups=["Revenue","Expense","Other"],status=status,group=group))

@@ -18,8 +18,8 @@ modules={"vehicles":Vehicle,"drivers":Driver,"trips":Trip,"expenses":Expense,"do
 
 from .models import Department, Employee, Timesheet, Leave, Payroll, Warehouse, Supplier, Item, Movement, Transaction, Posting
 
-from .models import PartyType, RouteStop, Party, SalaryPlan, Holiday, LeavePolicy, Account
-modules.update(stops=RouteStop, partytypes=PartyType, mobileprofiles=MobileProfile, paymentaccounts=PaymentAccount, organization=OrganizationEntry, services=AdditionalService, parties=Party, salaries=SalaryPlan, holidays=Holiday, policies=LeavePolicy, accounts=Account)
+from .models import AttendancePolicy, PartyType, RouteStop, Party, SalaryPlan, Holiday, LeavePolicy, Account
+modules.update(shiftpolicies=AttendancePolicy,stops=RouteStop, partytypes=PartyType, mobileprofiles=MobileProfile, paymentaccounts=PaymentAccount, organization=OrganizationEntry, services=AdditionalService, parties=Party, salaries=SalaryPlan, holidays=Holiday, policies=LeavePolicy, accounts=Account)
 modules.update(departments=Department, employees=Employee, timesheets=Timesheet,
                leaves=Leave, payroll=Payroll, warehouses=Warehouse, suppliers=Supplier,
                items=Item, movements=Movement, transactions=Transaction)
@@ -67,6 +67,14 @@ def home(request):
     if request.user.has_perm("fleet.view_expense"):
         overview["pending"]=Expense.objects.filter(review="Pending").count()
     return render(request,"home.html",dict(**overview,key="fleet" if request.path=="/fleet/" else "",nav=modules,today=today,alerts=alerts,active=active,vehicles=vehicles,total=total or 0))
+
+def paginate(request, rows):
+    from django.core.paginator import Paginator
+    sizes = ("25","50","100")
+    limit = request.GET.get("size")
+    page = Paginator(rows,int(limit) if limit in sizes else 25).get_page(request.GET.get("page"))
+    return dict(page=page, rows=page.object_list, sizes=sizes)
+
 
 class Period(forms.Form):
     start = forms.DateField(required=False, widget=forms.DateInput(attrs={"type":"date"}))
@@ -127,6 +135,15 @@ def records(request,key):
         elif expiry=="Missing":
             items=items.filter(document__isnull=True)
         fields.insert(2,"compliance")
+    if model is Driver:
+        today=localdate()
+        expiry=request.GET.get("expiry")
+        if expiry=="Expired":
+            items=items.filter(expiry__lt=today)
+        if expiry=="Expiring":
+            items=items.filter(expiry__range=(today,today+timedelta(days=30)))
+        if expiry=="Current":
+            items=items.filter(expiry__gt=today+timedelta(days=30))
     if model in (Expense,Receipt):
         items=items.select_related("posting__reversal")
         fields.append("posting_status")
@@ -141,9 +158,11 @@ def records(request,key):
         if state in options:
             items=items.filter(active=state=="Active")
     elif model is Transaction:
-        options=["Posted","Reversed"]
-        if state in options:
-            items=items.filter(posting__reversal__isnull=state=="Posted")
+        options=["Draft","Posted","Reversed"]
+        if state=="Draft":
+            items=items.filter(posting=None)
+        elif state in options:
+            items=items.filter(posting__isnull=False,posting__reversal__isnull=state=="Posted")
         items=items.select_related("posting__reversal")
     elif model is Document:
         options=["Expired","Expiring","Current"]
@@ -182,7 +201,7 @@ def records(request,key):
             obj.compliance = ("No documents" if not dates else "Expired" if min(dates)<today
                 else "Expiring" if min(dates)<=today+timedelta(days=30) else "Recorded dates current")
         if model is Transaction:
-            obj.posting_status="Reversed" if hasattr(obj.posting,"reversal") else "Posted"
+            obj.posting_status="Draft" if not obj.posting_id else "Reversed" if hasattr(obj.posting,"reversal") else "Posted"
         if model is Driver:
             obj.eligibility="Eligible" if obj.active and obj.expiry>=localdate() else "Unavailable"
         if model in (Expense,Receipt):
@@ -199,7 +218,7 @@ def records(request,key):
         for _,row in rows:
             writer.writerow(["'"+v if v.lstrip().startswith(("=","+","-","@")) else v for v in row])
         return response
-    return render(request,"list.html",dict(nav=modules,key=key,vehicle_filter=vehicle_filter,record_name=model._meta.verbose_name,fields=fields,rows=rows,q=query,period=period,state=state,options=options,kinds=kinds,
+    return render(request,"list.html",dict(nav=modules,key=key,vehicle_filter=vehicle_filter,record_name=model._meta.verbose_name,fields=fields,**paginate(request,rows),q=query,period=period,state=state,options=options,kinds=kinds,
         add=request.user.has_perm("fleet.add_"+model._meta.model_name),
         edit=model not in locked and request.user.has_perm("fleet.change_"+model._meta.model_name)))
 
@@ -217,8 +236,15 @@ def editor(request,key,pk=None):
         model=Booking
     else:
         model=access(request,key,"change" if pk else "add")
-    if model in locked and pk: raise PermissionDenied
+    if model in locked and model is not Transaction and pk: raise PermissionDenied
     obj=get_object_or_404(model.objects.select_for_update(),pk=pk) if pk else None
+    draft_token = None
+    if model is Transaction and obj:
+        if obj.posting_id or not request.user.has_perm("fleet.view_transaction"):
+            raise PermissionDenied
+        draft_token = review_token(obj)
+        if request.method=="POST" and request.POST.get("token")!=draft_token:
+            return HttpResponse("Draft changed. Refresh before saving.",status=409)
     if model is Timesheet and obj and hasattr(obj,"mobileshift"):
         return HttpResponse("Mobile timesheet is locked.",status=409)
     if model is Booking and pk and obj.stage!="Draft":
@@ -327,6 +353,9 @@ def editor(request,key,pk=None):
     if model in (Trip,Booking,Invoice,Transaction) and request.user.has_perm("fleet.view_party"):
         name="party" if model is Transaction else "client"
         form.fields[name].widget.attrs["list"]="party-list"
+    if model is AttendancePolicy:
+        for name in ("starts","ends"):
+            form.fields[name].widget=forms.TimeInput(format="%H:%M",attrs={"type":"time"})
     if model is Transaction:
         form.fields["head"].widget.attrs["list"]="account-list"
     rates=[]
@@ -351,17 +380,8 @@ def editor(request,key,pk=None):
                 if model is Movement:
                     form.instance.operator=request.user.username
                 if model is Transaction:
-                    if not request.user.has_perm("fleet.add_posting"):
-                        raise PermissionDenied
-                    entry=form.instance
-                    if entry.date > localdate():
-                        raise forms.ValidationError("Future entries cannot be posted.")
-                    if Account.objects.exists() and not Account.objects.filter(kind=entry.kind,name=entry.head,active=True).exists():
-                        raise forms.ValidationError("Choose an active account matching the transaction type.")
-                    account=entry.kind+" · "+entry.head
-                    debit,credit=(entry.account,account) if entry.kind=="Revenue" else (account,entry.account)
-                    entry.posting=Posting.objects.create(reference=entry.reference,date=entry.date,
-                        amount=entry.amount,debit=debit,credit=credit,operator=request.user.username)
+                    from .finance import prepare_entry
+                    prepare_entry(form.instance,request.user,post=request.POST.get("draft")!="1")
                 if model in (Payroll,Movement):
                     from .accounting import integrate
                     integrate(form.instance,request.user.username)
@@ -390,7 +410,7 @@ def editor(request,key,pk=None):
             if model in (Expense,Receipt) and form.instance.trip_id and request.user.has_perm("fleet.view_trip"):
                 return redirect(f"/trips/{form.instance.trip_id}/sheet/")
             return redirect(f"/{key}/")
-    return render(request,"edit.html",dict(nav=modules,key=key,form=form,pk=pk,rates=rates,booking=booking,linked_trip=linked_trip,
+    return render(request,"edit.html",dict(nav=modules,key=key,form=form,pk=pk,draft_token=draft_token,rates=rates,booking=booking,linked_trip=linked_trip,
         vehicle_categories=dict(Vehicle.objects.values_list("id","category")) if model is Trip else {},
         payment_methods=dict(PaymentAccount.objects.filter(active=True).values_list("id","method")) if model is Receipt else {},
         warning_dates=warning_dates,today=localdate(),suggestions=suggestions,existing=existing,papers=papers,kind=model._meta.verbose_name, sections=sections,

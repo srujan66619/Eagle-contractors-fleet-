@@ -12,6 +12,12 @@
 {% if trip.booking_id %}<p>Request {{trip.booking}} · Approved by {{trip.booking.approved_by|default:"—"}}</p>{% endif %}
 <p>{{trip.date}} {{trip.scheduled_time|default:""}} · {{trip.vehicle}} · {{trip.driver}} · {{trip.client}}</p>
 <p>{% if trip.emergency %}Emergency · {% endif %}{{trip.services}}</p>
+{% if perms.fleet.change_trip or perms.fleet.approve_trip or perms.fleet.quick_trip %}
+{% if trip.patient_name or trip.reference or trip.pickup_reference or trip.drop_reference %}
+<details class="action"><summary>Dispatch details</summary>
+<p>{{trip.purpose}} {{trip.patient_name}} · {{trip.reference_type}} {{trip.reference}}</p>
+<p>Pickup · {{trip.pickup_reference|default:"—"}}<br>Drop · {{trip.drop_reference|default:"—"}}</p></details>
+{% endif %}{% endif %}
 {% include "expired.html" %}<section>
 <a>Distance (km)<b>{{trip.distance|default_if_none:"—"}}</b></a>
 <a>Waiting (min)<b>{{trip.waiting_minutes|default:0}}</b></a>

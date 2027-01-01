@@ -2,12 +2,17 @@
 {% block content %}
 <a href="/?overview=1">← Overview</a>
 <header><h1>{{panel.title}}</h1>
-{% if key == "finance" and perms.fleet.add_transaction and perms.fleet.add_posting %}<a class="btn" href="/transactions/new/">＋ Manual entry</a>
+{% if key == "finance" and perms.fleet.add_transaction %}<a class="btn" href="/transactions/new/">＋ Manual entry</a>
 {% elif key == "inventory" and perms.fleet.add_movement %}<a class="btn" href="/movements/new/">＋ Stock movement</a>
 {% elif key == "hrm" and perms.fleet.add_employee %}<a class="btn" href="/employees/new/">＋ Employee</a>{% endif %}</header>
 {% include "links.html" %}
 {% if key == "finance" %}<p>This month’s posted entries only. Owner report uses completed trips and operating costs. New paid payroll and valued stock issues post automatically. Record each cost once.</p>{% endif %}
 <section>{% for path,title,value in stats %}<a href="/{{path}}/">{{title}}<b>{{value}}</b></a>{% endfor %}</section>
+{% if attendance %}<article><h2>Attendance by day</h2>
+<form class="search">{{attendance.as_p}}<button>Show attendance</button></form>
+{% if summary %}<p>Active employees · {{attendance.cleaned_data.day}} · {{attendance.cleaned_data.employee|default:"All employees"}}</p>
+<div class="attendance-day">{% for status,n in summary %}<div><strong>{{n}}</strong>{{status}}</div>{% endfor %}</div>
+<p>Present includes current accepted shifts. Missing check-ins are counted under No record. Only approved timesheets contribute hours.</p>{% endif %}</article>{% endif %}
 <div class="boards">{% for path,title,rows in tables %}<article><header><h2>{{title}}</h2><a href="/{{path}}/">View all →</a></header>
 {% for first,second,third in rows %}<div class="row"><strong>{{first}}</strong><span>{{second}}</span>{{third}}</div>{% empty %}<p>No records yet.</p>{% endfor %}</article>{% endfor %}</div>
 {% endblock %}

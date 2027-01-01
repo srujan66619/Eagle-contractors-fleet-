@@ -5,12 +5,13 @@
 <div class="stages dispatch">
 {% for name,n in filters %}<a href="?{{params}}&amp;stage={{name}}" {% if stage == name %}aria-current="true"{% endif %}>{{name}}<b>{{n}}</b></a>{% endfor %}
 </div>
-<form class="search"><input name="q" placeholder="Trip, route, client, driver or vehicle" aria-label="Search live trips" value="{{q}}">
-{{period.as_p}}{% if stage %}<input type="hidden" name="stage" value="{{stage}}">{% endif %}<button>Search</button><a href="/live/">Reset</a></form>
-<article class="runs"><header><h2>{{stage|default:"All trips"}} · {{rows|length}}</h2>{% if stage %}<a href="?{{params}}">All stages</a>{% endif %}</header>
+<form class="search"><input name="q" placeholder="{% if dispatch_details %}Trip ID, patient, reference or route{% else %}Trip, route, client, driver or vehicle{% endif %}" aria-label="Search live trips" value="{{q}}">
+<select name="priority" aria-label="Priority"><option value="">All priorities</option><option {% if priority == "Emergency" %}selected{% endif %}>Emergency</option><option {% if priority == "Routine" %}selected{% endif %}>Routine</option></select>
+{% include "page_size.html" %}{{period.as_p}}{% if stage %}<input type="hidden" name="stage" value="{{stage}}">{% endif %}<button>Search</button><a href="/live/">Reset</a></form>
+<article class="runs"><header><h2>{{stage|default:"All trips"}} · {{page.paginator.count}}</h2>{% if stage %}<a href="?{{params}}">All stages</a>{% endif %}</header>
 {% for row in rows %}
 <div class="run">
-<div><small>{{row}} {% if row.booking_id %} · {{row.booking}}{% endif %} {% if row.emergency %} · Emergency{% endif %}</small><strong>{{row.origin}} → {{row.destination}}</strong>{{row.date|date:"d M Y"}} {{row.scheduled_time|default:""}}</div>
+<div><small>{{row}} {% if row.booking_id %} · {{row.booking}}{% endif %} {% if row.emergency %} · Emergency{% endif %}</small><strong>{{row.origin}} → {{row.destination}}</strong>{{row.date|date:"d M Y"}} {{row.scheduled_time|default:""}}{% if dispatch_details %}<small>{{row.patient_name}} {% if row.reference %}· {{row.reference}}{% endif %}</small>{% endif %}</div>
 <div>{% if row.vehicle_id %}{{row.vehicle}} · {{row.vehicle.category}}<strong>{{row.driver}}</strong>{% else %}{{row.client|default:"Awaiting dispatch"}}{% if row.requested_by_id %}<br>Requested by {{row.requested_by}}{% endif %}{% endif %}</div>
 <div>{% if row.vehicle_id %}<strong>Fare ₹{{row.fare}}</strong>{% if row.cost != None %}Approved costs ₹{{row.cost}}{% endif %}{% endif %}</div>
 <b>{{row.stage}}</b>
@@ -23,4 +24,4 @@
 {% endif %}</div>
 </div>
 {% empty %}<p>No trips match these filters.</p>{% endfor %}</article>
-{% endblock %}
+{% include "pages.html" %}{% endblock %}

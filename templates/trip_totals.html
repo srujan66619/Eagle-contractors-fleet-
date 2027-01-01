@@ -2,11 +2,27 @@
 {% block content %}
 <header><h1>Trip finance report</h1><button onclick="print()">Print / PDF</button></header>
 <p>Completed trips by dispatch date. Margin deducts approved direct expenses. Receipts and expenses include all dates and exclude reversals.</p>
-<form class="search">{{period.as_p}}
+<form class="search">
+{{period.non_field_errors}}
+{{period.start.as_field_group}}{{period.end.as_field_group}}
+{{period.flow.as_field_group}}
+<details {% if request.GET.month or request.GET.year or request.GET.vehicle or request.GET.driver or request.GET.origin or request.GET.destination or period.errors %}open{% endif %}>
+<summary>Months, vehicle, driver and stops</summary>
+<div class="report-filters">
+<label>Calendar year {{period.year.errors}}{{period.year}}</label>
+<fieldset><legend>Months · leave blank for all</legend>{{period.month.errors}}{{period.month}}</fieldset>
+{% for field in period %}{% if field.name == "vehicle" or field.name == "driver" or field.name == "origin" or field.name == "destination" %}
+<label>{{field.label}}{{field.errors}}{{field}}</label>{% endif %}{% endfor %}
+<label><input type="checkbox" name="route" value="1" {% if request.GET.route %}checked{% endif %}> Include pickup and drop columns on individual trips</label>
+</div></details>
 <label>Client<input name="client" value="{{client}}" maxlength="100" placeholder="All clients"></label>
 <label>Show<select name="group"><option value="trip">Individual trips</option><option value="client" {% if grouped %}selected{% endif %}>Balances by client</option></select></label><button>Apply</button><button name="csv">Export CSV</button></form>
 {% if grouped %}<p>Highest outstanding balance first. Client names are grouped by exact spelling.</p>{% endif %}
-<article><table><thead><tr>{% for name in heads %}<th>{{name}}</th>{% endfor %}</tr></thead>
+<p class="printonly">Dispatch {{period.start.value|default:"all"}} – {{period.end.value|default:"all"}} · {{period.year.value|default:""}} {{period.month.value|join:", "}} {{client}} {{period.flow.value|default:""}} </p>
+<details class="print-columns"><summary>Choose columns to print</summary>
+{% for name in heads %}<label><input checked type="checkbox" data-column="{{forloop.counter0}}"> {{name}}</label> {% endfor %}</details>
+<article class="records"><table id="tripRegister"><thead><tr>{% for name in heads %}<th>{{name}}</th>{% endfor %}</tr></thead>
 {% for row in rows %}<tr>{% for value in row %}<td>{{value}}</td>{% endfor %}</tr>{% endfor %}
-<tr><th colspan="{% if grouped %}2{% else %}5{% endif %}">Total INR</th>{% for value in totals %}<th>{{value|floatformat:2}}</th>{% endfor %}</tr></table></article>
+<tr><th colspan="{{group_columns}}">Total INR</th>{% for value in totals %}<th>{{value|floatformat:2}}</th>{% endfor %}</tr></table></article>
+<script src="/static/register.js"></script>
 {% endblock %}

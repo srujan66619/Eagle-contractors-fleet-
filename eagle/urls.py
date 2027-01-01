@@ -19,6 +19,7 @@ from fleet import staff_reports
 from fleet import shift_tracking
 urlpatterns=[
     path("mobileattendance/<int:pk>/track/",shift_tracking.track),
+    path("mobileattendance/routes/",shift_tracking.my_route),
     path("locations/history/",shift_tracking.history),
     path("credits/",staff_reports.credits),
     path("credits/<int:pk>/review/",staff_reports.decide),

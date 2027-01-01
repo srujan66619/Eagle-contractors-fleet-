@@ -81,12 +81,21 @@ def analysis(request):
                 totals[name]+=value
     parties=defaultdict(lambda:[0,Decimal(0),Decimal(0)])
     trips=Trip.objects.filter(status="Completed").annotate(done=Coalesce("completed_on","date"))
-    for trip in period.restrict(trips,"done").prefetch_related("expense_set"):
+    for trip in period.restrict(trips,"done").prefetch_related("expense_set__posting__reversal"):
         group=parties[trip.client or "Unassigned"]
         group[0]+=1
         group[1]+=trip.fare
-        group[2]+=sum(e.amount for e in trip.expense_set.filter(review="Approved",posting__reversal__isnull=True))
+        group[2]+=sum(e.amount for e in trip.expense_set.all() if e.review=="Approved" and not hasattr(getattr(e,"posting",None),"reversal"))
     rows=[(name,n,fare,cost,fare-cost) for name,(n,fare,cost) in sorted(parties.items())]
+    if "csv" in request.GET and not period.is_valid():
+        return HttpResponse("Check the report dates.", status=400)
+    if request.GET.get("csv")=="profit":
+        response=HttpResponse(content_type="text/csv",headers={"Content-Disposition":"attachment; filename=profit-loss.csv"})
+        writer=csv.writer(response)
+        writer.writerow(["Posted account","Income less expense (INR)"])
+        writer.writerows(csv_row(row) for row in sorted(totals.items()))
+        writer.writerow(["Net",sum(totals.values())])
+        return response
     if "csv" in request.GET and period.is_valid():
         response=HttpResponse(content_type="text/csv",headers={"Content-Disposition":"attachment; filename=parties.csv"})
         writer=csv.writer(response)

@@ -84,3 +84,16 @@ section>*:only-child{grid-column:1/-1}
 .row{gap:8px;font-size:13px}.search{gap:8px}.search>*{flex:1 1 42%}
 input,textarea,select{font-size:16px}button,.btn{padding:9px 12px;font-size:13px}
 }
+
+.report-filters{display:grid;gap:12px;padding:14px 0;max-width:100%}
+.report-filters fieldset{min-width:0}
+.report-filters #id_month{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.report-filters select{width:100%;max-width:22rem}
+.report-filters label,.print-columns label{font-size:.92rem}
+.print-columns label{display:inline-flex;align-items:center;gap:.4rem;padding:.55rem}
+#tripRegister [hidden]{display:none!important}
+@media print{.print-columns{display:none}}
+
+.attendance-day{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:12px;margin-block:18px}
+.attendance-day strong{display:block;font-size:1.4rem}
+.report-filters input[type=checkbox]{height:auto;width:auto}

@@ -3,7 +3,7 @@ EAGLE FLEET | START HERE
 1. Windows 10/11 laptop lo Python 3.12 x64 install cheyyi.
    https://www.python.org/downloads/windows/
    Installer lo Add Python to PATH select cheyyi.
-2. Eagle-Suite-v24.zip meeda right click > Extract All. Extract chesina folder open cheyyi.
+2. Eagle-Suite-v25.zip meeda right click > Extract All. Extract chesina folder open cheyyi.
    ZIP lopala nunchi launch cheyyaku. client-base.zip ni extract cheyyalsina avasaram ledu.
 3. Try-Demo.cmd double click cheyyi. Username, email (optional), strong password create
    cheyyi. Password type chesthe characters kanapadavu. Repeat cheyyi.
@@ -157,12 +157,12 @@ V24 - HR photo review
 V24 display settings
 - Top bar lo palette icon click chesi Light, Dark leda Match device select cheyyi.
   Text size > Larger, Reduce transparency kuda try cheyyi. Form lo type chesinavi alage untayi.
-- Phone lo Eagle Shift menu > Theme lo colour marchu. V24 workspace kosam server kuda V24 ki update cheyyali.
+- Phone lo Eagle Shift menu > Theme lo colour marchu. V25 workspace kosam server kuda V25 ki update cheyyali.
 - Phone, PC ki okate live data kavali ante Office PC package lo READ-FIRST.txt follow avvu.
   Check-Connection.cmd tho local server, public HTTPS rendu test cheyyi. Demo data sync avvadu.
 
-V24 final check and upgrade
-- V23 close chesi Backup-Eagle.cmd run cheyyi. Backup file verify chesaka V24 ZIP ni
+V25 final check and upgrade
+- V24 close chesi Backup-Eagle.cmd run cheyyi. Backup file verify chesaka V25 ZIP ni
   kottha folder lo Extract All cheyyi. Ade Windows user tho Start-Eagle.cmd open cheyyi.
   Try-Demo.cmd separate practice data kosam. Mee office entries demo lo kanipinchavu.
 - HRM > Leave policies lo policy create chesi employee profile lo assign cheyyi.
@@ -173,3 +173,13 @@ V24 final check and upgrade
 - HRM > Monthly hours lo month, target hours enter cheyyi. OT multiplier, credit ki
   kavalsina hours optional. Mee office rules prakaram enter cheyyi. Idi estimate maatrame.
   Payroll, leave balance automatic ga maaravu. CSV export chesi verify cheyyi.
+
+V25 lo first test data tho check cheyyi
+- Drivers lo Driver ID ivvu. Live trips lo patient peru, reference, Emergency filter check cheyyi.
+- HRM > Attendance policies lo Employee shift peru exact ga ivvu. Office rules confirm ayyaka
+  Active tick cheyyi. Missing punch suggestion valla salary automatic ga taggadu.
+- Mobile attendance > My day route lo mee login ki sambandhinchina GPS samples maatrame kanipisthayi.
+- Finance > Manual entries lo Save draft cheyyi. General ledger nunchi okasari Post cheyyi.
+  Cash/Bank/UPI account meeda click chesi opening, closing check cheyyi.
+- Trip finance report lo year, months, vehicle, driver, pickup, drop select cheyyi.
+  Choose columns to print tho PDF columns select cheyyachu. CSV lo report columns anni untayi.

@@ -4,7 +4,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils.timezone import localdate
-from fleet.models import Posting, Movement, Payroll, Trip, Receipt, Expense
+from fleet.models import Posting, Movement, Payroll, Trip, Receipt, Expense, Transaction
 
 
 class Command(BaseCommand):
@@ -104,7 +104,7 @@ class Command(BaseCommand):
             check(False,pay,"paid without journal")
         for trip in Trip.objects.filter(receipt__isnull=False).distinct():
             check(not trip.paid or (trip.status=="Completed" and trip.paid<=trip.fare),trip,"receipt mismatch")
-        drafts = Receipt.objects.filter(posting=None).count()+Expense.objects.filter(
+        drafts = Transaction.objects.filter(posting=None).count()+Receipt.objects.filter(posting=None).count()+Expense.objects.filter(
             review="Approved",posting=None).count()
         self.stdout.write(f"{count} journals, {len(balances)} stock items, {drafts} drafts")
         if errors:

@@ -1,11 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
-<header><h1>Employee day routes</h1><a href="/locations/">Live locations →</a></header>
+<header>{% if personal %}<h1>My day route</h1><a href="/mobileattendance/">Mobile attendance →</a>
+{% else %}<h1>Employee day routes</h1><a href="/locations/">Live locations →</a>{% endif %}</header>
 <p>Opt-in Android samples from the last seven days. Times are IST. Straight lines connect consecutive samples within two minutes. Gaps indicate missing data.</p>
 <form class="search"><label>Date <input type="date" name="day" min="{{first|date:'Y-m-d'}}" max="{{today|date:'Y-m-d'}}" value="{{day|date:'Y-m-d'}}"></label><button name="load" value="1">Load shifts</button>
 <select name="shift" aria-label="Employee shift"><option value="">Select shift</option>{% for shift in shifts %}<option value="{{shift.pk}}" {% if selected.pk == shift.pk %}selected{% endif %}>{{shift.employee}} · {{shift.arrived}}</option>{% endfor %}</select><button>Show route</button></form>
 {% if points %}
 <article><h2>{{selected.employee}} · {{points|length}} samples</h2>
+<p>Start · {{points.0.time}} &nbsp; End · {% with end=points|last %}{{end.time}}{% endwith %} <span id="gapCount"></span></p>
+{% if day == today %}<label><input type="checkbox" id="refreshRoute"> Refresh every 30 seconds while visible</label>{% endif %}
 <link rel="stylesheet" href="/static/leaflet/leaflet.css">
 <div id="routeMap" style="height:380px;z-index:0;background:#deedee"></div>
 <p><button id="play">Play route</button> <output id="stamp"></output></p>

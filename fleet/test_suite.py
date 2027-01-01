@@ -1122,3 +1122,208 @@ class CreditAndHoursTest(TestCase):
         self.assertEqual(self.client.get("/monthlyhours/",dict(data,target=0)).context["rows"],[])
         self.assertFalse(LeaveCredit.objects.exists())
         self.assertEqual(Payroll.objects.get().net,800)
+
+
+class OfficeWorkflowTest(TestCase):
+    def setUp(self):
+        seed()
+        self.admin = User.objects.create_superuser("pilot")
+        self.client.force_login(self.admin)
+        self.today = localdate()
+        self.entry = dict(reference="DAY-001",date=self.today,kind="Expense",head="Parking",
+                          account="Cash",amount="240.50")
+
+    def role(self, name):
+        user = User.objects.create_user(name)
+        user.groups.add(Group.objects.get(name="Eagle "+name))
+        self.client.force_login(user)
+        return user
+
+    def test_manual_draft_edit_review_post_reverse(self):
+        from .views import review_token
+        from decimal import Decimal
+        from django.core.management import call_command
+        from io import StringIO
+        owner = lambda: self.client.get("/owner/").context["net"]
+        before = owner()
+        count = self.client.get("/statement/").context["drafts"]
+        draft = dict(self.entry,draft="1")
+        self.assertEqual(self.client.post("/transactions/new/",draft).status_code,302)
+        obj = Transaction.objects.get(reference="DAY-001")
+        self.assertIsNone(obj.posting)
+        self.assertEqual(before,owner())
+        self.assertEqual(count+1,self.client.get("/statement/").context["drafts"])
+        self.assertContains(self.client.get("/transactions/?state=Draft"),"Edit draft")
+        self.assertNotContains(self.client.get("/transactions/?state=Posted&csv=1"),"DAY-001")
+        self.assertContains(self.client.get("/orchestration/?status=Draft&group=Expense&q=Parking"),"DAY-001")
+        post=dict(kind="manual",id=obj.pk,token=review_token(obj))
+        self.role("Accounts")
+        self.assertNotContains(self.client.get("/ledger/"),"DAY-001")
+        self.assertEqual(self.client.post("/ledger/",post).status_code,403)
+        self.role("Finance")
+        edit=f"/transactions/{obj.pk}/"
+        self.assertEqual(self.client.post(edit,draft).status_code,409)
+        self.assertEqual(self.client.post(edit,dict(draft,token=post["token"],amount="250.25")).status_code,302)
+        self.assertEqual(self.client.post("/ledger/",post).status_code,409)
+        obj.refresh_from_db()
+        post.update(token=review_token(obj))
+        self.assertEqual(self.client.post("/ledger/",post).status_code,302)
+        self.assertEqual(self.client.post("/ledger/",post).status_code,404)
+        self.assertEqual(self.client.post(edit,draft).status_code,403)
+        self.assertEqual(Posting.objects.filter(reference="DAY-001").count(),1)
+        self.client.force_login(self.admin)
+        self.assertEqual(owner(),before-Decimal("250.25"))
+        obj.refresh_from_db()
+        self.assertEqual(self.client.post("/ledger/",dict(kind="reverse",id=obj.posting_id,reason="Error")).status_code,302)
+        self.assertEqual(owner(),before)
+        self.assertContains(self.client.get("/transactions/?state=Reversed"),"DAY-001")
+        call_command("checkbooks",stdout=StringIO())
+
+    def test_draft_requires_current_head_and_date(self):
+        from .models import Account
+        from .views import review_token
+        from datetime import timedelta
+        head=Account.objects.create(code="P1",kind="Expense",name="Parking")
+        for index,day in enumerate([self.today,self.today+timedelta(days=1)]):
+            draft=dict(self.entry,reference=f"ref-{index}",date=day,draft="1")
+            self.client.post("/transactions/new/",draft)
+        head.active=False
+        head.save()
+        for item in Transaction.objects.filter(posting=None):
+            post=dict(kind="manual",id=item.pk,token=review_token(item))
+            self.assertEqual(self.client.post("/ledger/",post).status_code,409)
+        self.assertEqual(Transaction.objects.filter(posting=None).count(),2)
+
+    def test_account_period_and_safe_export(self):
+        from datetime import timedelta
+        from decimal import Decimal
+        import csv
+        for day,kind,ref,amount in [(1,"Revenue","Yesterday",700),(0,"Expense","=TEST",150)]:
+            data=dict(self.entry,kind=kind,reference=ref,account="UPI",amount=amount,date=self.today-timedelta(days=day))
+            self.assertEqual(self.client.post("/transactions/new/",data).status_code,302)
+        params=dict(account="UPI",start=self.today,end=self.today)
+        page=self.client.get("/ledger/",params)
+        self.assertEqual((page.context["opening"],page.context["closing"]),(700,550))
+        self.assertEqual(page.context["rows"][0][-1],Decimal("550.00"))
+        exported=self.client.get("/ledger/",dict(params,csv=1)).content.decode()
+        self.assertIn("'=TEST",exported)
+        self.assertEqual(list(csv.reader(exported.splitlines()))[-1][-1],"550.00")
+        self.assertEqual(self.client.get("/ledger/",dict(params,end="bad")).status_code,400)
+        self.assertContains(self.client.get("/analysis/?csv=profit"),"Expense · Parking")
+        pk=Posting.objects.get(reference="=TEST").pk
+        self.client.post("/ledger/",dict(kind="reverse",id=pk,reason="Cancelled"))
+        self.assertEqual(self.client.get("/ledger/",params).context["closing"],700)
+        self.assertEqual(self.client.get("/ledger/",dict(params,account="Revenue · Parking")).context["closing"],-700)
+
+    def test_report_month_vehicle_route_and_flow(self):
+        from .models import Trip
+        trip=Trip.objects.filter(status="Completed").first()
+        params=dict(year=trip.date.year,month=[trip.date.month],vehicle=trip.vehicle_id,
+                    driver=trip.driver_id,origin=trip.origin,destination=trip.destination,route=1)
+        for flow,metrics in [("income",["Fare","Received","Due"]),("expenses",["Approved cost"])]:
+            page=self.client.get("/tripreport/",dict(params,flow=flow)).context
+            self.assertEqual(page["heads"][5:],["Pickup","Drop"]+metrics)
+            self.assertIn(str(trip),[r[0] for r in page["rows"]])
+            self.assertEqual(len(page["totals"]),len(metrics))
+            self.assertEqual(len(page["heads"]),len(page["rows"][0]))
+        self.assertEqual(self.client.get("/tripreport/",dict(params,month=13,csv=1)).status_code,400)
+        self.assertEqual(self.client.get("/tripreport/?month=6&csv=1").status_code,400)
+
+    def test_dispatch_details_and_pagination(self):
+        from .models import Trip, Booking
+        trip=Trip.objects.first()
+        trip.patient_name="Sample passenger"
+        trip.reference="PrivateRef"
+        trip.emergency=True
+        trip.save()
+        self.role("Dispatch")
+        for q in ("passenger","PrivateRef"):
+            self.assertEqual(self.client.get("/live/",dict(q=q,priority="Emergency")).context["rows"],[trip])
+            self.assertFalse(self.client.get("/live/",dict(q=q,priority="Routine")).context["rows"])
+        Booking.objects.bulk_create([Booking(origin="Site",destination="East",drop_reference="Zone15") for _ in range(28)])
+        page=self.client.get("/live/?q=Zone15&size=25&page=2")
+        self.assertEqual(len(page.context["rows"]),3)
+        self.assertContains(page,"Previous")
+        self.assertEqual(len(self.client.get("/live/?q=Zone15&size=50").context["rows"]),28)
+        self.role("Accounts")
+        self.assertFalse(self.client.get("/live/?q=passenger").context["rows"])
+        self.assertNotContains(self.client.get(f"/trips/{trip.pk}/sheet/"),"PrivateRef")
+        self.assertNotContains(self.client.get("/trips/?csv=1"),"Sample passenger")
+
+    def check_in(self, code="E9"):
+        from .models import Employee, Department, Site, MobileProfile
+        site,_=Site.objects.get_or_create(name="Office",defaults=dict(latitude=17,longitude=78,radius_metres=100))
+        person=Employee.objects.create(code=code,name="Worker",department=Department.objects.first(),designation="Driver")
+        user=User.objects.create_user(code)
+        profile=MobileProfile.objects.create(user=user,employee=person,site=site)
+        self.client.force_login(user)
+        self.punch=dict(latitude=17,longitude=78,accuracy=5)
+        self.client.post("/mobileattendance/",self.punch)
+        return profile
+
+    def test_own_day_route_and_hr_live_count(self):
+        from .models import MobileShift
+        from django.utils.timezone import now
+        profile=self.check_in()
+        shift=MobileShift.objects.get(profile=profile)
+        def track(state):
+            self.client.force_login(profile.user)
+            samples=[dict(self.punch,time=int(now().timestamp()*1000)+1)] if state=="Sharing" else []
+            self.assertEqual(self.client.post(f"/mobileattendance/{shift.pk}/track/",
+                dict(points=samples,state=state),content_type="application/json").status_code,204)
+        track("Sharing")
+        url="/mobileattendance/routes/"
+        self.assertContains(self.client.get(url),"Play route")
+        self.assertEqual(self.client.get("/locations/history/").status_code,403)
+        self.client.force_login(self.admin)
+        self.assertIn(("punches","Mobile on duty today",1),self.client.get("/hrm/").context["stats"])
+        filt=dict(day=self.today,employee=profile.employee_id)
+        counts=lambda:dict(self.client.get("/hrm/",filt).context["summary"])
+        self.assertEqual(counts()["Present"],1)
+        track("GPS off")
+        self.client.force_login(self.admin)
+        self.assertEqual(counts()["Pending"],1)
+        self.assertEqual(counts()["Present"],0)
+        self.assertIn(("shiftreview","Pending mobile today",1),self.client.get("/hrm/").context["stats"])
+        self.check_in("E10")
+        self.assertEqual(self.client.get(url,dict(shift=shift.pk)).status_code,404)
+        self.assertNotContains(self.client.get(url),"Play route")
+        profile.active=False
+        profile.save()
+        self.client.force_login(profile.user)
+        self.assertEqual(self.client.get(url).status_code,404)
+
+    def test_policy_disabled_holiday_review_and_snapshot(self):
+        from .models import Holiday, MobileShift, AttendancePolicy
+        from datetime import time
+        Holiday.objects.create(name="Holiday",date=self.today)
+        self.role("HR Setup")
+        data=dict(shift="Day",active="on",starts="08:00",ends="17:00",grace_in=5,grace_out=10,
+            weekly_off="Sat, Sun",weekend_punch="Review",holiday_punch="Disallow",
+            missing_checkout="Half day",no_punch="Review")
+        self.assertEqual(self.client.post("/shiftpolicies/new/",data).status_code,302)
+        profile=self.check_in()
+        self.assertFalse(MobileShift.objects.exists())
+        AttendancePolicy.objects.update(holiday_punch="Review")
+        self.client.post("/mobileattendance/",self.punch)
+        shift=MobileShift.objects.get()
+        self.assertIn("Holiday",shift.policy_note)
+        self.assertEqual(shift.attendance_status,"Pending")
+        from django.utils.timezone import localtime
+        self.assertEqual(localtime(shift.earliest_exit).time(),time(16,50))
+        AttendancePolicy.objects.update(active=False)
+        self.client.post("/mobileattendance/",dict(self.punch,close=shift.pk))
+        shift.refresh_from_db()
+        self.assertIsNone(shift.timesheet_id)
+        self.assertIn("Holiday",shift.policy_note)
+        self.assertEqual(shift.status,"Pending")
+
+    def test_driver_reference_and_expiry(self):
+        from .models import Driver
+        data=dict(code="D-002",name="Driver",phone="111",licence="Pilot01",active="on",expiry=self.today)
+        self.assertEqual(self.client.post("/drivers/new/",data).status_code,302)
+        self.assertTrue(Driver.objects.get(code="D-002").added_on)
+        self.assertContains(self.client.get("/drivers/?expiry=Expiring"),"D-002")
+        self.assertNotContains(self.client.get("/drivers/?expiry=Expired"),"D-002")
+        self.assertEqual(self.client.post("/drivers/new/",dict(data,licence="Pilot02")).status_code,200)
+        self.assertEqual(Driver.objects.filter(code="D-002").count(),1)

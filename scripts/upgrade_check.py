@@ -14,8 +14,10 @@ def snapshot(path):
     with sqlite3.connect(path) as db:
         assert db.execute("pragma integrity_check").fetchone()==("ok",)
         assert not db.execute("pragma foreign_key_check").fetchall()
-        return {table: db.execute(f'SELECT * FROM "{table}" ORDER BY 1').fetchall()
+        db.row_factory = sqlite3.Row
+        return {table: [dict(row) for row in db.execute(f'SELECT * FROM "{table}" ORDER BY 1')]
                 for table, in db.execute("select name from sqlite_master where type='table' and name like 'fleet_%'")}
+
 
 
 def check(release):
@@ -33,10 +35,13 @@ def check(release):
         run(root,"migrate","--noinput","--verbosity=0")
         after=snapshot(database)
         for table,old in before.items():
-            assert [row[:len(prev)] for row,prev in zip(after[table],old,strict=True)]==old,table
+            # SQLite may reorder columns when it recreates a table for ALTER FIELD.
+            for prev,row in zip(old,after[table],strict=True):
+                for field,value in prev.items():
+                    assert field in row and row[field]==value,(table,field)
         run(root,"checkbooks")
         run(root,"shell","-c",'''from django.contrib.auth.models import Group
-for role,perm in [("Owner","quick_trip"),("Supervisor","approve_trip"),("Mobile HR","review_shift_photos")]:
+for role,perm in [("Owner","quick_trip"),("Supervisor","approve_trip"),("Mobile HR","review_shift_photos"),("Finance","change_transaction"),("HR Setup","add_attendancepolicy")]:
     assert Group.objects.get(name="Eagle "+role).permissions.filter(codename=perm).exists()
 assert not Group.objects.get(name="Eagle Dispatch").permissions.filter(codename__in=["quick_trip","approve_trip"]).exists()
 ''')
@@ -44,5 +49,5 @@ assert not Group.objects.get(name="Eagle Dispatch").permissions.filter(codename_
 
 
 if __name__=="__main__":
-    for version in (13,14,15,16,17,18,19,20,21,22,23):
+    for version in (13,14,15,16,17,18,19,20,21,22,23,24):
         check(version)

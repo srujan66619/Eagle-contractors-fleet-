@@ -22,6 +22,18 @@ class Driver(m.Model):
     phone=m.CharField(max_length=20)
     licence=m.CharField(max_length=40,unique=True)
     expiry=m.DateField()
+    code=m.CharField("Driver ID",max_length=32,blank=True)
+    added_on=m.DateTimeField(null=True,editable=False)
+
+    class Meta:
+        constraints=[m.UniqueConstraint(fields=["code"],condition=~m.Q(code=""),name="driver_code")]
+
+    def save(self,*args,**kwargs):
+        if self._state.adding:
+            from django.utils.timezone import now
+            self.added_on=now()
+        super().save(*args,**kwargs)
+
     def __str__(self): return self.name
 
 def choices(*values): return [(v,v) for v in values]
@@ -698,7 +710,7 @@ class Transaction(m.Model):
     account = m.CharField(max_length=16, choices=options("Cash","Bank","UPI"))
     party = m.CharField(max_length=80, blank=True)
     amount = m.DecimalField(max_digits=12,decimal_places=2,validators=[MinValueValidator(Decimal("0.01"))])
-    posting = m.OneToOneField(Posting, on_delete=m.PROTECT, editable=False)
+    posting = m.OneToOneField(Posting, on_delete=m.PROTECT, null=True, editable=False)
 
 
 class LoginWindow(m.Model):
@@ -738,6 +750,41 @@ class SalaryPlan(NamedRecord):
 
 class Holiday(NamedRecord):
     date = m.DateField(unique=True)
+
+
+class AttendancePolicy(m.Model):
+    shift = m.CharField(max_length=40,unique=True,help_text="Exact shift name on the employee profile")
+    active = m.BooleanField(default=False,help_text="Apply to new mobile check-ins for this shift")
+    starts = m.TimeField()
+    ends = m.TimeField()
+    grace_in = m.PositiveSmallIntegerField("Grace in (minutes)",default=0)
+    grace_out = m.PositiveSmallIntegerField("Grace out (minutes)",default=0)
+    weekly_off = m.CharField(max_length=70,blank=True,help_text="Example Sat, Sun. Leave empty for no weekly off.")
+    weekend_punch = m.CharField(max_length=12,choices=options("Allow","Review","Disallow"),default="Review")
+    holiday_punch = m.CharField(max_length=12,choices=options("Allow","Review","Disallow"),default="Review")
+    missing_checkout = m.CharField("Past missing checkout suggestion",max_length=12,
+                                    choices=options("Review","Half day","Absent"),default="Review")
+    no_punch = m.CharField("Past no punch suggestion",max_length=12,
+                           choices=options("Review","Absent"),default="Review")
+
+    class Meta:
+        verbose_name_plural="attendance policies"
+
+    def __str__(self):
+        return self.shift
+
+    def clean(self):
+        days=[d.strip().title() for d in self.weekly_off.split(",") if d.strip()]
+        if any(d not in ("Mon","Tue","Wed","Thu","Fri","Sat","Sun") for d in days):
+            raise ValidationError({"weekly_off":"Enter weekday abbreviations such as Sat, Sun."})
+        self.weekly_off=", ".join(dict.fromkeys(days))
+        if self.starts and self.starts==self.ends:
+            raise ValidationError("Start and end times must differ.")
+        if max(self.grace_in or 0,self.grace_out or 0)>1440:
+            raise ValidationError("Grace time cannot exceed one day.")
+
+    def off(self,day):
+        return ("Mon","Tue","Wed","Thu","Fri","Sat","Sun")[day.weekday()] in self.weekly_off.split(", ")
 
 
 class LeavePolicy(NamedRecord):
@@ -840,7 +887,7 @@ class MobileShift(m.Model):
         from django.utils.timezone import now
         from datetime import timedelta
         signal=getattr(self,"shiftsignal",None)
-        if self.zone_ok and signal and signal.state=="Sharing" and signal.updated>=now()-timedelta(seconds=150):
+        if self.zone_ok and not self.policy_note and signal and signal.state=="Sharing" and signal.updated>=now()-timedelta(seconds=150):
             return "Present"
         return "Pending"
 
@@ -863,6 +910,8 @@ class MobileShift(m.Model):
     reviewer = m.CharField(max_length=150,blank=True)
     reason = m.CharField(max_length=180,blank=True)
     timesheet = m.OneToOneField(Timesheet, null=True, on_delete=m.PROTECT)
+    policy_note = m.CharField(max_length=160,blank=True,editable=False)
+    earliest_exit = m.DateTimeField(null=True,editable=False)
 
     class Meta:
         permissions = [("review_shift_photos", "Review mobile attendance selfies")]

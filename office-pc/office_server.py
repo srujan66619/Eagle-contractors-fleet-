@@ -31,12 +31,14 @@ def tunnel_only(application):
     return handle
 
 
-def configure():
+def configure(database=None):
     os.chdir(Path(__file__).resolve().parent)
     os.umask(0o077)
-    DATA.mkdir(exist_ok=True)
     key = DATA / "server.key"
-    if not DB.exists() and any((DATA / "backups").glob("snapshot-*.sqlite3")):
+    if database is not None and not key.is_file():
+        raise SystemExit("Cannot verify a backup without server.key.")
+    DATA.mkdir(exist_ok=True)
+    if database is None and not DB.exists() and any((DATA / "backups").glob("snapshot-*.sqlite3")):
         raise SystemExit("Office database missing. Restore fleet.sqlite3 and its server.key from backup before starting.")
     if not key.exists():
         if DB.exists():
@@ -45,10 +47,48 @@ def configure():
             stream.write(secrets.token_urlsafe(64))
     os.environ.pop("FLEET_CLIENT", None)
     os.environ.update(PRODUCTION="1", DOMAIN=DOMAIN, FLEET_DEMO="0", FLEET_SELLER="0",
-                      DATABASE_PATH=str(DB), SECRET_KEY=key.read_text(encoding="ascii").strip(),
+                      DATABASE_PATH=str(database or DB), SECRET_KEY=key.read_text(encoding="ascii").strip(),
                       DJANGO_SETTINGS_MODULE="eagle.settings")
     import django
     django.setup()
+
+
+def verify_backup():
+    """Restore only into a throwaway folder. Never run migrations on the live file."""
+    from tempfile import TemporaryDirectory
+    from shutil import copyfile
+    import sqlite3
+    from contextlib import closing
+
+    versions=sorted((DATA/"backups").glob("snapshot-????????-??????-??????.sqlite3"))
+    if not versions:
+        raise SystemExit("No office backup found. Run the office server to create one.")
+    source=versions[-1]
+    print("Verifying",source.name,flush=True)
+    with TemporaryDirectory(prefix="verify-",dir=DATA) as temp:
+        copy=Path(temp)/"restore.sqlite3"
+        copyfile(source,copy)
+        try:
+            with closing(sqlite3.connect(copy.as_uri()+"?mode=ro",uri=True)) as db:
+                if db.execute("PRAGMA integrity_check").fetchall()!=[("ok",)]:
+                    raise SystemExit("Backup failed integrity check.")
+                if db.execute("PRAGMA foreign_key_check").fetchone():
+                    raise SystemExit("Backup has broken database references.")
+                if not db.execute("SELECT 1 FROM auth_user WHERE is_active=1 AND is_superuser=1").fetchone():
+                    raise SystemExit("No active administrator in this backup.")
+        except sqlite3.Error as exc:
+            raise SystemExit(f"Cannot read office backup: {exc}") from exc
+        configure(copy)
+        from django.core.management import call_command
+        from django.db import connections
+        try:
+            if Path(connections["default"].settings_dict["NAME"]).resolve()!=copy.resolve():
+                raise SystemExit("Temporary database selection failed.")
+            call_command("migrate",interactive=False,verbosity=0)
+            call_command("checkbooks")
+        finally:
+            connections.close_all()
+    print("Backup restored and checked on a temporary copy. The live database was unchanged.")
 
 
 def first_login():
@@ -91,7 +131,7 @@ def probe(public):
                 raise ValueError(f"{path} returned HTTP {response.status}")
             content = response.read(256 * 1024)
             if not all(marker in content for marker in markers):
-                raise ValueError(f"{path} does not look like Eagle V24. Check the server version and route.")
+                raise ValueError(f"{path} does not look like Eagle V25. Check the server version and route.")
         finally:
             client.close()
 
@@ -153,7 +193,9 @@ def main():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] in (["--check"], ["--local"]):
+    if sys.argv[1:]==["--verify-backup"]:
+        verify_backup()
+    elif sys.argv[1:] in (["--check"], ["--local"]):
         check_connection(local_only=sys.argv[1] == "--local")
     elif sys.argv[1:]:
         raise SystemExit("Use --check for connection help or no arguments to start.")

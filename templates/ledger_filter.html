@@ -1,0 +1,6 @@
+<form class="search">
+<label>Account<select name="account"><option value="">All accounts</option>
+{% for name in names %}<option {% if account == name %}selected{% endif %}>{{name}}</option>{% endfor %}
+</select></label>{{period.as_p}}<button>Apply dates</button>
+{% if account %}<a href="{% querystring csv=1 %}">Export CSV</a>{% endif %}
+</form>

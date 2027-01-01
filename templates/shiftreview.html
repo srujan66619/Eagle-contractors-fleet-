@@ -17,6 +17,7 @@ Arrival {{shift.distance}} m ± {{shift.accuracy}} m
 {% if shift.exit_distance != None %}<br>Checkout {{shift.exit_distance}} m ± {{shift.exit_accuracy}} m{% endif %}</p>
 <small data-status="{{shift.attendance_status}}">{{shift.attendance_status}}</small>
 {% if shift.timesheet_id %} · {{shift.timesheet.hours}} h{% endif %}
+{% if shift.policy_note %}<p>Shift policy · {{shift.policy_note}}</p>{% endif %}
 {% if shift.reviewer or shift.reason %}<p>{{shift.reviewer}} {{shift.reason}}</p>{% endif %}
 {% if can_selfie and not can_compare and shift.has_selfie %}<p><a href="/shiftreview/{{shift.pk}}/photo/">View selfie</a></p>{% endif %}
 </div>
@@ -34,7 +35,7 @@ Arrival {{shift.distance}} m ± {{shift.accuracy}} m
 {% if perms.fleet.change_mobileshift and shift.status == "Pending" and user.pk != shift.user_id %}
 <form method="post" action="/shiftreview/{{shift.pk}}/">{% csrf_token %}
 <input name="reason" placeholder="Review reason" aria-label="Review reason" required maxlength="180">
-{% if not shift.monitoring %}<button name="decision" value="Approved">Approve</button>{% endif %}
+{% if not shift.monitoring and not shift.policy_note or shift.departed %}<button name="decision" value="Approved">Approve</button>{% endif %}
 <button name="decision" value="Rejected">Reject</button>
 </form>{% endif %}
 </div>{% empty %}<p>No matching shifts.</p>{% endfor %}

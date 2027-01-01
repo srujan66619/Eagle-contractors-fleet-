@@ -34,10 +34,10 @@ def create_roles(sender, using, **kwargs):
     }
     roles["Eagle HRM"] = edit("department","employee","timesheet","leave","payroll")
     roles["Eagle Stores"] = edit("warehouse","supplier","item") + ["view_vehicle","view_movement","add_movement"]
-    roles["Eagle Finance"] = roles["Eagle Accounts"] + ["view_transaction","add_transaction"]
+    roles["Eagle Finance"] = roles["Eagle Accounts"] + ["view_transaction","add_transaction","change_transaction"]
     roles["Eagle Suite Reports"] = ["view_"+name for name in
         ("department","employee","timesheet","leave","payroll","warehouse","supplier","item","movement","transaction")]
-    roles["Eagle HR Setup"] = edit("salaryplan","leavepolicy","holiday")
+    roles["Eagle HR Setup"] = edit("salaryplan","leavepolicy","holiday","attendancepolicy")
     roles["Eagle Leave Requests"] = ["view_leavecredit","add_leavecredit","view_employee","view_leave"]
     roles["Eagle Leave Approvals"] = ["view_leavecredit","change_leavecredit","view_employee","view_leave"]
     roles["Eagle Masters"] = edit("party","account","partytype","routestop")

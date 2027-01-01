@@ -1,5 +1,9 @@
 """Test a private loopback origin with disposable data. No public tunnel."""
 import os
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from hashlib import sha256
+import sqlite3
 import secrets
 import subprocess
 import sys
@@ -11,14 +15,14 @@ from pathlib import Path
 from urllib.parse import urlencode
 from zipfile import ZipFile
 
-archive = Path(__file__).resolve().parents[1] / "downloads/Eagle-Office-PC-v24.zip"
+archive = Path(__file__).resolve().parents[1] / "downloads/Eagle-Office-PC-v25.zip"
 windows = os.name == "nt"
 domain = "fleet.eaglecontractors.in"
 headers = {"Host": domain, "CF-Visitor": '{"scheme":"https"}', "CF-Connecting-IP": "192.0.2.1"}
 
 
 def request(path, extra, data=None):
-    client = HTTPConnection("127.0.0.1", 8787, timeout=6)
+    client = HTTPConnection("127.0.0.1", 8787, timeout=20)
     client.request("GET" if data is None else "POST", path, data, headers=extra)
     response = client.getresponse()
     body = response.read()
@@ -89,8 +93,50 @@ with patch.object(server,'HTTPSConnection') as https:
         assert request("/login/",auth,urlencode(data))[0].status==403
         res,_=request("/login/",auth,urlencode(dict(data,csrfmiddlewaretoken=csrf)))
         assert res.status==302 and "Secure" in res.getheader("Set-Cookie")
-        assert list((Path(temp)/"EagleOfficeServer/backups").glob("snapshot-*.sqlite3"))
-        print("Verified office login, static files, CSRF, host and HTTPS checks and backup.")
+        def session(login):
+            cookies=login.getheader("Set-Cookie")
+            sid=re.search("sessionid=([^;]+)",cookies).group(1)
+            csrf=re.search("csrftoken=([^;]+)",cookies).group(1)
+            return dict(auth,Cookie=f"sessionid={sid}; csrftoken={csrf}",**{"X-CSRFToken":csrf})
+        first=session(res)
+        second_login,_=request("/login/",auth,urlencode(dict(data,csrfmiddlewaretoken=csrf)))
+        assert second_login.status==302
+        second=session(second_login)
+        assert first["Cookie"]!=second["Cookie"]
+        draft=dict(reference="CHECK-ONE",date="2024-01-01",kind="Revenue",head="Training",
+                   account="Cash",amount="105.25",draft="1")
+        response,_=request("/transactions/new/",first,urlencode(draft))
+        assert response.status==302,response.status
+        review,body=request("/ledger/",first)
+        assert review.status==200
+        row=re.search(r'name="id" value="(\d+)"><input type="hidden" name="kind" value="manual"><input type="hidden" name="token" value="([^"]+)"',body.decode())
+        assert row, "Draft missing from review"
+        post=urlencode(dict(kind="manual",id=row[1],token=row[2]))
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            views=[pool.submit(request,url,first) for url in ("/owner/","/finance/")]
+            posts=[pool.submit(request,"/ledger/",s,post) for s in (first,second)]
+            assert sorted(f.result()[0].status for f in posts)==[302,404]
+            assert all(f.result()[0].status==200 for f in views)
+        home=Path(temp)/"EagleOfficeServer"
+        with closing(sqlite3.connect(home/"fleet.sqlite3")) as db:
+            assert db.execute("SELECT count(*) FROM fleet_posting WHERE reference='CHECK-ONE'").fetchone()==(1,)
+            assert db.execute("pragma integrity_check").fetchone()==("ok",)
+        print("Verified concurrent views and exactly one posting from two authenticated sessions.")
+        assert (root/"Verify-Backup.cmd").is_file()
+        run(py,"-c","import office_server as s; s.configure(); from django.core.management import call_command; call_command('snapshot',directory=str(s.DATA/'backups'))")
+        backups=sorted((home/"backups").glob("snapshot-*.sqlite3"))
+        assert len(backups)>=2
+        def digests():
+            return [sha256(path.read_bytes()).digest() for path in (home/"fleet.sqlite3",backups[-1])]
+        before=digests()
+        run(py,"office_server.py","--verify-backup")
+        assert digests()==before and not list(home.glob("verify-*"))
+        (home/"backups"/"snapshot-99991231-235959-999999.sqlite3").write_bytes(b"truncated")
+        failed=subprocess.run([py,"office_server.py","--verify-backup"],cwd=root,env=env,
+                              capture_output=True,text=True)
+        assert failed.returncode!=0 and "Cannot read office backup" in failed.stderr
+        assert digests()==before
+        print("Verified office login, static files, CSRF, host, HTTPS checks and backup recovery.")
     finally:
         if proc.poll() is None:
             if windows:

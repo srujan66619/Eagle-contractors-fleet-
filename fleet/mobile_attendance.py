@@ -22,6 +22,35 @@ class Punch(forms.Form):
     clean_photo = Arrival.clean_photo
 
 
+def apply_policy(shift):
+    from datetime import datetime, timedelta
+    from django.utils.timezone import make_aware
+    from .models import AttendancePolicy, Holiday
+    policy=AttendancePolicy.objects.filter(shift=shift.shift_name,active=True).first()
+    if not policy:
+        return
+    day=shift.date
+    flags=[]
+    for applies,kind,action in (
+        (policy.off(day),"Weekly off",policy.weekend_punch),
+        (Holiday.objects.filter(date=day).exists(),"Holiday",policy.holiday_punch),
+    ):
+        if applies and action=="Disallow":
+            raise ValidationError(f"{kind} check-in is disabled for this shift. Contact HR.")
+        if applies and action=="Review":
+            flags.append(kind)
+    start=make_aware(datetime.combine(day,policy.starts))
+    end=make_aware(datetime.combine(day,policy.ends))
+    if end<start:
+        end+=timedelta(days=1)
+    if shift.arrived>start+timedelta(minutes=policy.grace_in):
+        flags.append("Late check-in")
+    shift.earliest_exit=end-timedelta(minutes=policy.grace_out)
+    if flags:
+        shift.status="Pending"
+        shift.policy_note=", ".join(flags)
+
+
 def write_hours(shift):
     if shift.departed and shift.status=="Approved":
         duration=Decimal(str((shift.departed-shift.arrived).total_seconds()))/3600
@@ -45,6 +74,10 @@ def mobile(request):
     if not profile and not request.user.has_perm("fleet.view_mobileprofile"):
         raise PermissionDenied
     history=MobileShift.objects.filter(user=request.user).select_related("site","timesheet","shiftsignal").defer("photo").order_by("-pk")
+    if profile:
+        history=history.filter(profile=profile,employee_id=profile.employee_id)
+    else:
+        history=history.none()
     active=history.filter(departed=None).exclude(status="Rejected").first()
     error=""
     if request.method=="POST":
@@ -97,6 +130,11 @@ def mobile(request):
                             shift.reason = "Checkout outside zone or GPS uncertain."
                             shift.reviewer = ""
                     shift.departed=now()
+                    if shift.earliest_exit and shift.departed < shift.earliest_exit:
+                        shift.policy_note=", ".join(filter(None,(shift.policy_note,"Early checkout")))
+                    if shift.policy_note:
+                        shift.status="Pending"
+                        shift.reviewer=""
                     if (shift.departed-shift.arrived).total_seconds()>86400:
                         shift.status="Pending"
                         shift.reason="Over 24 hours. Reject and correct manually."
@@ -120,6 +158,7 @@ def mobile(request):
                         shift_name=profile.employee.shift, arrived=now(),date=today,distance=round(distance),accuracy=math.ceil(data["accuracy"]),
                         radius=site.radius_metres,photo=data["photo"],
                         status="Approved" if inside and not profile.requires_gps else "Pending")
+                    apply_policy(shift)
                     shift.save()
                     if shift.duty_gps:
                         from .models import ShiftSignal
@@ -172,7 +211,7 @@ def decide(request,pk):
     reason=request.POST.get("reason","").strip()
     if decision not in ("Approved","Rejected") or not 1<=len(reason)<=180:
         return HttpResponse("Choose a decision and enter a reason.",status=400)
-    if shift.monitoring and decision=="Approved":
+    if (shift.monitoring or shift.policy_note and not shift.departed) and decision=="Approved":
         return HttpResponse("Review this duty after checkout.",status=409)
     shift.status=decision
     shift.reviewer=request.user.username

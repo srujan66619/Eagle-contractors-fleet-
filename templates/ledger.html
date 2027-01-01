@@ -2,16 +2,16 @@
 {% block content %}
 <div class="printonly">{% include "letterhead.html" %}</div>
 <header><h1>General ledger</h1><button onclick="window.print()">Print</button></header>
-<form class="search">{{period.as_p}}<button>Apply dates</button></form>
+{% include "ledger_filter.html" %}
 <article><h2>Drafts · {{drafts|length}}</h2>
-<p>Post verified trip receipts and paid, approved expenses. Blank expense accounts default to Cash.</p>
+<p>Review receipts, paid approved expenses and manual drafts before posting. Blank expense accounts default to Cash.</p>
 {% for kind,obj,token in drafts %}
-<div class="row">{{obj.date}} · {{kind|title}} #{{obj.pk}} · {{obj.reference}}{{obj.category}} · {% if obj.method %}{{obj.method}} · {% endif %}{{obj.payment_account|default:""}} <strong>₹{{obj.amount}}</strong>
+<div class="row">{{obj.date}} · {{kind|title}} #{{obj.pk}} · {{obj.reference}}{{obj.category}}{% if kind == "manual" %} · {{obj.kind}} · {{obj.head}} · {{obj.account}} · {{obj.party}} {{obj.description}} {% if perms.fleet.change_transaction %}<a href="/transactions/{{obj.pk}}/">Edit draft</a>{% endif %}{% endif %} · {% if obj.method %}{{obj.method}} · {% endif %}{{obj.payment_account|default:""}} <strong>₹{{obj.amount}}</strong>
 {% if perms.fleet.add_posting %}<form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{obj.pk}}"><input type="hidden" name="kind" value="{{kind}}"><input type="hidden" name="token" value="{{token}}"><button>Post</button></form>{% endif %}</div>
 {% endfor %}</article>
 <article><h2>Account movement · INR</h2>
 <table><tr><th>Account</th><th>Debit</th><th>Credit</th><th>Net debit</th></tr>
-{% for name,d,c,net in accounts %}<tr><td>{{name}}</td><td>{{d}}</td><td>{{c}}</td><td>{{net}}</td></tr>{% endfor %}
+{% for name,d,c,net in accounts %}<tr><td><a href="{% querystring account=name %}">{{name}}</a></td><td>{{d}}</td><td>{{c}}</td><td>{{net}}</td></tr>{% endfor %}
 <tr><th>Total</th><th>{{total}}</th><th>{{total}}</th><th>0.00</th></tr></table></article>
 <article><h2>Posted entries</h2>
 {% for e in entries %}<div class="row"><div><strong>#{{e.pk}} · {{e.reference}} · ₹{{e.amount}}</strong><br>{{e.date}} · Dr {{e.debit}} / Cr {{e.credit}}<br>{{e.operator}} · {{e.recorded}}</div>

@@ -56,6 +56,7 @@ class Statement(forms.Form):
 def statement(request):
     form = Statement(request.GET or {"date":localdate(),"account":"Bank"})
     from .reconciliation import Reconcile
+    from .finance import draft_sources
     comparison = Reconcile(request.POST if request.method == "POST" else None, request.FILES or None, auto_id="compare_%s")
     context = dict(form=form, key="statement", comparison=comparison)
     if comparison.is_valid():
@@ -82,6 +83,5 @@ def statement(request):
             variance=None if closing is None else closing-book,
             legacy=Movement.objects.filter(journal=None,date__lte=end).exclude(kind="Transfer").count(),
             old_pay=Payroll.objects.filter(status="Paid",journal=None,date__lte=end).count(),
-            drafts=Expense.objects.filter(review="Approved",posting=None,date__lte=end).count()
-                + Receipt.objects.filter(posting=None,date__lte=end).count())
+            drafts=sum(items.filter(date__lte=end).count() for items in draft_sources(request.user).values()))
     return render(request,"statement.html",context)

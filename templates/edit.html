@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% block content %}{% if key == "requests" or booking %}<a href="/live/">← Live trips</a>{% else %}<a href="/{{key}}/">← {{page_title}}</a>{% endif %}<h1>{% if booking %}Assign {{booking}}{% else %}{% if pk %}Edit{% else %}Add{% endif %} {{kind|lower}}{% endif %}</h1>
 {% if key == "employees" and pk and perms.fleet.view_employee %}{% url "employee_card" pk=pk as card_url %}{% include "identity_link.html" with person=form.instance %}{% endif %}
+{% if key == "shiftpolicies" %}<p>Match the employee shift name exactly. Times use IST. An earlier end time means the next day. Late arrivals and early departures require HR review. Missing punch suggestions appear on the calendar only. They do not deduct salary.</p>{% endif %}
 <article class="editor {% if sections %}wide{% endif %}"><form method="post" enctype="multipart/form-data">{% csrf_token %}
 {% if booking %}
 <h2>{{booking.origin}} → {{booking.destination}}</h2>
@@ -134,4 +135,8 @@ method.onchange=filterAccounts;filterAccounts();
 </script>{% endif %}
 {% if key == "sites" %}<p>Tap the map to set the site centre or enter coordinates above.</p>{% include "geomap.html" %}{% endif %}
 {% include "formextras.html" %}
-<button>{% if booking %}Assign trip{% elif key == "requests" %}Save draft{% else %}Save {{kind|lower}}{% endif %}</button></form></article>{% endblock %}
+{% if key == "transactions" %}
+{% if draft_token %}<input type="hidden" name="token" value="{{draft_token}}">{% endif %}
+<button name="draft" value="1">Save draft</button>
+{% if perms.fleet.add_posting %}<button name="post" value="1">Post transaction</button>{% endif %}
+{% else %}<button>{% if booking %}Assign trip{% elif key == "requests" %}Save draft{% else %}Save {{kind|lower}}{% endif %}</button>{% endif %}</form></article>{% endblock %}

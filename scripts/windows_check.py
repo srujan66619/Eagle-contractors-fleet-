@@ -13,7 +13,7 @@ import zipfile
 from contextlib import closing
 
 downloads = Path(__file__).resolve().parents[1] / "downloads"
-archive = downloads / "Eagle-Suite-v24.zip"
+archive = downloads / "Eagle-Suite-v25.zip"
 
 
 def launch(root, env, command, port, db, demo):
@@ -62,7 +62,7 @@ def check(home):
     run(python, "-m", "pip", "install", "--no-index", "--find-links=office-wheels",
         "--require-hashes", "-r", "requirements-office.txt")
     (root / "office-wheels").rename(root / "withheld")
-    for command, port, folder in [("Try-Demo.cmd", 8776, home / "EagleFleetPracticeV24"),
+    for command, port, folder in [("Try-Demo.cmd", 8776, home / "EagleFleetPracticeV25"),
                                    ("Start-Eagle.cmd", 8765, office)]:
         folder.mkdir()
         db = folder / "fleet.sqlite3"

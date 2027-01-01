@@ -1,0 +1,1 @@
+<select name="size" aria-label="Rows per page">{% for size in sizes %}<option value="{{size}}" {% if request.GET.size == size %}selected{% endif %}>{{size}} per page</option>{% endfor %}</select>
