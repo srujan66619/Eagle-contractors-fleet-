@@ -4,6 +4,20 @@
 
 The GIF shows the finance transition on a synthetic dashboard. Its 2.1 second loop illustrates the animation and does not measure the network. Feedback is delayed by 180 ms and rendered outside the page layout. The Android WebView retains its native top bar. File downloads and CSV exports skip the page indicator. Escape clears feedback without cancelling a request. Check the saved record before retrying a submission.
 
+## Verified V25.1 package
+
+[Source](https://github.com/srujan66619/Eagle-contractors-fleet-/commit/4a2ede5) · [Download bundle commit](https://github.com/srujan66619/Eagle-contractors-fleet-/commit/7bed668)
+
+| Check | Result and scope |
+| --- | --- |
+| [Windows launchers](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/53238855135) and [office server](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/53238855072) | Passed on Windows runners. The office check includes two sessions posting the same draft and verifies a temporary restore. The public HTTPS response in that test is simulated. |
+| [Android regression](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/53238862905) | Passed in the emulator using the unchanged V24 APK and test fixtures. The updated web content runs on the V25.1 server. Test real GPS, notifications and camera separately. |
+| [Browser checks](scripts/browser_check.py) | Six tests passed. Checked 104 routes at 390 and 1366 px. Exercised slow navigation, normal and reduced motion, simulated WebView behavior, file selection, draft submission, CSV bypass, Escape, offline transitions, GPS denial and camera cancellation. The overview measured zero layout shift in this run. Frame intervals sometimes exceeded 50 ms under load. |
+| [Extracted Windows archive](scripts/release_check.py) | Passed 92 Django tests and both launch modes. The first run exceeded the 20-second test timeout during database migration. The rerun allowed up to 120 seconds for that first prompt and passed employee ID, PDF, document, reminder, dispatch, payment, return and transfer checks. The application timeout was unchanged. |
+| [Isolated web package](scripts/production_check.sh) | Login, redirects, assets and internal accounting passed. Restored all 24 sample trips. Host-only HSTS still produces W005 and W021. The local TLS test described below ran on V25. |
+
+All three ZIPs and the sample GIF matched the files published to GitHub. The pilot and launch limits below still apply.
+
 # V25 recording comparison and launch decision
 
 [Source](https://github.com/srujan66619/Eagle-contractors-fleet-/commit/dd9dfd3) · [Windows and web downloads](https://github.com/srujan66619/Eagle-contractors-fleet-/commit/e5aa202) · [Setup guide](office-pc/READ-FIRST.txt)

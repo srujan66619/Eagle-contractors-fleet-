@@ -18,7 +18,9 @@ for demo in [True,False]:
     try:
         pw=secrets.token_hex(20)
         for prompt,value in [('Username','Manager'),('Email address',''),('Password:',pw),('again',pw)]:
-            s.expect(prompt);s.sendline(value)
+            # The first prompt follows static collection and a full fresh database migration.
+            s.expect(prompt,timeout=120 if prompt=="Username" else 20)
+            s.sendline(value)
         s.expect('Keep this window')
         url='http://127.0.0.1:'+('8776' if demo else '8765')
         with sync_playwright() as p:
