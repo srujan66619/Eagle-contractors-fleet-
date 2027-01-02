@@ -1,4 +1,4 @@
-Eagle V25 | Windows 11 office PC | Fresh setup
+Eagle V25.1 | Windows 11 office PC | Fresh setup
 
 1. Windows Updates complete cheyyi. Python 3.12 (64 bit) launcher tho install cheyyi.
    https://www.python.org/downloads/windows/
@@ -73,3 +73,8 @@ V25 lo first test data tho check cheyyi
 Server ready ayyaka Verify-Backup.cmd run cheyyi. Latest snapshot copy ni test chesthundi.
 Original DB ni marchadu. Backup fail ayithe live records start cheyyaku. Private encrypted
 drive lo backup, server.key safe ga pettu. Physical PC and phone test separate ga cheyyali.
+
+V25.1 lo page load avvadaniki time padithe chinna truck animation, pani peru kanipisthayi.
+Immediate ga open ayithe animation raadu. Upload, GPS, camera access ki kuda status vasthundi.
+Animation aagipoyina confirmation raakapothe save malli nokke mundu record check cheyyi.
+Windows Accessibility > Visual effects lo Animation effects off chesthe plain status vasthundi.

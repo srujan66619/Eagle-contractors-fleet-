@@ -365,7 +365,32 @@ body:not(.dark) :is(.warn,.errorlist){color:#a3311c}
 }
 @media print{.photo-pair,.shift-review form{display:none}}
 
-/* Fixed progress uses transforms and never displaces a form. */
+/* The status sits above the workspace without reflowing or blocking the controls. */
+#loadNotice[hidden],#pageLoad[hidden]{display:none!important}
+#loadNotice{
+ position:fixed;inset:max(16px,env(safe-area-inset-top)) 0 auto;margin-inline:auto;
+ width:fit-content;max-width:calc(100vw - 28px);z-index:30;pointer-events:none;
+ display:flex;align-items:center;gap:10px;padding:9px 18px 9px 13px;
+ font:600 14px/1.4 Inter,"Segoe UI",sans-serif;letter-spacing:-.01em;
+ color:var(--ink);background:var(--glass);backdrop-filter:var(--blur);
+ border:1px solid var(--rim);border-radius:18px;
+ box-shadow:0 1px 4px #07182d14,0 10px 32px #07182d24
+}
+#loadNotice svg{display:block;flex:none;color:var(--link)}
+#loadNotice .load-road{opacity:.65}
+#arrival button[aria-busy=true]{position:relative;isolation:isolate;overflow:hidden}
+#arrival button[aria-busy=true]::after{
+ content:"";position:absolute;inset:auto 0 0;height:3px;background:currentColor
+}
+@media(prefers-reduced-motion:no-preference){
+ #loadNotice{animation:notice-in .17s cubic-bezier(.22,.85,.35,1)}
+ #loadNotice .load-van{animation:ride .65s ease-in-out infinite}
+ #loadNotice .load-road{animation:road .48s linear infinite}
+ #arrival button[aria-busy=true]::after{width:40%;animation:page-wait .95s ease-in-out infinite}
+ @keyframes notice-in{from{transform:translateY(-6px);opacity:0}}
+ @keyframes ride{50%{transform:translateY(-1px)}}
+ @keyframes road{to{stroke-dashoffset:10}}
+}
 #pageLoad{position:fixed;inset:0 0 auto;height:3px;overflow:hidden;z-index:12;pointer-events:none;background:var(--soft)}
 #pageLoad::before{content:"";display:block;height:100%;background:var(--link)}
 @media(prefers-reduced-motion:no-preference){
@@ -382,4 +407,4 @@ body:not(.dark) :is(.warn,.errorlist){color:#a3311c}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
-@media print{#pageLoad{display:none}}
+@media print{#pageLoad,#loadNotice{display:none}}

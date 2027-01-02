@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from zipfile import ZipFile
 
-archive = Path(__file__).resolve().parents[1] / "downloads/Eagle-Office-PC-v25.zip"
+archive = Path(__file__).resolve().parents[1] / "downloads/Eagle-Office-PC-v25.1.zip"
 windows = os.name == "nt"
 domain = "fleet.eaglecontractors.in"
 headers = {"Host": domain, "CF-Visitor": '{"scheme":"https"}', "CF-Connecting-IP": "192.0.2.1"}

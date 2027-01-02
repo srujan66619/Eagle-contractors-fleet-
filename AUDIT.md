@@ -1,3 +1,49 @@
+# V25.1 loading feedback
+
+[View the 390 px animation sample](downloads/Eagle-loading-v25.1.gif) · [Office setup](office-pc/READ-FIRST.txt)
+
+The GIF shows the finance transition on a synthetic dashboard. Its 2.1 second loop illustrates the animation and does not measure the network. Feedback is delayed by 180 ms and rendered outside the page layout. The Android WebView retains its native top bar. File downloads and CSV exports skip the page indicator. Escape clears feedback without cancelling a request. Check the saved record before retrying a submission.
+
+# V25 recording comparison and launch decision
+
+[Source](https://github.com/srujan66619/Eagle-contractors-fleet-/commit/dd9dfd3) · [Windows and web downloads](https://github.com/srujan66619/Eagle-contractors-fleet-/commit/e5aa202) · [Setup guide](office-pc/READ-FIRST.txt)
+
+**Use sample data for the pilot. Production approval remains open.** The comparison uses sampled frames from both supplied recordings. Times are approximate. The videos show examples of operator actions. They cannot establish every validation, tenant setting or accounting rule. No recordings, customer screenshots, employee photos or credentials are included here.
+
+## Reference coverage
+
+| Recording and task | Available in Eagle | Limits and checks before use |
+| --- | --- | --- |
+| Mobile 00:05–00:40 · Login and workspace | HTTPS office login and optional Android device lock. Roles control access to the four modules. | No vendor registration, subscription checkout or dedicated app PIN. Native build V24 uses a pilot signing key. |
+| Mobile 00:45–01:25 · Employee attendance and day route | HRM → Mobile attendance → My day route. Linked employees can replay their own shared samples by day, inspect gaps and enable 30-second refresh while visible. Separate supervisor permissions. | Last seven days of available samples. No replay for missing positions. Check actual phones for GPS accuracy, battery restrictions, notification settings and camera. |
+| Mobile 01:25–02:05 and desktop around 06:35–07:20 · HR oversight | Site assignments, geofence radius, live locations, route viewer, date and employee filters, mobile punch details, HR selfie comparison, attendance exceptions and activity log. | Present includes live accepted shifts. Stale GPS and policy exceptions require review. No record is distinct from absent. ID photos and selfies are compared manually as requested. |
+| Desktop around 05:02 · Attendance policy | HR Setup → Attendance policies. Match shift names, define hours, grace in/out, weekly off days and holiday handling. New check-ins store the earliest allowed checkout and any review flags. | Enable explicitly. Past no-punch and missing checkout suggestions use current policies. HR must resolve discrepancies. The system does not infer salary deductions or leave credits from missing GPS. Verify overnight and month-end cases. |
+| Mobile 02:05–02:45 · Support, drivers and vehicles | Tickets, driver ID, eligibility, licence filters, document uploads, expiry dashboard, reminders and trip warnings. | Older drivers have no inferred creation date. Email delivery needs a configured sending service. Expired vehicle documents warn during assignment per office policy. |
+| Mobile 02:45–04:45 · Dispatch to receipt | Live trips supports authorized patient and reference search, emergency filtering, stage counts and paging. Dispatcher draft, second-person approval, assignment, owner quick entry, trip charges, expenses, receipt proof, UPI QR, print, reopen and close. | Match fares against office contracts. Confirm bank credit independently. A QR or draft is not settlement. Confirm physical printer output, PDF sharing and file picking. |
+| Mobile 04:45–05:31 and desktop 07:44–08:36 · Finance | Review manual drafts alongside receipts and approved expenses. Filter by type, reference and status. Account ledger includes opening from earlier postings, debit, credit, running balance, closing and CSV. Posted P&L can be exported. | Journal payment channels are Cash, Bank and UPI. Named receipt destinations are grouped by channel. Initial opening is zero unless earlier entries establish it. Reconcile real bank statements and opening balances separately. |
+| Desktop 08:36–09:00 · Trip reports | Select year, months, dates, vehicle, driver, pickup, drop and client. Select income or expenditure, summary by client or individual rows. Choose print columns or export CSV. | Uses dispatch dates and all valid associated receipts and approved direct costs. Margin excludes stock and overhead. The owner estimate uses completed fares and operating costs. Posted P&L uses dated postings. |
+| Desktop setup and administration | Organization, employee, salary and leave masters, virtual IDs, payroll, permissions, branding and separate client packages. | No claim of identical custom role, licensing, notifications or multi-tenant infrastructure. Validate client separation and access with the actual roster. |
+| Requested inventory workflow | Purchase receipt, issue to vehicle, unused return and warehouse transfer, stock valuation and journal replay. | Full reference inventory flow was absent in the recordings. Confirm quantities, rates, rounding and opening stock with a storekeeper. |
+
+## Checks for this release
+
+- The [Django suite](fleet/test_suite.py) and [existing regression tests](fleet/tests.py) passed 92 tests. Coverage includes dispatcher separation, expiry warnings, stock valuation, partial returns, payroll, receipt posting, duplicate protection, protected photos, GPS loss, permission checks and private day routes.
+- [Upgrade rehearsals](scripts/upgrade_check.py) passed on V13–V24 seeded copies. The comparison checks every old field by name because SQLite can reorder columns when rebuilding a table. Each copy ran internal accounting checks. Back up before upgrading. Older versions cannot represent unposted manual transactions.
+- [Office origin checks](scripts/check_pc.py) use a temporary home and two authenticated sessions with simulated connector headers. Two concurrent submissions produced one journal. The new backup check restored a snapshot on a temporary copy, verified internal accounting and rejected a corrupted copy. This checks database recovery independently of a physical disk failure or lost server key.
+
+- V25 passed [Windows](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/53097888598), [Office PC](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/53097888616) and [Android emulator](https://github.com/srujan66619/Eagle-contractors-fleet-/actions/runs/53097899732) workflows. Five browser tests passed with 104 routes each at 390 and 1366 pixels. The extracted suite passed 92 tests, demo and office startup, document upload, reminders, dispatch, payments, returns and transfers.
+- The private deployment checks passed TLS, redirects, HSTS, secure sign-in, CSRF rejection and owner access. The container restored all 24 sample trips. The default web configuration reports W005 and W021 for host-only HSTS. Verify all subdomains before applying preload. An external login probe from the development environment could not reach the public site due to DNS and proxy errors. This does not establish the site's live status.
+
+## Before using real data
+
+1. Keep the office account, server key, administrator credentials and encrypted backups private. Review Finance draft-edit, HR Setup policy and Mobile HR photo permissions. Practice restoring the database and key on a separate PC.
+2. Connect the Windows office server to the chosen domain through the tunnel. Verify DNS, certificate, HTTPS and the login page from a phone using mobile data. Confirm existing web and email DNS records survive the change.
+3. Test the intended number of simultaneous users, restart, power loss and connectivity on the 4 GB PC. On actual Android devices test permission denial, consent, location loss, screen lock, checkout, duty service shutdown, camera and printing. Establish owner-controlled signing before distribution.
+4. Compare opening cash and bank, receivables, inventory, payroll and closing balances with an approved sample for one full month. Resolve differences with the accountant. Validate a complete inventory scenario against the customer's reference.
+5. Review security in the live configuration and rotate any reused credentials shared during setup. Record acceptance for each role before broad access.
+
+Earlier sections below describe their original release versions.
+
 # V24 manual photo review and loading checks
 
 [Release](https://github.com/srujan66619/Eagle-contractors-fleet-/commit/1b61807) · [HR setup](README.md#manual-photo-review-in-v24)

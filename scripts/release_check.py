@@ -3,7 +3,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 base=Path(tempfile.mkdtemp(prefix="eagle-release-"))
-archive=Path(os.getenv("EAGLE_BUNDLE",root/"downloads"/"Eagle-Suite-v25.zip")).resolve()
+archive=Path(os.getenv("EAGLE_BUNDLE",root/"downloads"/"Eagle-Suite-v25.1.zip")).resolve()
 os.environ.pop("EAGLE_HOME",None)
 print(base,flush=True)
 os.environ.update(HOME=str(base),EAGLE_NO_BROWSER='1')

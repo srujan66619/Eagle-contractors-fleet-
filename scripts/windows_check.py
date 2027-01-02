@@ -13,7 +13,7 @@ import zipfile
 from contextlib import closing
 
 downloads = Path(__file__).resolve().parents[1] / "downloads"
-archive = downloads / "Eagle-Suite-v25.zip"
+archive = downloads / "Eagle-Suite-v25.1.zip"
 
 
 def launch(root, env, command, port, db, demo):

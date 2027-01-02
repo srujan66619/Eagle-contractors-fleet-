@@ -132,37 +132,74 @@ for(const table of document.querySelectorAll('.records table')){
  table.classList.add('labelled')
 }
 
-// Android uses native WebView progress, including initial connection and retry.
-if(!navigator.userAgent.includes('EagleShift/')){
- const bar=document.getElementById('pageLoad')
- let reveal,expire
- function clear(){
-  clearTimeout(reveal);clearTimeout(expire)
-  bar.hidden=true
- }
- function start(event,url){
-  if(event.defaultPrevented||url.origin!==location.origin||url.searchParams.has("csv"))return
-  if(url.pathname===location.pathname&&url.search===location.search&&url.hash)return
-  clear()
-  reveal=setTimeout(()=>{if(!event.defaultPrevented)bar.hidden=false},150)
-  // A file response can keep this page alive. Never leave a stuck indicator.
-  expire=setTimeout(clear,15000)
- }
- document.addEventListener('click',event=>{
-  const a=event.target.closest('a[href]')
-  if(!a||a.hasAttribute('download')||a.target||event.button||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey)return
-  start(event,new URL(a.href,location.href))
- })
- document.addEventListener('submit',event=>{
-  const form=event.target
-  if(form.method==='dialog'||form.target||event.submitter?.name==='csv')return
-  start(event,new URL(form.action,location.href))
- })
- window.addEventListener('pagehide',clear)
- window.addEventListener('pageshow',clear)
- window.addEventListener('offline',clear)
- window.addEventListener('keydown',event=>{if(event.key==='Escape')clear()})
+// Delay feedback until navigation is noticeable. The APK owns its top progress bar.
+const nativeProgress=navigator.userAgent.includes('EagleShift/')
+const bar=document.getElementById('pageLoad')
+const notice=document.getElementById('loadNotice')
+const label=notice.querySelector('span')
+let reveal,expire
+function clearLoad(){
+ clearTimeout(reveal)
+ clearTimeout(expire)
+ bar.hidden=notice.hidden=true
+ label.textContent=''
 }
+const destinations={
+ fleet:'Loading fleet',live:'Loading live trips',finance:'Loading finance',
+ inventory:'Loading inventory',hrm:'Loading HRM',owner:'Preparing owner report',
+ ledger:'Loading ledger',tripreport:'Preparing trip report',analysis:'Preparing financial report',
+ monthlyhours:'Calculating hours',shiftreview:'Loading attendance',mobileattendance:'Loading attendance',
+ drivers:'Loading drivers',vehicles:'Loading vehicles',routes:'Loading routes'
+}
+function message(url,form,submitter,method){
+ const area=url.pathname.split('/')[1]
+ if(method==='post'){
+  if(area==='login')return 'Signing in'
+  if(area==='logout')return 'Signing out'
+  if([...form.querySelectorAll('input[type=file]')].some(input=>input.files.length))return 'Uploading files'
+  if(form.id==='arrival')return form.querySelector('[name=close]')?'Checking out':'Checking in'
+  if(submitter?.name==='draft')return 'Saving draft'
+  if(area==='ledger')return form.querySelector('[name=kind]')?.value==='reverse'?'Reversing entry':'Posting entry'
+  if(area==='transactions')return 'Posting transaction'
+  if(area==='requests'&&url.pathname.endsWith('/new/'))return 'Saving request'
+  if(area==='trips')return 'Updating trip'
+  return 'Saving changes'
+ }
+ if(url.pathname.endsWith('/new/'))return 'Opening form'
+ if(url.pathname.endsWith('/routes/')||url.pathname==='/locations/history/')return 'Loading route'
+ return destinations[area]||'Loading page'
+}
+function startLoad(event,url,form){
+ if(event.defaultPrevented||url.origin!==location.origin||url.searchParams.has('csv'))return
+ if(/\/(download|export|proof)\/$/.test(url.pathname))return
+ const method=(event.submitter?.getAttribute('formmethod')||form?.getAttribute('method')||'get').toLowerCase()
+ if(method==='dialog'||(url.pathname==='/payslips/'&&method==='post'))return
+ if(!form&&url.pathname===location.pathname&&url.search===location.search&&url.href.includes('#'))return
+ clearLoad()
+ const text=message(url,form,event.submitter,method)
+ reveal=setTimeout(()=>{
+  if(event.defaultPrevented)return
+  bar.hidden=nativeProgress
+  notice.hidden=false
+  label.textContent=text+'…'
+ },180)
+ // Some browser downloads and aborted requests never fire pagehide.
+ expire=setTimeout(clearLoad,15000)
+}
+document.addEventListener('click',event=>{
+ const link=event.target.closest('a[href]')
+ if(!link||link.hasAttribute('download')||link.target||event.button||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey)return
+ startLoad(event,new URL(link.href,location.href))
+})
+document.addEventListener('submit',event=>{
+ const form=event.target
+ if(form.getAttribute('target')||event.submitter?.formTarget||event.submitter?.name==='csv')return
+ const action=event.submitter?.getAttribute('formaction')||form.getAttribute('action')||location.href
+ startLoad(event,new URL(action,location.href),form)
+})
+for(const type of ['pagehide','pageshow','offline'])window.addEventListener(type,clearLoad)
+window.navigation?.addEventListener('navigateerror',clearLoad)
+window.addEventListener('keydown',event=>{if(event.key==='Escape')clearLoad()})
 for(const img of document.querySelectorAll('.photo-pair img')){
  function fallback(){
   const message=document.createElement('div')

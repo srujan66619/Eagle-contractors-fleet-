@@ -10,7 +10,7 @@ root = Path(__file__).resolve().parent
 def restore():
     wheels = root / "office-wheels"
     wheels.mkdir(exist_ok=True)
-    archives = [root / "client-base.zip", root / "downloads" / "Eagle-Suite-v25.zip"]
+    archives = [root / "client-base.zip", root / "downloads" / "Eagle-Suite-v25.1.zip"]
     for line in (root / "requirements-office.txt").read_text().splitlines():
         package, *digests = line.split(" --hash=sha256:")
         if package.startswith("pillow=="):
@@ -40,7 +40,7 @@ def restore():
             raise SystemExit(
                 f"Missing or damaged offline package: {name}\n"
                 "Use Extract All on the full Windows ZIP in a new folder. "
-                "If you downloaded source, look inside downloads for Eagle-Suite-v25.zip."
+                "If you downloaded source, look inside downloads for Eagle-Suite-v25.1.zip."
             )
 
 

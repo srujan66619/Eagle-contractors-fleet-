@@ -3,7 +3,7 @@ EAGLE FLEET | START HERE
 1. Windows 10/11 laptop lo Python 3.12 x64 install cheyyi.
    https://www.python.org/downloads/windows/
    Installer lo Add Python to PATH select cheyyi.
-2. Eagle-Suite-v25.zip meeda right click > Extract All. Extract chesina folder open cheyyi.
+2. Eagle-Suite-v25.1.zip meeda right click > Extract All. Extract chesina folder open cheyyi.
    ZIP lopala nunchi launch cheyyaku. client-base.zip ni extract cheyyalsina avasaram ledu.
 3. Try-Demo.cmd double click cheyyi. Username, email (optional), strong password create
    cheyyi. Password type chesthe characters kanapadavu. Repeat cheyyi.
@@ -157,12 +157,12 @@ V24 - HR photo review
 V24 display settings
 - Top bar lo palette icon click chesi Light, Dark leda Match device select cheyyi.
   Text size > Larger, Reduce transparency kuda try cheyyi. Form lo type chesinavi alage untayi.
-- Phone lo Eagle Shift menu > Theme lo colour marchu. V25 workspace kosam server kuda V25 ki update cheyyali.
+- Phone lo Eagle Shift menu > Theme lo colour marchu. V25.1 workspace kosam server kuda V25.1 ki update cheyyali.
 - Phone, PC ki okate live data kavali ante Office PC package lo READ-FIRST.txt follow avvu.
   Check-Connection.cmd tho local server, public HTTPS rendu test cheyyi. Demo data sync avvadu.
 
-V25 final check and upgrade
-- V24 close chesi Backup-Eagle.cmd run cheyyi. Backup file verify chesaka V25 ZIP ni
+V25.1 final check and upgrade
+- Paatha version close chesi Backup-Eagle.cmd run cheyyi. Backup file verify chesaka V25.1 ZIP ni
   kottha folder lo Extract All cheyyi. Ade Windows user tho Start-Eagle.cmd open cheyyi.
   Try-Demo.cmd separate practice data kosam. Mee office entries demo lo kanipinchavu.
 - HRM > Leave policies lo policy create chesi employee profile lo assign cheyyi.
@@ -183,3 +183,8 @@ V25 lo first test data tho check cheyyi
   Cash/Bank/UPI account meeda click chesi opening, closing check cheyyi.
 - Trip finance report lo year, months, vehicle, driver, pickup, drop select cheyyi.
   Choose columns to print tho PDF columns select cheyyachu. CSV lo report columns anni untayi.
+
+V25.1 lo page load avvadaniki time padithe chinna truck animation, pani peru kanipisthayi.
+Immediate ga open ayithe animation raadu. Upload, GPS, camera access ki kuda status vasthundi.
+Animation aagipoyina confirmation raakapothe save malli nokke mundu record check cheyyi.
+Windows Accessibility > Visual effects lo Animation effects off chesthe plain status vasthundi.

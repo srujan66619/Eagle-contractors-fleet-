@@ -366,21 +366,88 @@ class UI(StaticLiveServerTestCase):
                 page.goto(base+"/?overview=1")
                 page.evaluate("""()=>{
                     sessionStorage.removeItem('loadingState')
+                    sessionStorage.removeItem('noticeState')
                     const bar=document.querySelector('#pageLoad')
                     new MutationObserver(()=>{
-                        if(!bar.hidden)sessionStorage.setItem('loadingState',
-                            getComputedStyle(bar,'::before').animationName)
+                        if(!bar.hidden){
+                            sessionStorage.setItem('loadingState',getComputedStyle(bar,'::before').animationName)
+                            const notice=document.querySelector('#loadNotice')
+                            sessionStorage.setItem('noticeState',notice.innerText.trim()+':'+
+                                getComputedStyle(notice.querySelector('.load-road')).animationName)
+                        }
                     }).observe(bar,{attributes:true,attributeFilter:['hidden']})
                 }""")
                 page.click(".launch a.hrm")
                 page.wait_for_url("**/hrm/")
                 assert page.evaluate("sessionStorage.getItem('loadingState')")==effect
+                assert page.evaluate("sessionStorage.getItem('noticeState')")=='Loading HRM…:'+('road' if mode=='no-preference' else 'none')
                 assert page.locator("#pageLoad").is_hidden()
+                assert page.locator("#loadNotice").is_hidden()
                 if mode=="reduce":
                     page.click("#appearanceButton")
                     page.wait_for_timeout(220)
                     assert not page.evaluate('motion.names')
             assert not errors,errors
+            browser.close()
+
+    def test_loading_feedback(self):
+        from fleet.demo import seed
+        seed()
+        user=User.objects.create_superuser("loader")
+        MobileProfile.objects.create(employee=Employee.objects.get(code="E001"),user=user,site=Site.objects.first())
+        self.client.force_login(user)
+        base=self.live_server_url
+        with sync_playwright() as p:
+            browser=p.chromium.launch(executable_path="/usr/bin/chromium")
+            for native in (False,True):
+                options={"user_agent":"Android EagleShift/1"} if native else {}
+                page=browser.new_page(viewport={"width":360,"height":760},**options)
+                page.set_default_timeout(6000)
+                page.context.add_cookies([dict(name=k,value=v.value,url=base) for k,v in self.client.cookies.items()])
+                errors=[]
+                page.on("pageerror",lambda e:errors.append(str(e)))
+                page.goto(base+"/transactions/new/")
+                # Dispatch an event without submitting data, keeping the loading UI visible.
+                def submit(button):
+                    page.locator(button).first.evaluate("""button=>button.form.dispatchEvent(
+                      new SubmitEvent('submit',{bubbles:true,cancelable:true,submitter:button}))""")
+                submit("button[name=draft]")
+                page.wait_for_selector("#loadNotice:visible")
+                assert page.inner_text("#loadNotice").strip()=="Saving draft…"
+                assert page.locator("#pageLoad").is_visible()!=native
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                page.keyboard.press("Escape")
+                assert page.locator("#loadNotice").is_hidden()
+                submit("button[name=post]")
+                page.evaluate("dispatchEvent(new Event('pagehide'))")
+                page.wait_for_timeout(300)
+                assert page.locator("#loadNotice").is_hidden()
+                page.goto(base+"/vehicles/new/")
+                page.set_input_files("#id_Insurance-scan",dict(name="example.pdf",mimeType="application/pdf",buffer=b"%PDF-1.7"))
+                submit("main article form button:not([type=button])")
+                page.wait_for_selector("#loadNotice:visible")
+                assert page.inner_text("#loadNotice").strip()=="Uploading files…"
+                page.evaluate("dispatchEvent(new Event('offline'))")
+                assert page.locator("#loadNotice").is_hidden()
+                page.goto(base+"/tripreport/")
+                submit("button[name=csv]")
+                page.wait_for_timeout(300)
+                assert page.locator("#loadNotice").is_hidden()
+                page.goto(base+"/mobileattendance/")
+                page.evaluate("""()=>{
+                    navigator.geolocation.getCurrentPosition=(_,failure)=>window.deny=()=>failure({code:1})
+                    navigator.mediaDevices.getUserMedia=()=>new Promise(()=>{})
+                }""")
+                page.click("#locate")
+                page.wait_for_selector('#locate[aria-busy=true]')
+                page.evaluate("deny()")
+                assert page.locator("#locate").get_attribute("aria-busy") is None
+                page.click("#snap")
+                page.wait_for_selector('#snap[aria-busy=true]')
+                page.click("#discard")
+                assert page.locator("#snap").get_attribute("aria-busy") is None
+                assert not errors,errors
+                page.close()
             browser.close()
 
     def test_staff(self):

@@ -5,11 +5,11 @@ from hashlib import sha256
 
 root = Path(__file__).resolve().parents[1]
 downloads = root / "downloads"
-source = downloads / "Eagle-Suite-v25.zip"
+source = downloads / "Eagle-Suite-v25.1.zip"
 checks = dict(row.split()[::-1] for row in (downloads / "SHA256SUMS").read_text().splitlines())
 if sha256(source.read_bytes()).hexdigest() != checks[source.name]:
     raise SystemExit("Windows archive verification failed")
-with ZipFile(source) as base, ZipFile(downloads / "Eagle-Office-PC-v25.zip", "w", ZIP_DEFLATED) as out:
+with ZipFile(source) as base, ZipFile(downloads / "Eagle-Office-PC-v25.1.zip", "w", ZIP_DEFLATED) as out:
     for file in base.namelist():
         if file.startswith(("eagle/", "fleet/", "office-wheels/", "static/", "templates/")) or file in (
                 "manage.py", "requirements-office.txt", "prepare_office.py"):
